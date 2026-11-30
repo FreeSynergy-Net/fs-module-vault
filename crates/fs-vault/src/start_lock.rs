@@ -22,6 +22,9 @@ pub struct StartLock {
 }
 
 /// The path of the lock file next to the vault file (`<path>.lock`). Never delete it while a start holds it.
+///
+/// Public on purpose: a program that scans the files next to the vault (the byte scan of the tests) must skip it, because
+/// on Windows the held lock file is unreadable for others.
 #[must_use]
 pub fn lock_path(path: &Path) -> PathBuf {
     let mut n = path.as_os_str().to_owned();
@@ -54,7 +57,7 @@ impl StartLock {
     /// Take the lock of `path`, waiting at most `wait`; the wait runs on its own thread and needs no runtime timer.
     ///
     /// If the caller is cancelled (the future is dropped), the hand-over `send` fails and the lock is dropped at once,
-    /// so a cancelled caller never keeps the lock; the thread lives at most `wait` plus one poll.
+    /// so a cancelled caller never keeps the lock; the thread lives at most `wait` plus one poll (unbounded for a `wait` that overflows, e.g. `Duration::MAX`: a cancelled caller then leaves a polling thread behind until the file is free; it takes the lock for a moment and lets it go again, which is harmless).
     ///
     /// # Errors
     /// `Busy` after `wait`; `Io` when the lock file cannot be made or locked, or the waiting thread died.

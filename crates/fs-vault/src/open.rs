@@ -122,14 +122,32 @@ fn resolve_key(
 
 /// What `open_or_init` hands out: the store and the start lock that must live as long as the core built on it.
 ///
-/// Pattern: Guard + Data holder – the lock rides along with the store; [`crate::VaultCore::holding`] takes it over.
-///
-/// Store clones must fall together with the core: the lock hangs on the core, not on the store.
+/// Pattern: Guard + Data holder – the lock rides along with the store; [`crate::VaultCore::open`] consumes it, so the
+/// lock and every store clone fall together with the core. The fields are private: nobody can keep a store clone
+/// that outlives the core (K1 of the review).
 pub struct Opened {
-    /// The open, registered store.
-    pub store: Arc<Store>,
-    /// The start lock of the file; dropping it lets the next start in.
-    pub lock: StartLock,
+    store: Arc<Store>,
+    lock: StartLock,
+}
+
+impl Opened {
+    pub(crate) fn into_parts(self) -> (Arc<Store>, StartLock) {
+        (self.store, self.lock)
+    }
+
+    /// The store, for tests that look into the file (feature `testing`, never in the service binary).
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn store(&self) -> &Arc<Store> {
+        &self.store
+    }
+
+    /// Give up the store and keep the lock (tests of the lock with own parts).
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn into_lock(self) -> StartLock {
+        self.lock
+    }
 }
 
 /// | lock | file | key in the source | result |

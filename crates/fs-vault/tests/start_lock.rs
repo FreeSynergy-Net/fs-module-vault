@@ -88,3 +88,21 @@ async fn default_open_with_a_free_file_is_not_slowed_by_the_wait() {
     assert!(t.elapsed() < Duration::from_secs(20));
     drop(o);
 }
+
+/// K1: the public way consumes `Opened`: the lock rides in the core, and with `Opened` consumed no store clone is left
+/// outside the core (the fields are private, so a caller cannot keep one).
+#[tokio::test]
+async fn the_public_way_to_a_core_takes_the_lock_with_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault.db");
+    let keys = MemoryKeySource::new();
+    let opened = guarded(open_or_init(&path, &account(), &keys, 1))
+        .await
+        .unwrap();
+    let core = fs_vault::VaultCore::open(opened, me(), clock());
+    let busy = guarded(open_or_init_within(&path, &account(), &keys, 2, SHORT)).await;
+    assert_eq!(busy.err(), Some(OpenError::Busy), "the core holds the lock");
+    drop(core);
+    let again = guarded(open_or_init_within(&path, &account(), &keys, 3, SHORT)).await;
+    assert!(again.is_ok(), "the lock and the store fell with the core");
+}

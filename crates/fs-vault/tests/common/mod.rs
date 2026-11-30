@@ -68,15 +68,15 @@ pub async fn env() -> Env {
     let path = dir.path().join("vault.db");
     let keys = MemoryKeySource::new();
     let opened = open_or_init(&path, &account(), &keys, 1_000).await.unwrap();
-    let store = opened.store.clone();
+    let store = opened.store().clone();
     let audit = RecordingAudit::default();
-    let core = VaultCore::new(
+    let core = VaultCore::new_holding(
         Box::new(V5Entries::new(store.clone())),
         Box::new(audit.clone()),
         me(),
         clock(),
-    )
-    .holding(opened.lock);
+        opened.into_lock(),
+    );
     Env {
         core,
         audit,
@@ -103,12 +103,12 @@ pub async fn env_store_audit() -> Env {
     let lock = fs_vault::StartLock::acquire(&e.path, std::time::Duration::from_secs(5))
         .await
         .unwrap();
-    e.core = VaultCore::new(
+    e.core = VaultCore::new_holding(
         Box::new(V5Entries::new(e.store.clone())),
         Box::new(StoreAudit::new(e.store.clone())),
         me(),
         clock(),
-    )
-    .holding(lock);
+        lock,
+    );
     e
 }

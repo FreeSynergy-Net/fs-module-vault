@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fs-vault", "crates/fs-vault-keyring"]
+members = ["crates/fs-vault", "crates/fs-vault-keyring", "crates/fs-vault-service"]
 
 [workspace.package]
 version = "0.0.1"

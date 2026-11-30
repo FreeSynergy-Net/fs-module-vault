@@ -9,12 +9,15 @@ use fs_objects::v5::{Clock, new_id};
 use fs_types::{PersonRef, SecretId, Utc};
 
 use crate::audit::{Action, AuditEvent, AuditLog};
+use crate::audit_store::StoreAudit;
 use crate::meta::{EntryMeta, Purpose};
+use crate::open::Opened;
 use crate::policy::{LeaseCase, Peer, may_manage};
 use crate::refusal::Refusal;
 use crate::repository::{EntryRepository, RepoError, Value};
 use crate::start_lock::StartLock;
 use crate::state::EntryState;
+use crate::store_v5::V5Entries;
 pub use crate::types::{Lease, NewEntry, VaultError};
 
 /// The core.
@@ -27,17 +30,59 @@ pub struct VaultCore {
     /// One action at a time: check, audit and act of an action are one unit across every `await`.
     serial: tokio::sync::Mutex<()>,
     /// The start lock of the vault file: held as long as this core lives (one core per file).
-    start_lock: Option<StartLock>,
+    _start_lock: Option<StartLock>,
 }
 
 impl VaultCore {
-    /// Put the parts together; `me` is the owner of every entry.
+    /// The one public way to a core: it consumes the [`Opened`] of `open_or_init`, so the start lock and every clone of the
+    /// store live and die with this core (the repository and the audit log hold the only clones). The audit log is the
+    /// one in the vault file ([`StoreAudit`]); `me` is the owner of every entry.
+    #[must_use]
+    pub fn open(opened: Opened, me: PersonRef, clock: Clock) -> Self {
+        let (store, lock) = opened.into_parts();
+        Self::assemble(
+            Box::new(V5Entries::new(store.clone())),
+            Box::new(StoreAudit::new(store)),
+            me,
+            clock,
+            Some(lock),
+        )
+    }
+
+    /// Put the parts together without a start lock. Only for tests (feature `testing`, never in the service binary):
+    /// the one public way is [`VaultCore::open`].
+    #[cfg(any(test, feature = "testing"))]
     #[must_use]
     pub fn new(
         repo: Box<dyn EntryRepository>,
         audit: Box<dyn AuditLog>,
         me: PersonRef,
         clock: Clock,
+    ) -> Self {
+        Self::assemble(repo, audit, me, clock, None)
+    }
+
+    /// [`VaultCore::new`] that also takes the start lock (a test of the lock with own parts). Only for tests.
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn new_holding(
+        repo: Box<dyn EntryRepository>,
+        audit: Box<dyn AuditLog>,
+        me: PersonRef,
+        clock: Clock,
+        lock: StartLock,
+    ) -> Self {
+        Self::assemble(repo, audit, me, clock, Some(lock))
+    }
+
+    /// The start lock hangs on the core, not on the store: it lives as long as this core, and the store clones inside
+    /// the repository and the audit log fall with it (a clone made elsewhere is not covered: `Opened` hides the store).
+    fn assemble(
+        repo: Box<dyn EntryRepository>,
+        audit: Box<dyn AuditLog>,
+        me: PersonRef,
+        clock: Clock,
+        start_lock: Option<StartLock>,
     ) -> Self {
         Self {
             repo,
@@ -46,17 +91,8 @@ impl VaultCore {
             clock,
             locked: Cell::new(false),
             serial: tokio::sync::Mutex::new(()),
-            start_lock: None,
+            _start_lock: start_lock,
         }
-    }
-
-    /// Take over the start lock from `open_or_init`: it now lives and dies with this core, so a second start through
-    /// `open_or_init` on the same file is refused with `busy` as long as this one lives. The lock hangs on the core, not
-    /// on the store: a core built without `Opened`, or a store clone that outlives the core, is not covered.
-    #[must_use]
-    pub fn holding(mut self, lock: StartLock) -> Self {
-        self.start_lock = Some(lock);
-        self
     }
 
     /// Take the turn. Every public action holds it from the first read to the last write: a `forget` or `disable` that

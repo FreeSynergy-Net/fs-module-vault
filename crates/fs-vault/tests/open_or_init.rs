@@ -62,7 +62,7 @@ async fn file_with_right_key_opens_and_keeps_data() {
     drop(e.core);
     drop(e.store);
     let opened = open_or_init(&path, &account(), &keys, 5).await.unwrap();
-    let repo = fs_vault::store_v5::V5Entries::new(opened.store.clone());
+    let repo = fs_vault::store_v5::V5Entries::new(opened.store().clone());
     assert!(repo.meta(id).await.unwrap().is_some());
 }
 
