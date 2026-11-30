@@ -21,7 +21,9 @@ pub struct StartLock {
     _file: File,
 }
 
-fn lock_path(path: &Path) -> PathBuf {
+/// The path of the lock file next to the vault file (`<path>.lock`). Never delete it while a start holds it.
+#[must_use]
+pub fn lock_path(path: &Path) -> PathBuf {
     let mut n = path.as_os_str().to_owned();
     n.push(".lock");
     PathBuf::from(n)
@@ -35,11 +37,13 @@ fn take(path: &Path, wait: Duration) -> Result<StartLock, OpenError> {
         .write(true)
         .open(lock_path(path))
         .map_err(|e| OpenError::Io(e.to_string()))?;
-    let end = Instant::now() + wait;
+    // `None` = the sum overflows (e.g. `Duration::MAX`): wait without an end instead of panicking.
+    let end = Instant::now().checked_add(wait);
+    let waiting = || end.is_none_or(|e| Instant::now() < e);
     loop {
         match file.try_lock() {
             Ok(()) => return Ok(StartLock { _file: file }),
-            Err(TryLockError::WouldBlock) if Instant::now() < end => std::thread::sleep(POLL),
+            Err(TryLockError::WouldBlock) if waiting() => std::thread::sleep(POLL),
             Err(TryLockError::WouldBlock) => return Err(OpenError::Busy),
             Err(TryLockError::Error(e)) => return Err(OpenError::Io(e.to_string())),
         }
@@ -49,8 +53,11 @@ fn take(path: &Path, wait: Duration) -> Result<StartLock, OpenError> {
 impl StartLock {
     /// Take the lock of `path`, waiting at most `wait`; the wait runs on its own thread and needs no runtime timer.
     ///
+    /// If the caller is cancelled (the future is dropped), the hand-over `send` fails and the lock is dropped at once,
+    /// so a cancelled caller never keeps the lock; the thread lives at most `wait` plus one poll.
+    ///
     /// # Errors
-    /// `Busy` after `wait`; `Io` when the lock file cannot be made or locked.
+    /// `Busy` after `wait`; `Io` when the lock file cannot be made or locked, or the waiting thread died.
     pub async fn acquire(path: &Path, wait: Duration) -> Result<Self, OpenError> {
         let (tx, rx) = tokio::sync::oneshot::channel();
         let path = path.to_owned();
@@ -62,6 +69,6 @@ impl StartLock {
             })
             .map_err(|e| OpenError::Io(e.to_string()))?;
         rx.await
-            .unwrap_or_else(|_| Err(OpenError::Store("start lock thread ended".into())))
+            .unwrap_or_else(|_| Err(OpenError::Io("start lock thread ended".into())))
     }
 }

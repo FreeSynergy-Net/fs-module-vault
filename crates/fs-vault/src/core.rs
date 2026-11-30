@@ -50,8 +50,9 @@ impl VaultCore {
         }
     }
 
-    /// Take over the start lock from `open_or_init`: it now lives and dies with this core, so a second start (or a
-    /// second core) on the same file is refused with `busy` as long as this one lives.
+    /// Take over the start lock from `open_or_init`: it now lives and dies with this core, so a second start through
+    /// `open_or_init` on the same file is refused with `busy` as long as this one lives. The lock hangs on the core, not
+    /// on the store: a core built without `Opened`, or a store clone that outlives the core, is not covered.
     #[must_use]
     pub fn holding(mut self, lock: StartLock) -> Self {
         self.start_lock = Some(lock);

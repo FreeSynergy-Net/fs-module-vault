@@ -16,12 +16,13 @@ fn seen(text: &str) -> bool {
     text.contains(std::str::from_utf8(CANARY).unwrap()) || text.contains(&hex_of(CANARY))
 }
 
-/// Every file next to the vault (db, wal, shm …) as bytes.
+/// Every file next to the vault (db, wal, shm …) as bytes, except the start-lock file. On Windows `LockFileEx` is
+/// mandatory: the lock file held by the core cannot be read by anyone else (os error 33). It holds no data anyway.
 fn raw_files(e: &Env) -> Vec<(String, Vec<u8>)> {
     std::fs::read_dir(e.dir.path())
         .unwrap()
         .map(|f| f.unwrap().path())
-        .filter(|p| p.is_file())
+        .filter(|p| p.is_file() && *p != fs_vault::start_lock::lock_path(&e.path))
         .map(|p| (p.display().to_string(), std::fs::read(&p).unwrap()))
         .collect()
 }

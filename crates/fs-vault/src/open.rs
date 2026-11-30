@@ -123,6 +123,8 @@ fn resolve_key(
 /// What `open_or_init` hands out: the store and the start lock that must live as long as the core built on it.
 ///
 /// Pattern: Guard + Data holder – the lock rides along with the store; [`crate::VaultCore::holding`] takes it over.
+///
+/// Store clones must fall together with the core: the lock hangs on the core, not on the store.
 pub struct Opened {
     /// The open, registered store.
     pub store: Arc<Store>,

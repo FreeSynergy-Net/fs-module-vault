@@ -10,15 +10,31 @@ use fs_vault::{OpenError, RootKeySource as _, open_or_init, open_or_init_within}
 
 const SHORT: Duration = Duration::from_millis(150);
 
+/// A hang becomes a red test instead of a stuck suite (the runtime of `#[tokio::test]` has a timer).
+async fn guarded<T>(f: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(Duration::from_secs(20), f)
+        .await
+        .expect("the start hangs: no timeout")
+}
+
+/// `Duration::MAX` must not panic on the deadline sum; a free file is taken at once.
+#[tokio::test]
+async fn an_endless_wait_does_not_overflow() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("vault.db");
+    let lock = guarded(fs_vault::StartLock::acquire(&p, Duration::MAX)).await;
+    assert!(lock.is_ok(), "{lock:?}");
+}
+
 #[tokio::test]
 async fn a_second_start_while_the_core_lives_is_busy_and_after_the_core_it_is_free() {
     let e = env().await;
     let (path, keys) = (e.path.clone(), MemoryKeySource::new());
-    let r = open_or_init_within(&path, &account(), &keys, 2, SHORT).await;
+    let r = guarded(open_or_init_within(&path, &account(), &keys, 2, SHORT)).await;
     assert_eq!(r.err(), Some(OpenError::Busy));
     assert_eq!(OpenError::Busy.code(), "busy");
     drop(e.core);
-    let again = open_or_init_within(&path, &account(), &e.keys, 3, SHORT).await;
+    let again = guarded(open_or_init_within(&path, &account(), &e.keys, 3, SHORT)).await;
     assert!(again.is_ok(), "the lock goes with the core");
 }
 
@@ -27,7 +43,7 @@ async fn busy_never_makes_a_key_or_touches_the_file() {
     let e = env().await;
     let before = std::fs::read(&e.path).unwrap();
     let other = MemoryKeySource::new();
-    let r = open_or_init_within(&e.path, &account(), &other, 2, SHORT).await;
+    let r = guarded(open_or_init_within(&e.path, &account(), &other, 2, SHORT)).await;
     assert_eq!(r.err(), Some(OpenError::Busy));
     assert!(
         other.fetch(&account()).unwrap().is_none(),
