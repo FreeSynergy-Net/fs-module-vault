@@ -28,7 +28,11 @@ async fn first_start_creates_the_key_second_reads_it_locked_fails() {
 
     drop(open_or_init(&path, &a, &ring, 2).await.unwrap());
     let key2 = ring.fetch(&a).unwrap().unwrap();
-    assert_eq!(key1.expose(), key2.expose(), "second start reads, never replaces");
+    assert_eq!(
+        key1.expose(),
+        key2.expose(),
+        "second start reads, never replaces"
+    );
 
     // locked: the open fails, and no new key appears over the existing file
     let en = Entry::new_in_store(&store, &a.service, &a.user).unwrap();

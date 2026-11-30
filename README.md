@@ -3,9 +3,14 @@
 FreeSynergy module `vault`: the vault for secrets (passwords, API keys, tokens) as a service. Stage 1 is a personal vault: one process per person
 and device, values only handed out to programs of the trusted path that the entry allows, every action written to an audit log first.
 
-**Status: first slice (TS-2a), not for end users.** This repository so far holds the crate `fs-vault`, the core without OS dependency and
+**Status: first slices (TS-2a, TS-2b), not for end users.** This repository so far holds the crate `fs-vault`, the core without OS dependency and
 without capnp: the entry state table (`EntryState`), the policy (`Spec`), `EntryRepository` over an encrypted fs-objects v5 file
-(`V5Entries`), the key source trait (`RootKeySource`, `open_or_init`) and the fail-closed audit log (`AuditLog`). The OS keyring adapter
-(`fs-vault-keyring`) and the service on fs-rpc (`fs-vault-service`) follow in later slices. See `DESIGN.md`.
+(`V5Entries`), the key source trait (`RootKeySource`, `open_or_init`) and the fail-closed audit log (`AuditLog`). The crate `fs-vault-keyring` (TS-2b) holds `OsKeyring`, the `RootKeySource` over the keyring of the system via keyring-core
+(Linux: Secret Service via zbus, pure Rust; Windows: Credential Manager, DPAPI per Windows user; macOS is not in stage 1). The service on
+fs-rpc (`fs-vault-service`) follows in a later slice. See `DESIGN.md`.
 
 Parts built with the help of Claude (Anthropic).
+
+Auf Deutsch: Das Crate `fs-vault-keyring` (TS-2b) liefert `OsKeyring`, die `RootKeySource` über den Schlüsselbund des Systems (keyring-core;
+Linux: Secret Service, Windows: Credential Manager je Windows-Benutzer; macOS nicht in Stufe 1). Ein gesperrter oder nicht erreichbarer
+Schlüsselbund ist immer ein Fehler, nie „kein Schlüssel“. Die Datei gegen einen echten Secret Service ist noch nicht belegt (siehe `DESIGN.md`).

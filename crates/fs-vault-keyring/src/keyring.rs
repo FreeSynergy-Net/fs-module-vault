@@ -102,5 +102,7 @@ fn system_store() -> Result<Arc<CredentialStore>, SourceError> {
 }
 #[cfg(not(any(target_os = "linux", windows)))]
 fn system_store() -> Result<Arc<CredentialStore>, SourceError> {
-    Err(SourceError::Unavailable("no keyring store for this system (stage 1: Linux, Windows)".into()))
+    Err(SourceError::Unavailable(
+        "no keyring store for this system (stage 1: Linux, Windows)".into(),
+    ))
 }

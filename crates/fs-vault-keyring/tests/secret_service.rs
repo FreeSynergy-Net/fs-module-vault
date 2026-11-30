@@ -14,7 +14,11 @@ use keyring_core::Entry;
 fn real_secret_service_create_fetch_and_refuse_to_overwrite() {
     let ring = OsKeyring::new().expect("a Secret Service on the session bus");
     // one fresh entry per run, removed at the end
-    let person = format!("urn:uuid:test-{}-{}", std::process::id(), "fs-vault-keyring");
+    let person = format!(
+        "urn:uuid:test-{}-{}",
+        std::process::id(),
+        "fs-vault-keyring"
+    );
     let a = KeyAccount::of(&person);
 
     assert!(ring.fetch(&a).unwrap().is_none(), "empty first");
@@ -30,7 +34,8 @@ fn real_secret_service_create_fetch_and_refuse_to_overwrite() {
     );
 
     // clean up through the same store the adapter used (the default of keyring-core is not set)
-    let store = zbus_secret_service_keyring_store::Store::new().unwrap();
+    let store: std::sync::Arc<keyring_core::CredentialStore> =
+        zbus_secret_service_keyring_store::Store::new().unwrap();
     Entry::new_in_store(&store, &a.service, &a.user)
         .unwrap()
         .delete_credential()
