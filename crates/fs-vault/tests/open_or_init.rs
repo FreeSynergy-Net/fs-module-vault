@@ -96,3 +96,32 @@ async fn locked_source_is_an_error_never_a_new_key() {
     assert!(!p.exists());
     let _ = RootKey::random();
 }
+
+#[tokio::test]
+async fn a_damaged_file_is_store_not_key_wrong_and_keeps_the_key() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("vault.db");
+    let src = MemoryKeySource::new();
+    drop(open_or_init(&p, &account(), &src, 1).await.unwrap());
+    let before = key_bytes(&src);
+    for junk in [vec![0x41_u8; 8192], vec![0x41_u8; 100]] {
+        std::fs::write(&p, junk).unwrap();
+        let e = open_or_init(&p, &account(), &src, 2).await.err();
+        assert!(matches!(e, Some(OpenError::Store(_))), "{e:?}");
+        assert_eq!(e.unwrap().code(), "store");
+        assert_eq!(key_bytes(&src), before, "no new key over an existing file");
+    }
+}
+
+#[tokio::test]
+async fn an_io_error_on_the_path_is_io_never_file_missing_and_makes_no_key() {
+    let d = tempfile::tempdir().unwrap();
+    let plain_file = d.path().join("not-a-dir");
+    std::fs::write(&plain_file, b"x").unwrap();
+    let p = plain_file.join("vault.db"); // "exists?" answers ENOTDIR, an error, not "no"
+    let src = MemoryKeySource::new();
+    let e = open_or_init(&p, &account(), &src, 1).await.err();
+    assert!(matches!(e, Some(OpenError::Io(_))), "{e:?}");
+    assert_eq!(e.unwrap().code(), "io");
+    assert!(src.fetch(&account()).unwrap().is_none(), "no key made");
+}

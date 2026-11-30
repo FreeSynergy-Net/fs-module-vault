@@ -81,19 +81,40 @@ impl ProgramId {
     }
 }
 
-/// Pattern: Value object – why a lease is asked: at most 64 chars of `[a-z0-9.-]`; anything else is refused, so a
-/// value passed here by mistake never reaches the audit log.
+/// Pattern: Value object – why a lease is asked: 1 to 3 dotted words (`deploy.broadcast-start`), each `[a-z][a-z0-9-]*`
+/// with at most 24 chars, at most 64 in all, and never a run of 16 or more hex digits.
+///
+/// This is a naming contract for the caller, not a proof: the shape keeps out what the vault itself makes (hex text of
+/// a generated value, base64, bytes) and long or mixed passwords, but a short dotted lower-case word would pass. So a
+/// caller must never put a value here; the vault has no way to tell a very short secret from a name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Purpose(String);
 
+fn longest_hex_run(s: &str) -> usize {
+    let (mut best, mut run) = (0, 0);
+    for c in s.chars() {
+        run = if c.is_ascii_hexdigit() { run + 1 } else { 0 };
+        best = best.max(run);
+    }
+    best
+}
+
 impl Purpose {
     /// # Errors
-    /// `BadInput` for anything outside the alphabet or too long.
+    /// `BadInput` for anything outside the shape above or too long.
     pub fn new(s: &str) -> Result<Self, Refusal> {
         word(s, 64, |c| {
             c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-'
-        })
-        .map(Self)
+        })?;
+        let words = s.split('.').collect::<Vec<_>>();
+        let ok = words.len() <= 3
+            && words
+                .iter()
+                .all(|w| w.len() <= 24 && w.starts_with(|c: char| c.is_ascii_lowercase()));
+        if !ok || longest_hex_run(s) >= 16 {
+            return Err(Refusal::BadInput);
+        }
+        Ok(Self(s.to_owned()))
     }
     /// The text.
     #[must_use]

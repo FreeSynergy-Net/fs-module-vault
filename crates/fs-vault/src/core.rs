@@ -23,6 +23,8 @@ pub struct VaultCore {
     pub(crate) me: PersonRef,
     clock: Clock,
     pub(crate) locked: Cell<bool>,
+    /// One action at a time: check, audit and act of an action are one unit across every `await`.
+    serial: tokio::sync::Mutex<()>,
 }
 
 impl VaultCore {
@@ -40,7 +42,14 @@ impl VaultCore {
             me,
             clock,
             locked: Cell::new(false),
+            serial: tokio::sync::Mutex::new(()),
         }
+    }
+
+    /// Take the turn. Every public action holds it from the first read to the last write: a `forget` or `disable` that
+    /// overlaps at an `await` waits, so `Forgotten` is never left and `material` never hands out after a `disable`.
+    pub(crate) async fn turn(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.serial.lock().await
     }
 
     pub(crate) fn now(&self) -> Utc {
@@ -131,6 +140,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn generate(&self, peer: &Peer, new: NewEntry) -> Result<SecretId, VaultError> {
+        let _turn = self.turn().await;
         let mut b = vec![0_u8; 32];
         getrandom::fill(&mut b)
             .map_err(|_| VaultError::Repo(RepoError::Store("no OS randomness".into())))?;
@@ -148,6 +158,7 @@ impl VaultCore {
         new: NewEntry,
         value: Value,
     ) -> Result<SecretId, VaultError> {
+        let _turn = self.turn().await;
         self.create(Action::Input, peer, new, value).await
     }
 }

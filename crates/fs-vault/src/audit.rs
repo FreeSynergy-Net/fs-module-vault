@@ -94,7 +94,7 @@ impl std::fmt::Display for AuditError {
 
 impl std::error::Error for AuditError {}
 
-/// The sink of audit lines.
+/// Pattern: Observer – the sink told before every action; deviation: synchronous and fail-closed (an error stops the action).
 #[async_trait(?Send)]
 pub trait AuditLog {
     /// Write the line; an error means the action must not run.

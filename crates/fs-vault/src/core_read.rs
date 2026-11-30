@@ -23,6 +23,7 @@ impl VaultCore {
         id: SecretId,
         purpose: Purpose,
     ) -> Result<Lease, VaultError> {
+        let _turn = self.turn().await;
         self.guarded(Action::Lease, peer, id, Some(&purpose), may_lease)
             .await?;
         Ok(Lease {
@@ -37,6 +38,8 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn material(&self, lease: &Lease) -> Result<Value, VaultError> {
+        // check and value in ONE turn: a `disable` cannot slip in between
+        let _turn = self.turn().await;
         self.guarded(
             Action::Material,
             &lease.peer,
@@ -56,6 +59,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn meta(&self, peer: &Peer, id: SecretId) -> Result<EntryMeta, VaultError> {
+        let _turn = self.turn().await;
         self.guarded(Action::Meta, peer, id, None, may_read).await
     }
 
@@ -64,6 +68,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn list(&self, peer: &Peer, owner: &PersonRef) -> Result<Vec<EntryMeta>, VaultError> {
+        let _turn = self.turn().await;
         let d = if peer.program.is_none() {
             Err(Refusal::UnknownProgram)
         } else if owner.id.canonical() != self.me.id.canonical() {
@@ -80,6 +85,7 @@ impl VaultCore {
     /// # Errors
     /// `Audit` when the line cannot be written (the lock still does not run).
     pub async fn lock(&self, peer: &Peer) -> Result<(), VaultError> {
+        let _turn = self.turn().await;
         self.gate(Action::Lock, peer, None, None, Ok(())).await?;
         self.locked.set(true);
         Ok(())

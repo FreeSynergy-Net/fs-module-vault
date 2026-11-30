@@ -85,7 +85,7 @@ impl RootKey {
     }
 }
 
-/// The source of the key.
+/// Pattern: Strategy – where the key of the vault file comes from (OS keyring, memory in tests, later passphrase or hardware).
 pub trait RootKeySource: Send + Sync {
     /// "os-keyring", "memory".
     fn name(&self) -> &'static str;

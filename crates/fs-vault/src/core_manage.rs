@@ -35,6 +35,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn disable(&self, peer: &Peer, id: SecretId) -> Result<(), VaultError> {
+        let _turn = self.turn().await;
         self.simple(Action::Disable, peer, id, Step::Disable)
             .await?;
         Ok(self.repo.set_state(id, EntryState::Disabled).await?)
@@ -45,6 +46,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn enable(&self, peer: &Peer, id: SecretId) -> Result<(), VaultError> {
+        let _turn = self.turn().await;
         self.simple(Action::Enable, peer, id, Step::Enable).await?;
         Ok(self.repo.set_state(id, EntryState::Active).await?)
     }
@@ -54,6 +56,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn rotate(&self, peer: &Peer, id: SecretId) -> Result<(), VaultError> {
+        let _turn = self.turn().await;
         self.simple(Action::Rotate, peer, id, Step::Rotate).await?;
         Ok(self.repo.set_state(id, EntryState::Rotating).await?)
     }
@@ -63,6 +66,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn submit(&self, peer: &Peer, id: SecretId, value: Value) -> Result<(), VaultError> {
+        let _turn = self.turn().await;
         let rule = |c: &LeaseCase<'_>| {
             may_manage(c)?;
             match c.meta.state {
@@ -80,6 +84,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn confirm(&self, peer: &Peer, id: SecretId) -> Result<(), VaultError> {
+        let _turn = self.turn().await;
         let submitted = self.repo.has_pending(id).await?;
         let rule = |c: &LeaseCase<'_>| {
             may_manage(c)?;
@@ -94,6 +99,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn cancel_rotate(&self, peer: &Peer, id: SecretId) -> Result<(), VaultError> {
+        let _turn = self.turn().await;
         self.simple(Action::CancelRotate, peer, id, Step::CancelRotate)
             .await?;
         Ok(self.repo.drop_pending(id).await?)
@@ -104,6 +110,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn forget(&self, peer: &Peer, id: SecretId) -> Result<(), VaultError> {
+        let _turn = self.turn().await;
         let meta = self
             .guarded(Action::Forget, peer, id, None, |c| {
                 door_then(c, Step::Forget)

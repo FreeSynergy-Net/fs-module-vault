@@ -20,7 +20,9 @@ fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e13
 fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-objects", rev = "5da30d77614e2a0b189858e461874ec68b2ee560", features = ["v5"] }
 # The same engine and exact pin as fs-objects (rows are `turso::Value`).
 turso = { version = "=0.8.3", default-features = false }
-tokio = { version = "1", features = ["sync"] }
+# Single instance per vault file (flock / LockFileEx); the polling wait uses `time`.
+fd-lock = "4"
+tokio = { version = "1", features = ["sync", "time"] }
 async-trait = "0.1"
 # OS randomness (same major as fs-objects: one copy in the lock).
 getrandom = "0.3"

@@ -7,7 +7,7 @@ use fs_types::{BasicValue, PersonRef};
 use crate::meta::{EntryMeta, ProgramId};
 use crate::refusal::Refusal;
 
-/// A rule over a case `C`.
+/// Pattern: Specification – one rule over a case `C`; says yes or a refusal code, never a value.
 pub trait Spec<C> {
     /// Yes, or the refusal.
     ///

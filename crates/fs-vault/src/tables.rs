@@ -1,6 +1,6 @@
 //! The tables `vault_*` of the vault file.
 //!
-//! Pattern: Value object (const table specifications). `vault_value` is the only table with blobs and is never written
+//! Pattern: Value object (const table specifications). `vault_value` is the only table with secret values (hex TEXT, no blobs) and is never written
 //! through the change log: no history, no change feed, no undo.
 
 use fs_objects::v5::spec::{

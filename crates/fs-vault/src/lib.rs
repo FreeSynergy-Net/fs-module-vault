@@ -32,5 +32,5 @@ pub use open::{OpenError, open_or_init};
 pub use policy::Peer;
 pub use refusal::Refusal;
 pub use repository::EntryRepository;
-pub use root_key::{KeyAccount, RootKey, RootKeySource, VaultFileKey};
+pub use root_key::{KeyAccount, RootKey, RootKeySource, SourceError, VaultFileKey};
 pub use state::{EntryState, Step};

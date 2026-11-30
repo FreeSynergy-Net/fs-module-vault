@@ -8,7 +8,6 @@
   `object_original.bytes`) and never pass the change log. The file is encrypted (AES-256-GCM, Turso page encryption); page 1 stays plain (engine rule).
 - Honest limits: copies in `turso::Value` rows, the hex text read from a row, the engine's own key copy and page cache are not wiped by us.
   The service ends its process on `lock` (a later slice). `forget` is logical now; the bytes are gone physically after the next key run.
-- Pins: `fs-objects` is pinned PROVISIONALLY to the branch `unreviewed/ts2-pre-open-encrypted` (rev 5da30d77); it moves to the main head when it has landed.
 
 ## fs-vault-keyring (TS-2b)
 
@@ -18,3 +17,10 @@
 - Bytes from `get_secret` (a `Vec`) go into `fs_types::Secret` at once and are wiped when it drops; the copy inside `RootKey` is wiped by fs-objects. Copies inside keyring-core, zbus and the system service are not reachable (not wiped).
 - Linux: zbus-secret-service-keyring-store 1.0.1 (feature `rt-tokio-crypto-rust`: no libdbus, no openssl). The Secret Service has, to our knowledge, no rule per program: any program of the same user can ask for the entry [not verified]. Windows: windows-native-keyring-store 1.1.0, Credential Manager, DPAPI per Windows user (same limit). macOS: not in stage 1 (no runner to test it); `OsKeyring::new` answers `Unavailable` there.
 - Tests: `mock_store.rs` and `open_with_mock.rs` run everywhere against `keyring_core::mock`. `secret_service.rs` and `windows_cred.rs` are `#[ignore]` (need a real store) and are not part of the CI gate.
+- Pins: `fs-objects` rev 5da30d77 (main, TS-2-pre: `Store::open_encrypted`); `fs-types` rev ddd9e136.
+- One action at a time: every public `VaultCore` action takes one async mutex for its whole run (check, audit, act), so overlapping calls
+  cannot undo `forget` or hand out a value after a `disable`. Overlap of two processes is excluded by the start lock (see `open_or_init`).
+- `open_or_init` holds a file lock (`vault.db.lock`, `fd-lock`: flock on Unix, LockFileEx on Windows) while it fetches or makes the key and opens
+  the file; the file is claimed with `create_new`. The key source is called on its own thread, never on the runtime (the OS keyring blocks).
+- `Purpose` is a naming contract (1-3 dotted words, no 16-digit hex run), not proof: a very short lower-case word would pass. Never pass a value.
+- Open errors: only a failed decryption is `key-wrong`; I/O is `io`; every other engine message is `store`. Never offer a new key for those.

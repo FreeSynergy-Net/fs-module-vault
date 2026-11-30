@@ -32,7 +32,7 @@ impl std::error::Error for RepoError {}
 /// The values are `Secret<Vec<u8>>`: opaque bytes.
 pub type Value = Secret<Vec<u8>>;
 
-/// Where entries live.
+/// Pattern: Repository – where entries live (typed metadata rows and the value apart); the core never sees the store.
 #[async_trait(?Send)]
 pub trait EntryRepository {
     /// New entry with its first value, in one transaction.
