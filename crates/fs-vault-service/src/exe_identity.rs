@@ -65,3 +65,37 @@ pub fn exe_of_pid(pid: u32) -> Option<std::path::PathBuf> {
 pub fn exe_of_pid(_pid: u32) -> Option<std::path::PathBuf> {
     None
 }
+
+/// Whether two files are the same file on disk (same device and inode).
+///
+/// Pattern: Specification (a pure test over two `Metadata`; nothing is read here) – the file a process really runs against the
+/// file the path names on this host.
+#[cfg(unix)]
+#[must_use]
+pub fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev() && a.ino() == b.ino()
+}
+
+/// Whether process `pid` really runs the file `exe` names on this host: `stat` of `/proc/<pid>/exe` follows the magic link to the
+/// running file itself, `lstat` of `exe` is the host's file under that path; the two must be [`same_file`]. A process in
+/// another mount namespace (`unshare -Urm`, a bind mount over `/usr/bin/true`) shows the path of its own view but runs another
+/// file: that differs here. Any error is `false` (fail closed).
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn runs_from(pid: u32, exe: &Path) -> bool {
+    let (Ok(running), Ok(named)) = (
+        std::fs::metadata(format!("/proc/{pid}/exe")),
+        std::fs::symlink_metadata(exe),
+    ) else {
+        return false;
+    };
+    same_file(&running, &named)
+}
+
+/// No `/proc` here: nothing is confirmed.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub fn runs_from(_pid: u32, _exe: &Path) -> bool {
+    false
+}
