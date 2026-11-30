@@ -13,6 +13,7 @@ use crate::meta::{EntryMeta, Purpose};
 use crate::policy::{LeaseCase, Peer, may_manage};
 use crate::refusal::Refusal;
 use crate::repository::{EntryRepository, RepoError, Value};
+use crate::start_lock::StartLock;
 use crate::state::EntryState;
 pub use crate::types::{Lease, NewEntry, VaultError};
 
@@ -25,6 +26,8 @@ pub struct VaultCore {
     pub(crate) locked: Cell<bool>,
     /// One action at a time: check, audit and act of an action are one unit across every `await`.
     serial: tokio::sync::Mutex<()>,
+    /// The start lock of the vault file: held as long as this core lives (one core per file).
+    start_lock: Option<StartLock>,
 }
 
 impl VaultCore {
@@ -43,7 +46,16 @@ impl VaultCore {
             clock,
             locked: Cell::new(false),
             serial: tokio::sync::Mutex::new(()),
+            start_lock: None,
         }
+    }
+
+    /// Take over the start lock from `open_or_init`: it now lives and dies with this core, so a second start (or a
+    /// second core) on the same file is refused with `busy` as long as this one lives.
+    #[must_use]
+    pub fn holding(mut self, lock: StartLock) -> Self {
+        self.start_lock = Some(lock);
+        self
     }
 
     /// Take the turn. Every public action holds it from the first read to the last write: a `forget` or `disable` that

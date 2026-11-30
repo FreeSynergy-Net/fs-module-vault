@@ -61,8 +61,8 @@ async fn file_with_right_key_opens_and_keeps_data() {
     let (path, keys) = (e.path.clone(), e.keys);
     drop(e.core);
     drop(e.store);
-    let store = open_or_init(&path, &account(), &keys, 5).await.unwrap();
-    let repo = fs_vault::store_v5::V5Entries::new(store);
+    let opened = open_or_init(&path, &account(), &keys, 5).await.unwrap();
+    let repo = fs_vault::store_v5::V5Entries::new(opened.store.clone());
     assert!(repo.meta(id).await.unwrap().is_some());
 }
 
@@ -114,14 +114,32 @@ async fn a_damaged_file_is_store_not_key_wrong_and_keeps_the_key() {
 }
 
 #[tokio::test]
-async fn an_io_error_on_the_path_is_io_never_file_missing_and_makes_no_key() {
+async fn a_lock_file_that_cannot_be_made_is_io_and_makes_no_key() {
     let d = tempfile::tempdir().unwrap();
     let plain_file = d.path().join("not-a-dir");
     std::fs::write(&plain_file, b"x").unwrap();
-    let p = plain_file.join("vault.db"); // "exists?" answers ENOTDIR, an error, not "no"
+    let p = plain_file.join("vault.db"); // the lock file cannot be made here (ENOTDIR)
     let src = MemoryKeySource::new();
     let e = open_or_init(&p, &account(), &src, 1).await.err();
-    assert!(matches!(e, Some(OpenError::Io(_))), "{e:?}");
-    assert_eq!(e.unwrap().code(), "io");
+    assert_eq!(e.as_ref().map(OpenError::code), Some("io"), "{e:?}");
     assert!(src.fetch(&account()).unwrap().is_none(), "no key made");
+}
+
+/// The lock file opens fine, but "does the vault file exist?" answers an error (ELOOP: `vault.db` is a symlink to
+/// itself). This reaches `try_exists`; with `exists()` the error would read as "no file" and a new key would be made.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_error_on_the_file_check_is_io_never_file_missing_and_makes_no_key() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("vault.db");
+    std::os::unix::fs::symlink("vault.db", &p).unwrap();
+    assert!(p.try_exists().is_err(), "the probe: the check itself fails");
+    let src = MemoryKeySource::new();
+    let e = open_or_init(&p, &account(), &src, 1).await.err();
+    assert_eq!(e.as_ref().map(OpenError::code), Some("io"), "{e:?}");
+    assert!(src.fetch(&account()).unwrap().is_none(), "no key made");
+    assert!(
+        d.path().join("vault.db.lock").exists(),
+        "the lock was taken, so try_exists was reached"
+    );
 }

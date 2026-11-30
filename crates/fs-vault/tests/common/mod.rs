@@ -67,14 +67,16 @@ pub async fn env() -> Env {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
     let keys = MemoryKeySource::new();
-    let store = open_or_init(&path, &account(), &keys, 1_000).await.unwrap();
+    let opened = open_or_init(&path, &account(), &keys, 1_000).await.unwrap();
+    let store = opened.store.clone();
     let audit = RecordingAudit::default();
     let core = VaultCore::new(
         Box::new(V5Entries::new(store.clone())),
         Box::new(audit.clone()),
         me(),
         clock(),
-    );
+    )
+    .holding(opened.lock);
     Env {
         core,
         audit,
@@ -88,11 +90,25 @@ pub async fn env() -> Env {
 /// A core whose audit is the real `StoreAudit` of the file.
 pub async fn env_store_audit() -> Env {
     let mut e = env().await;
+    // The new core replaces the old one, which held the start lock: free it first, then take it again.
+    drop(std::mem::replace(
+        &mut e.core,
+        VaultCore::new(
+            Box::new(V5Entries::new(e.store.clone())),
+            Box::new(RecordingAudit::default()),
+            me(),
+            clock(),
+        ),
+    ));
+    let lock = fs_vault::StartLock::acquire(&e.path, std::time::Duration::from_secs(5))
+        .await
+        .unwrap();
     e.core = VaultCore::new(
         Box::new(V5Entries::new(e.store.clone())),
         Box::new(StoreAudit::new(e.store.clone())),
         me(),
         clock(),
-    );
+    )
+    .holding(lock);
     e
 }

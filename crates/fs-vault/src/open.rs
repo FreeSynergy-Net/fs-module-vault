@@ -1,7 +1,9 @@
 //! Open the vault file, or make it: the one function and its table.
 //!
-//! Pattern: Template method – the fixed order fetch key, check the file, open encrypted, register the tables; the
-//! variants (no file / no key / wrong key / plaintext file) all end in a refusal or a store, never in a silent new key.
+//! Pattern: Template method – the fixed order take the start lock, fetch key, check the file, open encrypted, register
+//! the tables; the variants (lock busy / no file / no key / wrong key / plaintext file / I/O or engine error) all end
+//! in a refusal or a store, never in a silent new key. The start lock goes out with the store ([`Opened`]) and lives
+//! as long as the [`crate::VaultCore`] that holds it: one core per file, in this process and in any other.
 
 use std::io::Read;
 use std::path::Path;
@@ -10,6 +12,7 @@ use std::sync::Arc;
 use fs_objects::v5::Store;
 
 use crate::root_key::{KeyAccount, RootKey, RootKeySource, SourceError, VaultFileKey};
+use crate::start_lock::{DEFAULT_WAIT, StartLock};
 use crate::tables::DOMAIN;
 
 /// Why the vault file did not open.
@@ -17,10 +20,13 @@ use crate::tables::DOMAIN;
 pub enum OpenError {
     /// The file exists but the key is not in the source: refused, never a new key over an existing file.
     KeyMissing,
-    /// The engine reported a failed decryption: this key does not belong to the file.
+    /// The engine reported a failed decryption: the key is wrong OR the encrypted pages are damaged (AES-GCM cannot
+    /// tell them apart). Never offer a new key and never delete the file for this code either.
     KeyWrong,
     /// The file is a plain (unencrypted) database: refused, never worked on silently.
     Plaintext,
+    /// Another start or a running core holds the vault file's lock and did not let go within the wait.
+    Busy,
     /// The key source failed.
     Source(SourceError),
     /// The file's existence could not be told (I/O error): never taken as "file missing", never a new key.
@@ -36,6 +42,7 @@ impl OpenError {
         match self {
             Self::KeyMissing => "key-missing",
             Self::KeyWrong => "key-wrong",
+            Self::Busy => "busy",
             Self::Plaintext => "file-not-encrypted",
             Self::Source(_) => "key-source",
             Self::Io(_) => "io",
@@ -113,14 +120,29 @@ fn resolve_key(
     })
 }
 
-/// | file | key in the source | result |
-/// |---|---|---|
-/// | missing | missing | `create`, new encrypted file |
-/// | missing | there | use it, new file |
-/// | there | missing | `KeyMissing` |
-/// | there, plain | there | `Plaintext` |
-/// | there | there, wrong | `KeyWrong` |
-/// | there | there | open |
+/// What `open_or_init` hands out: the store and the start lock that must live as long as the core built on it.
+///
+/// Pattern: Guard + Data holder – the lock rides along with the store; [`crate::VaultCore::holding`] takes it over.
+pub struct Opened {
+    /// The open, registered store.
+    pub store: Arc<Store>,
+    /// The start lock of the file; dropping it lets the next start in.
+    pub lock: StartLock,
+}
+
+/// | lock | file | key in the source | result |
+/// |---|---|---|---|
+/// | held by another | any | any | `Busy` after the wait (default 30 s) |
+/// | free | missing | missing | `create`, new encrypted file |
+/// | free | missing | there | use it, new file |
+/// | free | there | missing | `KeyMissing` |
+/// | free | there, plain | there | `Plaintext` |
+/// | free | there | there, wrong | `KeyWrong` |
+/// | free | there | there | open |
+/// | free | existence or file creation fails (I/O) | any | `Io`, no key made |
+/// | free | there, damaged or engine says no (not decryption) | there | `Store` |
+///
+/// The lock lives in the result: hold it as long as the vault is in use.
 ///
 /// # Errors
 /// [`OpenError`].
@@ -129,29 +151,22 @@ pub async fn open_or_init(
     account: &KeyAccount,
     source: &dyn RootKeySource,
     now: i64,
-) -> Result<Arc<Store>, OpenError> {
-    let lock_path = {
-        let mut n = path.as_os_str().to_owned();
-        n.push(".lock");
-        std::path::PathBuf::from(n)
-    };
-    let lock_file = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(&lock_path)
-        .map_err(|e| OpenError::Io(e.to_string()))?;
-    let mut lock = fd_lock::RwLock::new(lock_file);
-    // One start at a time per vault file; polled, so a waiting start never blocks the runtime.
-    let _held = loop {
-        match lock.try_write() {
-            Ok(g) => break g,
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            }
-            Err(e) => return Err(OpenError::Io(e.to_string())),
-        }
-    };
+) -> Result<Opened, OpenError> {
+    open_or_init_within(path, account, source, now, DEFAULT_WAIT).await
+}
+
+/// [`open_or_init`] with an own cap for the wait on the start lock.
+///
+/// # Errors
+/// [`OpenError`]; `Busy` when the lock is not free within `wait`.
+pub async fn open_or_init_within(
+    path: &Path,
+    account: &KeyAccount,
+    source: &dyn RootKeySource,
+    now: i64,
+    wait: std::time::Duration,
+) -> Result<Opened, OpenError> {
+    let lock = StartLock::acquire(path, wait).await?;
     let (exists, key) = resolve_key(path, account, source)?;
     if exists && is_plaintext(path) {
         return Err(OpenError::Plaintext);
@@ -167,5 +182,8 @@ pub async fn open_or_init(
         .register_domain(&DOMAIN, now)
         .await
         .map_err(|e| OpenError::Store(e.to_string()))?;
-    Ok(Arc::new(store))
+    Ok(Opened {
+        store: Arc::new(store),
+        lock,
+    })
 }
