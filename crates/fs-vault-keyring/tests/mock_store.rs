@@ -91,7 +91,7 @@ fn platform_failure_is_an_error_never_none() {
 fn a_stored_value_of_the_wrong_length_is_malformed_and_never_in_the_text() {
     let (s, ring) = setup();
     entry(&s).set_secret(MARK).unwrap();
-    let e = ring.fetch(&account()).err().expect("error");
+    let e = ring.fetch(&account()).expect_err("error");
     assert_eq!(e, SourceError::Malformed);
     let text = format!("{e} {e:?}");
     assert!(!text.contains("CANARY"), "{text}");

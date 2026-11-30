@@ -7,7 +7,7 @@ use fs_vault::root_key::SourceError;
 use fs_vault::{KeyAccount, RootKey, RootKeySource};
 use keyring_core::{CredentialStore, Entry, Error};
 
-/// Pattern: Adapter – keyring-core mit dem Store des Systems hinter RootKeySource; genau EIN Eintrag je Person und
+/// Pattern: Adapter – keyring-core mit dem Store des Systems hinter `RootKeySource`; genau EIN Eintrag je Person und
 /// Gerät (der Schlüssel der Tresor-Datei). The store is explicit (no global default store: the vault must not
 /// depend on what another crate in the process set).
 pub struct OsKeyring {
@@ -33,12 +33,12 @@ impl OsKeyring {
     }
 
     fn entry(&self, a: &KeyAccount) -> Result<Entry, SourceError> {
-        Entry::new_in_store(&self.store, &a.service, &a.user).map_err(map_err)
+        Entry::new_in_store(&self.store, &a.service, &a.user).map_err(|e| map_err(&e))
     }
 }
 
 /// Fixed texts by kind of failure: the text of the store is never copied, so nothing of a key can come along.
-fn map_err(e: Error) -> SourceError {
+fn map_err(e: &Error) -> SourceError {
     SourceError::Unavailable(
         match e {
             Error::NoStorageAccess(_) => "keyring is locked or not reachable",
@@ -70,7 +70,7 @@ impl RootKeySource for OsKeyring {
         match self.entry(a)?.get_secret() {
             Ok(bytes) => to_key(bytes).map(Some),
             Err(Error::NoEntry) => Ok(None),
-            Err(e) => Err(map_err(e)),
+            Err(e) => Err(map_err(&e)),
         }
     }
 
@@ -84,10 +84,10 @@ impl RootKeySource for OsKeyring {
                 return Err(SourceError::AlreadyStored);
             }
             Err(Error::NoEntry) => {}
-            Err(e) => return Err(map_err(e)),
+            Err(e) => return Err(map_err(&e)),
         }
         let key = RootKey::random()?;
-        entry.set_secret(key.expose()).map_err(map_err)?;
+        entry.set_secret(key.expose()).map_err(|e| map_err(&e))?;
         Ok(key)
     }
 }
