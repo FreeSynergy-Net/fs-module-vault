@@ -116,16 +116,15 @@ async fn forget_and_disable_overlapping_always_end_forgotten() {
             "{b:?}"
         );
         assert_eq!(state(&r, id).await, EntryState::Forgotten, "{forget_first}");
-        assert!(
-            r.env
-                .store
-                .read()
-                .await
-                .query("SELECT 1 FROM vault_value", Vec::new())
-                .await
-                .unwrap()
-                .is_empty()
-        );
+        let left = r
+            .env
+            .store
+            .read()
+            .await
+            .query("SELECT 1 FROM vault_value", Vec::new())
+            .await
+            .unwrap();
+        assert_eq!(left.len(), 0, "the value is gone");
     }
 }
 
