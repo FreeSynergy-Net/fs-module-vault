@@ -11,9 +11,9 @@ use fs_rpc::Caller;
 use fs_trusted_path::SystemPlaces;
 use fs_vault::ProgramId;
 
-use crate::exe_identity::{exe_of_pid, program_of_exe};
+use crate::exe_identity::{exe_of_pid, program_of_exe, runs_from};
 
-/// How the program behind a connection is found.
+/// Pattern: Strategy – how the program behind a connection is found (the system in production, a script in tests).
 pub trait PeerSource {
     /// The identity of the program on the other end of `caller`'s connection, or `None` when it is no program of the trusted path.
     fn program_of(&self, caller: &Caller) -> Option<ProgramId>;
@@ -25,8 +25,17 @@ pub trait PeerSource {
 /// check of the places (owner root, nobody else can write it, no link on the way). A build in `target/`, a deleted file or an
 /// unreadable `exe` has none.
 ///
-/// Honest: the pid is true at `connect`; between `connect` and the `readlink` it could be reused (pidfd closes it, a card for
-/// TS-7). A peer that is not dumpable for us is `None`. Against an attacker with the same rights this is no border at all.
+/// The order is: read the `exe` link, the shape of the path, the check of the places, then `dev`+`ino` of `/proc/<pid>/exe`
+/// against the file at the path ([`runs_from`]); a process in another mount namespace shows a path that is not its file and
+/// has none.
+///
+/// Honest, what this does NOT stop (a peer with our own uid is outside the threat model, there is no border against it):
+/// - `exec` after `connect`: a peer connects, passes the socket to a child or keeps it, and calls `execve("/usr/bin/fs-starter")`.
+///   The pid stays, the `exe` is real. pidfd (TS-7) closes only the reuse of a pid, NOT this; do not expect it from TS-7.
+/// - `LD_PRELOAD`, `ptrace` or another injection into a real program of the trusted path (same uid).
+/// - A time gap between the checks (the file could be replaced between `readlink` and `stat`); small, not zero.
+///
+/// A peer that is not dumpable for us is `None` (its `exe` link cannot be read).
 #[derive(Clone, Debug)]
 pub struct SystemPeers {
     places: SystemPlaces,
@@ -56,7 +65,9 @@ impl SystemPeers {
     /// The identity of process `pid`.
     #[must_use]
     pub fn identify_pid(&self, pid: u32) -> Option<ProgramId> {
-        self.identify(&exe_of_pid(pid)?)
+        let exe = exe_of_pid(pid)?;
+        let id = self.identify(&exe)?;
+        runs_from(pid, &exe).then_some(id)
     }
 }
 
