@@ -10,11 +10,37 @@ use fs_vault::root_key::SourceError;
 use fs_vault::{KeyAccount, RootKey, RootKeySource};
 use keyring_core::{CredentialStore, Entry, Error};
 
-/// Pattern: Adapter – keyring-core mit dem Store des Systems hinter `RootKeySource`; genau EIN Eintrag je Person und
-/// Gerät (der Schlüssel der Tresor-Datei). The store is explicit (no global default store: the vault must not
-/// depend on what another crate in the process set).
+/// Pattern: Adapter (keyring-core with the store of the system behind `RootKeySource`; exactly ONE entry per person
+/// and device, the key of the vault file) plus RAII guard on the store: the store is released on a thread of its
+/// own that has no async runtime, because the zbus proxies inside it call `block_on` when they drop and that panics
+/// on a runtime thread ("Cannot start a runtime from within a runtime", then "panic in a destructor", abort).
+/// The store is explicit (no global default store: the vault must not depend on what another crate in the process set).
 pub struct OsKeyring {
-    store: Arc<CredentialStore>,
+    /// Always `Some` until `drop` takes it.
+    store: Option<Arc<CredentialStore>>,
+}
+
+impl Drop for OsKeyring {
+    /// Releases the store on a fresh thread and waits for it. A panic there is caught by the thread and never
+    /// reaches the caller, so dropping on a Tokio worker or a current-thread runtime cannot abort the process.
+    fn drop(&mut self) {
+        let Some(store) = self.store.take() else {
+            return;
+        };
+        // The store sits in a shared slot so that the fallback can still reach it when `spawn` fails.
+        let slot = Arc::new(std::sync::Mutex::new(Some(store)));
+        let in_thread = Arc::clone(&slot);
+        let spawned = std::thread::Builder::new()
+            .name("fs-vault-keyring-drop".into())
+            .spawn(move || drop(in_thread.lock().ok().and_then(|mut g| g.take())));
+        if let Ok(h) = spawned {
+            let _ = h.join(); // Err = the drop panicked in the thread: swallowed on purpose
+        } else {
+            // No thread available: drop here, but never let a panic leave the destructor.
+            let taken = slot.lock().ok().and_then(|mut g| g.take());
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || drop(taken)));
+        }
+    }
 }
 
 impl OsKeyring {
@@ -32,11 +58,15 @@ impl OsKeyring {
     /// Never today; kept so a store that needs a check can refuse.
     #[allow(clippy::unnecessary_wraps)]
     pub fn with_store(store: Arc<CredentialStore>) -> Result<Self, SourceError> {
-        Ok(Self { store })
+        Ok(Self { store: Some(store) })
+    }
+
+    fn store(&self) -> &Arc<CredentialStore> {
+        self.store.as_ref().expect("store is present until drop")
     }
 
     fn entry(&self, a: &KeyAccount) -> Result<Entry, SourceError> {
-        Entry::new_in_store(&self.store, &a.service, &a.user).map_err(|e| map_err(&e))
+        Entry::new_in_store(self.store(), &a.service, &a.user).map_err(|e| map_err(&e))
     }
 }
 
