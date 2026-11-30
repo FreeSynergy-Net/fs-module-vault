@@ -1,0 +1,28 @@
+[package]
+name = "fs-vault-keyring"
+description = "FreeSynergy module vault: OsKeyring, the RootKeySource over the system keyring (keyring-core; Secret Service on Linux, Credential Manager on Windows)"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+fs-vault = { path = "../fs-vault" }
+# Shared secret type (zeroize on drop); same pin as fs-vault.
+fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e136b316d79dd2f8d0de7964fcbc24f195e0" }
+keyring-core = "=1.1.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Pure Rust: no libdbus, no openssl (feature set chosen by us, the crate has no default).
+zbus-secret-service-keyring-store = { version = "=1.0.1", default-features = false, features = ["rt-tokio-crypto-rust"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = "=1.1.0"
+
+[dev-dependencies]
+fs-vault = { path = "../fs-vault", features = ["testing"] }
+tokio = { version = "1", features = ["full"] }
+tempfile = "3"
