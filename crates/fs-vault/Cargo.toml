@@ -1,0 +1,31 @@
+[package]
+name = "fs-vault"
+description = "FreeSynergy module vault, core: entry state, policy, repository over an encrypted fs-objects v5 file, root key source, audit (no OS dependency, no capnp)"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Test sources (MemoryKeySource, RecordingAudit, ScriptedAudit); never compiled into the service binary.
+testing = []
+
+[dependencies]
+# Shared types: SecretId, Secret<T>, Utc, PersonRef (no copies here).
+fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e136b316d79dd2f8d0de7964fcbc24f195e0" }
+# PROVISIONAL PIN (branch unreviewed/ts2-pre-open-encrypted, TS-2-pre: v5 Store::open_encrypted); to be moved to the fs-objects main head when it has landed.
+fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-objects", rev = "5da30d77614e2a0b189858e461874ec68b2ee560", features = ["v5"] }
+# The same engine and exact pin as fs-objects (rows are `turso::Value`).
+turso = { version = "=0.8.3", default-features = false }
+tokio = { version = "1", features = ["sync"] }
+async-trait = "0.1"
+# OS randomness (same major as fs-objects: one copy in the lock).
+getrandom = "0.3"
+
+[dev-dependencies]
+fs-vault = { path = ".", features = ["testing"] }
+tokio = { version = "1", features = ["full"] }
+tempfile = "3"

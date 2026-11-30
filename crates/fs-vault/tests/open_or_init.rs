@@ -1,0 +1,99 @@
+mod common;
+use common::*;
+use fs_vault::testing::MemoryKeySource;
+use fs_vault::{OpenError, RootKey, RootKeySource, open_or_init};
+
+fn key_bytes(src: &MemoryKeySource) -> Vec<u8> {
+    src.fetch(&account()).unwrap().unwrap().expose().to_vec()
+}
+
+#[tokio::test]
+async fn no_file_no_key_creates_both() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("vault.db");
+    let src = MemoryKeySource::new();
+    open_or_init(&p, &account(), &src, 1).await.unwrap();
+    assert!(p.exists());
+    assert!(src.fetch(&account()).unwrap().is_some());
+}
+
+#[tokio::test]
+async fn no_file_with_key_uses_that_key() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("vault.db");
+    let src = MemoryKeySource::new();
+    src.put(&account(), vec![7; 32]);
+    open_or_init(&p, &account(), &src, 1).await.unwrap();
+    assert_eq!(key_bytes(&src), vec![7; 32]);
+}
+
+#[tokio::test]
+async fn file_without_key_is_refused_and_no_new_key_appears() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("vault.db");
+    let src = MemoryKeySource::new();
+    drop(open_or_init(&p, &account(), &src, 1).await.unwrap());
+    let empty = MemoryKeySource::new();
+    let r = open_or_init(&p, &account(), &empty, 2).await;
+    assert_eq!(r.err(), Some(OpenError::KeyMissing));
+    assert!(
+        empty.fetch(&account()).unwrap().is_none(),
+        "no key may be made over an existing file"
+    );
+}
+
+#[tokio::test]
+async fn file_with_wrong_key_is_refused() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("vault.db");
+    let src = MemoryKeySource::new();
+    drop(open_or_init(&p, &account(), &src, 1).await.unwrap());
+    let wrong = MemoryKeySource::new();
+    wrong.put(&account(), vec![9; 32]);
+    let r = open_or_init(&p, &account(), &wrong, 2).await;
+    assert_eq!(r.err(), Some(OpenError::KeyWrong));
+}
+
+#[tokio::test]
+async fn file_with_right_key_opens_and_keeps_data() {
+    let e = env().await;
+    let id = e.core.generate(&door(), new_entry()).await.unwrap();
+    let (path, keys) = (e.path.clone(), e.keys);
+    drop(e.core);
+    drop(e.store);
+    let store = open_or_init(&path, &account(), &keys, 5).await.unwrap();
+    let repo = fs_vault::store_v5::V5Entries::new(store);
+    use fs_vault::EntryRepository as _;
+    assert!(repo.meta(id).await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn plaintext_file_with_key_is_refused_never_opened_silently() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("vault.db");
+    // a plain database made by fs-objects without any key
+    let plain = fs_objects::v5::Store::open(p.to_str().unwrap(), 1)
+        .await
+        .unwrap();
+    drop(plain);
+    assert!(
+        std::fs::read(&p).unwrap().starts_with(b"SQLite format 3\0"),
+        "the probe file is plain"
+    );
+    let src = MemoryKeySource::new();
+    src.put(&account(), vec![5; 32]);
+    let r = open_or_init(&p, &account(), &src, 2).await;
+    assert_eq!(r.err(), Some(OpenError::Plaintext));
+}
+
+#[tokio::test]
+async fn locked_source_is_an_error_never_a_new_key() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("vault.db");
+    let src = MemoryKeySource::new();
+    src.set_locked(true);
+    let r = open_or_init(&p, &account(), &src, 1).await;
+    assert!(matches!(r, Err(OpenError::Source(_))));
+    assert!(!p.exists());
+    let _ = RootKey::random();
+}

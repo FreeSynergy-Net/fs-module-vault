@@ -1,0 +1,98 @@
+#![allow(dead_code)]
+use std::sync::Arc;
+
+use fs_objects::v5::{Clock, Store};
+use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
+use fs_vault::audit_store::StoreAudit;
+use fs_vault::store_v5::V5Entries;
+use fs_vault::testing::{MemoryKeySource, RecordingAudit};
+use fs_vault::{KeyAccount, Kind, Label, NewEntry, Peer, ProgramId, VaultCore, open_or_init};
+
+/// The marker that must never show up anywhere.
+pub const CANARY: &[u8] = b"CANARY-7f3a9c-do-not-leak";
+
+pub fn me() -> PersonRef {
+    PersonRef {
+        id: Reference::parse("urn:uuid:0190aaaa-0000-7000-8000-000000000001").unwrap(),
+        art: PersonArt::Person,
+        abzug: None,
+    }
+}
+pub fn other() -> PersonRef {
+    PersonRef {
+        id: Reference::parse("urn:uuid:0190bbbb-0000-7000-8000-000000000002").unwrap(),
+        art: PersonArt::Person,
+        abzug: None,
+    }
+}
+pub fn account() -> KeyAccount {
+    KeyAccount::of("urn:uuid:0190aaaa-0000-7000-8000-000000000001")
+}
+pub fn prog(s: &str) -> ProgramId {
+    ProgramId::new(s).unwrap()
+}
+pub fn door() -> Peer {
+    Peer::named(prog("program:fs-starter"))
+}
+pub fn runner() -> Peer {
+    Peer::named(prog("module:broadcast"))
+}
+pub fn stranger() -> Peer {
+    Peer::named(prog("module:stranger"))
+}
+pub fn new_entry() -> NewEntry {
+    NewEntry {
+        kind: Kind::new("api-key").unwrap(),
+        label: Label::new("test key").unwrap(),
+        allowed: vec![prog("module:broadcast")],
+    }
+}
+pub fn secret(b: &[u8]) -> Secret<Vec<u8>> {
+    Secret::new(b.to_vec())
+}
+pub fn clock() -> Clock {
+    Clock::system()
+}
+
+pub struct Env {
+    pub core: VaultCore,
+    pub audit: RecordingAudit,
+    pub store: Arc<Store>,
+    pub path: std::path::PathBuf,
+    pub dir: tempfile::TempDir,
+    pub keys: MemoryKeySource,
+}
+
+pub async fn env() -> Env {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault.db");
+    let keys = MemoryKeySource::new();
+    let store = open_or_init(&path, &account(), &keys, 1_000).await.unwrap();
+    let audit = RecordingAudit::default();
+    let core = VaultCore::new(
+        Box::new(V5Entries::new(store.clone())),
+        Box::new(audit.clone()),
+        me(),
+        clock(),
+    );
+    Env {
+        core,
+        audit,
+        store,
+        path,
+        dir,
+        keys,
+    }
+}
+
+/// A core whose audit is the real `StoreAudit` of the file.
+pub async fn env_store_audit() -> Env {
+    let mut e = env().await;
+    e.core = VaultCore::new(
+        Box::new(V5Entries::new(e.store.clone())),
+        Box::new(StoreAudit::new(e.store.clone())),
+        me(),
+        clock(),
+    );
+    e
+}
