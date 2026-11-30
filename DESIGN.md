@@ -18,9 +18,11 @@
 - Linux: zbus-secret-service-keyring-store 1.0.1 (feature `rt-tokio-crypto-rust`: no libdbus, no openssl). The Secret Service has, to our knowledge, no rule per program: any program of the same user can ask for the entry [not verified]. Windows: windows-native-keyring-store 1.1.0, Credential Manager, DPAPI per Windows user (same limit). macOS: not in stage 1 (no runner to test it); `OsKeyring::new` answers `Unavailable` there.
 - Tests: `mock_store.rs` and `open_with_mock.rs` run everywhere against `keyring_core::mock`. `secret_service.rs` and `windows_cred.rs` are `#[ignore]` (need a real store) and are not part of the CI gate.
 - Pins: `fs-objects` rev 5da30d77 (main, TS-2-pre: `Store::open_encrypted`); `fs-types` rev ddd9e136.
+## fs-vault corrections (TS-2a fixes)
+
 - One action at a time: every public `VaultCore` action takes one async mutex for its whole run (check, audit, act), so overlapping calls
-  cannot undo `forget` or hand out a value after a `disable`. Overlap of two processes is excluded by the start lock (see `open_or_init`).
+  cannot undo `forget` or hand out a value after a `disable`. Overlap of two processes is NOT excluded by it: the start lock below is held only during `open_or_init`; one lock for the whole process lifetime (one `VaultCore` per file) is a task of TS-2c.
 - `open_or_init` holds a file lock (`vault.db.lock`, `fd-lock`: flock on Unix, LockFileEx on Windows) while it fetches or makes the key and opens
   the file; the file is claimed with `create_new`. The key source is called on its own thread, never on the runtime (the OS keyring blocks).
 - `Purpose` is a naming contract (1-3 dotted words, no 16-digit hex run), not proof: a very short lower-case word would pass. Never pass a value.
-- Open errors: only a failed decryption is `key-wrong`; I/O is `io`; every other engine message is `store`. Never offer a new key for those.
+- Open errors: only a failed decryption is `key-wrong`; I/O is `io`; every other engine message is `store`. Never offer a new key for those. Note: AES-GCM cannot tell a wrong key from damaged encrypted pages, so a damaged file with the right key also reports `key-wrong`; no path offers a new key for an existing file.
