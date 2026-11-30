@@ -1,17 +1,22 @@
 //! `SystemPeers`: who is a program of the trusted path, and who is not (fail closed).
 //!
 //! Pattern: Specification test – the shape of the path, then the check of the places; every refusal is told apart.
+#[cfg(unix)]
 use std::path::Path;
 
 use fs_rpc::Caller;
+#[cfg(unix)]
 use fs_trusted_path::SystemPlaces;
+#[cfg(unix)]
 use fs_vault_service::exe_identity::program_of_exe;
 use fs_vault_service::{PeerSource, SystemPeers};
 
+#[cfg(unix)]
 fn id(p: &str) -> Option<String> {
     program_of_exe(Path::new(p)).map(|i| i.as_str().to_owned())
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn the_test_process_itself_comes_from_target_and_has_no_identity() {
     let exe = std::fs::read_link("/proc/self/exe").unwrap();
@@ -36,6 +41,20 @@ fn a_caller_without_a_pid_has_no_identity() {
 #[test]
 fn a_pid_that_does_not_exist_has_no_identity() {
     assert_eq!(SystemPeers::standard().identify_pid(u32::MAX - 1), None);
+}
+
+/// Without `/proc` (Windows, macOS) no pid has an identity, not even the test process itself (fail closed).
+#[cfg(not(target_os = "linux"))]
+#[test]
+fn without_proc_every_pid_has_no_identity() {
+    assert_eq!(
+        SystemPeers::standard().identify_pid(std::process::id()),
+        None
+    );
+    assert_eq!(
+        fs_vault_service::exe_identity::exe_of_pid(std::process::id()),
+        None
+    );
 }
 
 #[cfg(unix)]
