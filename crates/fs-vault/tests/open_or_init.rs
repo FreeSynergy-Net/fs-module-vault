@@ -1,7 +1,7 @@
 mod common;
 use common::*;
 use fs_vault::testing::MemoryKeySource;
-use fs_vault::{OpenError, RootKey, RootKeySource, open_or_init};
+use fs_vault::{EntryRepository as _, OpenError, RootKey, RootKeySource, open_or_init};
 
 fn key_bytes(src: &MemoryKeySource) -> Vec<u8> {
     src.fetch(&account()).unwrap().unwrap().expose().to_vec()
@@ -63,7 +63,6 @@ async fn file_with_right_key_opens_and_keeps_data() {
     drop(e.store);
     let store = open_or_init(&path, &account(), &keys, 5).await.unwrap();
     let repo = fs_vault::store_v5::V5Entries::new(store);
-    use fs_vault::EntryRepository as _;
     assert!(repo.meta(id).await.unwrap().is_some());
 }
 

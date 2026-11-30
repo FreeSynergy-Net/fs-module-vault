@@ -1,0 +1,71 @@
+//! Reading entry rows back into metadata.
+//!
+//! Pattern: Adapter (typed rows to `EntryMeta`); a row that cannot be read back is "damaged row", never a guess.
+
+use fs_objects::v5::Conn;
+use fs_objects::v5::codec::{
+    Row, get_bool, get_id, get_int, get_opt_int, get_text, id_text, person_of, text,
+};
+use fs_types::{SecretId, Utc};
+use turso::Value as Cell;
+
+use crate::meta::{EntryMeta, Kind, Label, ProgramId};
+use crate::repository::RepoError;
+use crate::state::EntryState;
+use crate::store_v5::{V5Entries, err};
+
+pub(crate) const COLS: &str =
+    "id, kind, label, owner_id, owner_art, owner_abzug, state, created, rotated, shown";
+
+fn meta_of(r: &Row, allowed: Vec<ProgramId>) -> Result<EntryMeta, RepoError> {
+    let bad = |_| RepoError::Store("damaged row".into());
+    let state = EntryState::from_word(&get_text(r, 6).map_err(|e| err(&e))?)
+        .ok_or_else(|| RepoError::Store("damaged row".into()))?;
+    Ok(EntryMeta {
+        id: SecretId::new(get_id(r, 0).map_err(|e| err(&e))?),
+        kind: Kind::new(&get_text(r, 1).map_err(|e| err(&e))?).map_err(bad)?,
+        label: Label::new(&get_text(r, 2).map_err(|e| err(&e))?).map_err(bad)?,
+        owner: person_of(r, 3).map_err(|e| err(&e))?,
+        allowed,
+        state,
+        created: Utc::from_millis(get_int(r, 7).map_err(|e| err(&e))?),
+        rotated: get_opt_int(r, 8)
+            .map_err(|e| err(&e))?
+            .map(Utc::from_millis),
+        shown: get_bool(r, 9).map_err(|e| err(&e))?,
+    })
+}
+
+impl V5Entries {
+    async fn allowed(c: &Conn<'_>, id: &str) -> Result<Vec<ProgramId>, RepoError> {
+        let rows = c
+            .query(
+                "SELECT program FROM vault_allowed WHERE entry = ? ORDER BY program",
+                vec![text(id)],
+            )
+            .await
+            .map_err(|e| err(&e))?;
+        rows.iter()
+            .map(|r| {
+                let t = get_text(r, 0).map_err(|e| err(&e))?;
+                ProgramId::new(&t).map_err(|_| RepoError::Store("damaged row".into()))
+            })
+            .collect()
+    }
+
+    pub(crate) async fn many(
+        &self,
+        where_: &str,
+        params: Vec<Cell>,
+    ) -> Result<Vec<EntryMeta>, RepoError> {
+        let c = self.store.read().await;
+        let sql = format!("SELECT {COLS} FROM vault_entry {where_} ORDER BY created, id");
+        let rows = c.query(&sql, params).await.map_err(|e| err(&e))?;
+        let mut out = Vec::new();
+        for row in &rows {
+            let id = id_text(get_id(row, 0).map_err(|e| err(&e))?);
+            out.push(meta_of(row, Self::allowed(&c, &id).await?)?);
+        }
+        Ok(out)
+    }
+}

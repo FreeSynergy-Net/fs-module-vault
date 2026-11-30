@@ -5,11 +5,12 @@
 use fs_types::SecretId;
 
 use crate::audit::Action;
-use crate::core::{VaultCore, VaultError};
+use crate::core::VaultCore;
 use crate::policy::{LeaseCase, Peer, may_manage};
 use crate::refusal::Refusal;
 use crate::repository::Value;
 use crate::state::{EntryState, Step};
+use crate::types::VaultError;
 
 fn door_then(c: &LeaseCase<'_>, step: Step) -> Result<(), Refusal> {
     may_manage(c)?;

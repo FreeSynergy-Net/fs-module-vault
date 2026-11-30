@@ -1,30 +1,28 @@
 //! The repository over the encrypted fs-objects v5 file.
 //!
 //! Pattern: Adapter – `EntryRepository` over `fs_objects::v5::Store`; metadata rows are typed, the value row is a
-//! `BLOB` in `vault_value` that never passes the change log (the vault does not write `activity` rows for it).
+//! hex `TEXT` in `vault_value` (the v5 layer allows no blob here) that never passes the change log (the vault does not write `activity` rows for it).
 
 use std::sync::Arc;
 
 use crate::hex;
 use async_trait::async_trait;
-use fs_objects::v5::codec::{
-    Row, boolean, get_bool, get_id, get_int, get_opt_int, get_text, id_text, id_value, int,
-    opt_int, person_of, person_values, text,
-};
-use fs_objects::v5::{Conn, Store};
+use fs_objects::v5::Store;
+use fs_objects::v5::codec::{boolean, id_text, id_value, int, opt_int, person_values, text};
 use fs_types::{SecretId, Utc};
 use turso::Value as Cell;
 
-use crate::meta::{EntryMeta, Kind, Label, ProgramId};
+use crate::meta::EntryMeta;
 use crate::repository::{EntryRepository, RepoError, Value};
 use crate::state::EntryState;
+use crate::store_read::COLS;
 
 /// The entries of one vault file.
 pub struct V5Entries {
-    store: Arc<Store>,
+    pub(crate) store: Arc<Store>,
 }
 
-fn err(e: &impl std::fmt::Display) -> RepoError {
+pub(crate) fn err(e: &impl std::fmt::Display) -> RepoError {
     RepoError::Store(e.to_string())
 }
 
@@ -35,82 +33,11 @@ fn bytes_of(v: Option<&Cell>) -> Option<Value> {
     }
 }
 
-const COLS: &str =
-    "id, kind, label, owner_id, owner_art, owner_abzug, state, created, rotated, shown";
-
-fn meta_of(r: &Row, allowed: Vec<ProgramId>) -> Result<EntryMeta, RepoError> {
-    let bad = |_| RepoError::Store("damaged row".into());
-    let state = EntryState::from_word(&get_text(r, 6).map_err(|e| err(&e))?)
-        .ok_or_else(|| RepoError::Store("damaged row".into()))?;
-    Ok(EntryMeta {
-        id: SecretId::new(get_id(r, 0).map_err(|e| err(&e))?),
-        kind: Kind::new(&get_text(r, 1).map_err(|e| err(&e))?).map_err(bad)?,
-        label: Label::new(&get_text(r, 2).map_err(|e| err(&e))?).map_err(bad)?,
-        owner: person_of(r, 3).map_err(|e| err(&e))?,
-        allowed,
-        state,
-        created: Utc::from_millis(get_int(r, 7).map_err(|e| err(&e))?),
-        rotated: get_opt_int(r, 8)
-            .map_err(|e| err(&e))?
-            .map(Utc::from_millis),
-        shown: get_bool(r, 9).map_err(|e| err(&e))?,
-    })
-}
-
 impl V5Entries {
     /// Over an open (and registered) store.
     #[must_use]
     pub fn new(store: Arc<Store>) -> Self {
         Self { store }
-    }
-
-    async fn allowed(c: &Conn<'_>, id: &str) -> Result<Vec<ProgramId>, RepoError> {
-        let rows = c
-            .query(
-                "SELECT program FROM vault_allowed WHERE entry = ? ORDER BY program",
-                vec![text(id)],
-            )
-            .await
-            .map_err(|e| err(&e))?;
-        rows.iter()
-            .map(|r| {
-                let t = get_text(r, 0).map_err(|e| err(&e))?;
-                ProgramId::new(&t).map_err(|_| RepoError::Store("damaged row".into()))
-            })
-            .collect()
-    }
-
-    async fn many(&self, where_: &str, params: Vec<Cell>) -> Result<Vec<EntryMeta>, RepoError> {
-        let c = self.store.read().await;
-        let sql = format!("SELECT {COLS} FROM vault_entry {where_} ORDER BY created, id");
-        let rows = c.query(&sql, params).await.map_err(|e| err(&e))?;
-        let mut out = Vec::new();
-        for row in &rows {
-            let id = id_text(get_id(row, 0).map_err(|e| err(&e))?);
-            out.push(meta_of(row, Self::allowed(&c, &id).await?)?);
-        }
-        Ok(out)
-    }
-
-    /// Run `f` in one transaction; `NotFound` when it changed no entry row.
-    async fn tx(&self, sql: Vec<(&str, Vec<Cell>)>) -> Result<(), RepoError> {
-        let c = self.store.begin().await.map_err(|e| err(&e))?;
-        let r = async {
-            let mut first = true;
-            for (s, p) in sql {
-                let n = c.exec(s, p).await?;
-                if first && n == 0 {
-                    return Ok(false);
-                }
-                first = false;
-            }
-            Ok(true)
-        }
-        .await;
-        match c.finish(r).await.map_err(|e| err(&e))? {
-            true => Ok(()),
-            false => Err(RepoError::NotFound),
-        }
     }
 }
 

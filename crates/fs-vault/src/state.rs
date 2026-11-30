@@ -47,12 +47,11 @@ impl EntryState {
             (Forgotten, Forget) => Ok(Forgotten),
             (Forgotten, _) => Err(Refusal::Forgotten),
             (_, Forget) => Ok(Forgotten),
-            (Active, Disable) | (Disabled, Disable) => Ok(Disabled),
-            (Active, Enable) | (Disabled, Enable) => Ok(Active),
+            (Active | Disabled, Disable) => Ok(Disabled),
+            (Active | Disabled, Enable) | (Rotating, Confirm | CancelRotate) => Ok(Active),
             (Active, Rotate) => Ok(Rotating),
             (Disabled, Rotate) => Err(Refusal::Disabled),
             (Active | Disabled, Confirm | CancelRotate) => Err(Refusal::NotRotating),
-            (Rotating, Confirm | CancelRotate) => Ok(Active),
             (Rotating, Disable | Enable | Rotate) => Err(Refusal::Rotating),
         }
     }

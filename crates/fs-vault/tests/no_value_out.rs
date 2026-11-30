@@ -3,7 +3,11 @@ use common::*;
 use fs_vault::{Purpose, VaultError};
 
 fn hex_of(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
+    use std::fmt::Write as _;
+    b.iter().fold(String::new(), |mut acc, x| {
+        let _ = write!(acc, "{x:02x}");
+        acc
+    })
 }
 fn has(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
@@ -113,16 +117,17 @@ async fn a_value_given_as_purpose_or_kind_is_refused_and_not_echoed() {
 
 #[tokio::test]
 async fn the_scan_can_see_a_canary_in_a_plain_file() {
-    let d = tempfile::tempdir().unwrap();
-    let p = d.path().join("plain.db");
-    let s = fs_objects::v5::Store::open(p.to_str().unwrap(), 1)
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("plain.db");
+    let store = fs_objects::v5::Store::open(path.to_str().unwrap(), 1)
         .await
         .unwrap();
-    s.register_domain(&fs_vault::tables::DOMAIN, 1)
+    store
+        .register_domain(&fs_vault::tables::DOMAIN, 1)
         .await
         .unwrap();
-    let c = s.begin().await.unwrap();
-    let r = c
+    let conn = store.begin().await.unwrap();
+    let r = conn
         .exec(
             "INSERT INTO vault_audit (id, at, action) VALUES (?, 1, ?)",
             vec![
@@ -132,9 +137,9 @@ async fn the_scan_can_see_a_canary_in_a_plain_file() {
         )
         .await
         .map(|_| ());
-    c.finish(r).await.unwrap();
-    drop(s);
-    let any = std::fs::read_dir(d.path())
+    conn.finish(r).await.unwrap();
+    drop(store);
+    let any = std::fs::read_dir(dir.path())
         .unwrap()
         .any(|f| has(&std::fs::read(f.unwrap().path()).unwrap(), CANARY));
     assert!(any, "positive control: a plain file shows the marker");

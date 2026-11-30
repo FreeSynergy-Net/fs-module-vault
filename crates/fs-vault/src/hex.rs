@@ -19,18 +19,16 @@ pub fn encode(bytes: &Secret<Vec<u8>>) -> Secret<String> {
 /// The bytes of hex text; `None` when it is not hex (a damaged row).
 #[must_use]
 pub fn decode(text: &str) -> Option<Secret<Vec<u8>>> {
-    if text.len() % 2 != 0 || !text.is_ascii() {
+    if !text.len().is_multiple_of(2) || !text.is_ascii() {
         return None;
     }
     let mut out = Vec::with_capacity(text.len() / 2);
     for i in (0..text.len()).step_by(2) {
-        match u8::from_str_radix(&text[i..i + 2], 16) {
-            Ok(b) => out.push(b),
-            Err(_) => {
-                drop(Secret::new(out));
-                return None;
-            }
-        }
+        let Ok(b) = u8::from_str_radix(&text[i..i + 2], 16) else {
+            drop(Secret::new(out));
+            return None;
+        };
+        out.push(b);
     }
     Some(Secret::new(out))
 }

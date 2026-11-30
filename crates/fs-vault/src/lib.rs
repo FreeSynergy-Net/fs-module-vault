@@ -7,6 +7,7 @@ pub mod audit;
 pub mod audit_store;
 pub mod core;
 mod core_manage;
+mod core_read;
 mod hex;
 pub mod meta;
 pub mod open;
@@ -15,12 +16,16 @@ pub mod refusal;
 pub mod repository;
 pub mod root_key;
 pub mod state;
+mod store_read;
+mod store_tx;
 pub mod store_v5;
 pub mod tables;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+pub mod types;
 
-pub use crate::core::{Lease, NewEntry, VaultCore, VaultError};
+pub use crate::core::VaultCore;
+pub use crate::types::{Lease, NewEntry, VaultError};
 pub use audit::{Action, AuditEvent, AuditLog};
 pub use meta::{EntryMeta, Kind, Label, ProgramId, Purpose};
 pub use open::{OpenError, open_or_init};
