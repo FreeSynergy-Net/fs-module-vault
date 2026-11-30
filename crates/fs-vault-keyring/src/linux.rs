@@ -1,4 +1,7 @@
 //! Linux: the freedesktop Secret Service over `zbus` (pure Rust, no libdbus, no openssl).
+//!
+//! Pattern: Adapter – keyring-core mit dem Store des Systems hinter `RootKeySource`; genau EIN Eintrag je Person und
+//! Gerät (der Schlüssel der Tresor-Datei).
 
 use std::sync::Arc;
 

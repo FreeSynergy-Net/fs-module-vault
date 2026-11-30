@@ -1,4 +1,7 @@
 //! The adapter itself: `fetch` and `create` over one keyring-core `Entry`.
+//!
+//! Pattern: Adapter – keyring-core mit dem Store des Systems hinter `RootKeySource`; genau EIN Eintrag je Person und
+//! Gerät (der Schlüssel der Tresor-Datei).
 
 use std::sync::Arc;
 
