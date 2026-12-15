@@ -77,8 +77,21 @@ pub const VALUE: Table = Table {
     indexes: &[],
 };
 
-/// The vault's own age identity, which opens the sealed values (interim home, see DESIGN: the key source of V4 takes it over).
+/// The vault's own age identity in its SEALED form only: the way that sealed it (`way`, the key of an `Unsealer`) and
+/// the sealed bytes as hex text. No plain identity is ever stored; the way to open it is not in this file.
 pub const IDENTITY: Table = Table {
+    name: "vault_identity",
+    cols: &[
+        Col::req("slot", Text),
+        Col::req("way", Text),
+        Col::req("sealed", Text),
+    ],
+    constraints: &["PRIMARY KEY (slot)"],
+    indexes: &[],
+};
+
+/// The interim shape of step 2 (V3): the identity in the clear. Frozen so step 2 keeps making what it made.
+pub const IDENTITY_V3: Table = Table {
     name: "vault_identity",
     cols: &[Col::req("slot", Text), Col::req("secret", Text)],
     constraints: &["PRIMARY KEY (slot)"],
@@ -111,19 +124,29 @@ fn seal_values<'a>(c: &'a Conn<'_>) -> StepFuture<'a> {
     Box::pin(async move {
         c.run("DROP TABLE vault_value").await?;
         c.run(&VALUE.ddl()).await?;
+        c.run(&IDENTITY_V3.ddl()).await
+    })
+}
+
+/// Step 3: the identity table is made again with `way` and `sealed`. `open_or_init` refuses a file whose identity table
+/// still holds a plain identity BEFORE this step runs (`OpenError::PlainIdentity`), so the table is empty here.
+fn seal_identity<'a>(c: &'a Conn<'_>) -> StepFuture<'a> {
+    Box::pin(async move {
+        c.run("DROP TABLE vault_identity").await?;
         c.run(&IDENTITY.ddl()).await
     })
 }
 
-static STEPS: [Step; 2] = [
+static STEPS: [Step; 3] = [
     Step::Create(&TABLES_V1),
     Step::Code("vault-value-sealed", seal_values),
+    Step::Code("vault-identity-sealed", seal_identity),
 ];
 
 /// The domain the vault registers in its file.
 pub const DOMAIN: Domain = Domain::new(
     "vault",
-    "FreeSynergy vault: entries, allowed programs, sealed values with version (unlogged), identity, audit",
+    "FreeSynergy vault: entries, allowed programs, sealed values with version (unlogged), sealed identity, audit",
     &TABLES,
     &STEPS,
 );

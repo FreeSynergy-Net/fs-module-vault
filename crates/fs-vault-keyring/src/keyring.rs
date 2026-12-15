@@ -65,6 +65,38 @@ impl OsKeyring {
         self.store.as_ref().expect("store is present until drop")
     }
 
+    /// The bytes stored under `a`, `None` when there is no entry (any other failure, a locked store included, is an error).
+    /// The bytes go into a wiping `Secret` at once; what they mean is the caller's business.
+    ///
+    /// # Errors
+    /// `Unavailable` with a fixed text.
+    pub fn get_bytes(&self, a: &KeyAccount) -> Result<Option<Secret<Vec<u8>>>, SourceError> {
+        match self.entry(a)?.get_secret() {
+            Ok(bytes) => Ok(Some(Secret::new(bytes))),
+            Err(Error::NoEntry) => Ok(None),
+            Err(e) => Err(map_err(&e)),
+        }
+    }
+
+    /// Stores `bytes` under `a`; refuses when an entry exists (never overwritten, same rule as `create`).
+    ///
+    /// # Errors
+    /// `AlreadyStored` or `Unavailable`.
+    pub fn put_bytes(&self, a: &KeyAccount, bytes: &Secret<Vec<u8>>) -> Result<(), SourceError> {
+        let entry = self.entry(a)?;
+        match entry.get_secret() {
+            Ok(old) => {
+                drop(Secret::new(old));
+                return Err(SourceError::AlreadyStored);
+            }
+            Err(Error::NoEntry) => {}
+            Err(e) => return Err(map_err(&e)),
+        }
+        entry
+            .set_secret(bytes.expose_secret())
+            .map_err(|e| map_err(&e))
+    }
+
     fn entry(&self, a: &KeyAccount) -> Result<Entry, SourceError> {
         Entry::new_in_store(self.store(), &a.service, &a.user).map_err(|e| map_err(&e))
     }

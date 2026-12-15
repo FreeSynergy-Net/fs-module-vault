@@ -13,6 +13,7 @@
 //! Honest limit: copies of the value inside the Cap'n Proto builder and the age stream buffers are not all wiped by us.
 
 mod age_envelope;
+mod ask;
 mod binding;
 mod header;
 mod keys;
@@ -27,14 +28,18 @@ mod sealed;
     missing_docs
 )]
 mod sealed_value_capnp;
+mod unsealer;
 
 pub mod kit;
 
 pub use age_envelope::AgeEnvelope;
+pub use ask::{Ask, NoPerson, Passphrase, Purpose};
 pub use binding::{Binding, EntryVersion};
+pub use fs_kernel_registry::Keyed;
 pub use keys::{Recipient, VaultIdentity};
 pub use refusal::Refusal;
 pub use sealed::Sealed;
+pub use unsealer::{Proof, SealedIdentity, UnsealRefusal, Unsealer};
 
 use fs_types::Secret;
 

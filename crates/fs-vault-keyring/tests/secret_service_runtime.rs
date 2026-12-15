@@ -5,7 +5,9 @@
 //! Pattern: Adapter test – the adapter against the real store, with the RAII guard exercised on a runtime thread.
 #![cfg(target_os = "linux")]
 
+use fs_vault::testing::TestUnsealer;
 use fs_vault::{KeyAccount, RootKeySource, open_or_init};
+use fs_vault_envelope::NoPerson;
 use fs_vault_keyring::OsKeyring;
 use keyring_core::Entry;
 
@@ -24,13 +26,13 @@ async fn open_or_init_and_drop_on_the_runtime_with_the_real_store() {
 
     assert!(off(|| ring.fetch(&a).unwrap().is_none()), "empty first");
     drop(
-        open_or_init(&path, &a, &ring, 1)
+        open_or_init(&path, &a, &ring, &TestUnsealer, &NoPerson, 1)
             .await
             .expect("first start"),
     );
     let k1 = off(|| ring.fetch(&a).unwrap().expect("created at the first start"));
     drop(
-        open_or_init(&path, &a, &ring, 2)
+        open_or_init(&path, &a, &ring, &TestUnsealer, &NoPerson, 2)
             .await
             .expect("second start"),
     );

@@ -3,6 +3,8 @@
 //! Pattern: Guard test – the lock is observed from outside: a second start on the same file.
 mod common;
 use common::*;
+use fs_vault::testing::TestUnsealer;
+use fs_vault_envelope::NoPerson;
 use std::time::{Duration, Instant};
 
 use fs_vault::testing::MemoryKeySource;
@@ -30,11 +32,29 @@ async fn an_endless_wait_does_not_overflow() {
 async fn a_second_start_while_the_core_lives_is_busy_and_after_the_core_it_is_free() {
     let e = env().await;
     let (path, keys) = (e.path.clone(), MemoryKeySource::new());
-    let r = guarded(open_or_init_within(&path, &account(), &keys, 2, SHORT)).await;
+    let r = guarded(open_or_init_within(
+        &path,
+        &account(),
+        &keys,
+        &TestUnsealer,
+        &NoPerson,
+        2,
+        SHORT,
+    ))
+    .await;
     assert_eq!(r.err(), Some(OpenError::Busy));
     assert_eq!(OpenError::Busy.code(), "busy");
     drop(e.core);
-    let again = guarded(open_or_init_within(&path, &account(), &e.keys, 3, SHORT)).await;
+    let again = guarded(open_or_init_within(
+        &path,
+        &account(),
+        &e.keys,
+        &TestUnsealer,
+        &NoPerson,
+        3,
+        SHORT,
+    ))
+    .await;
     assert!(again.is_ok(), "the lock goes with the core");
 }
 
@@ -43,7 +63,16 @@ async fn busy_never_makes_a_key_or_touches_the_file() {
     let e = env().await;
     let before = std::fs::read(&e.path).unwrap();
     let other = MemoryKeySource::new();
-    let r = guarded(open_or_init_within(&e.path, &account(), &other, 2, SHORT)).await;
+    let r = guarded(open_or_init_within(
+        &e.path,
+        &account(),
+        &other,
+        &TestUnsealer,
+        &NoPerson,
+        2,
+        SHORT,
+    ))
+    .await;
     assert_eq!(r.err(), Some(OpenError::Busy));
     assert!(
         other.fetch(&account()).unwrap().is_none(),
@@ -64,7 +93,16 @@ fn the_wait_is_capped_needs_no_timer_runtime_and_does_not_hang() {
             let e = env().await;
             let keys = MemoryKeySource::new();
             let t = Instant::now();
-            let r = open_or_init_within(&e.path, &account(), &keys, 2, SHORT).await;
+            let r = open_or_init_within(
+                &e.path,
+                &account(),
+                &keys,
+                &TestUnsealer,
+                &NoPerson,
+                2,
+                SHORT,
+            )
+            .await;
             (r.err(), t.elapsed())
         });
         let _ = tx.send(out);
@@ -82,9 +120,16 @@ async fn default_open_with_a_free_file_is_not_slowed_by_the_wait() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().join("vault.db");
     let t = Instant::now();
-    let o = open_or_init(&p, &account(), &MemoryKeySource::new(), 1)
-        .await
-        .unwrap();
+    let o = open_or_init(
+        &p,
+        &account(),
+        &MemoryKeySource::new(),
+        &TestUnsealer,
+        &NoPerson,
+        1,
+    )
+    .await
+    .unwrap();
     assert!(t.elapsed() < Duration::from_secs(20));
     drop(o);
 }
@@ -96,13 +141,38 @@ async fn the_public_way_to_a_core_takes_the_lock_with_it() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
     let keys = MemoryKeySource::new();
-    let opened = guarded(open_or_init(&path, &account(), &keys, 1))
-        .await
-        .unwrap();
+    let opened = guarded(open_or_init(
+        &path,
+        &account(),
+        &keys,
+        &TestUnsealer,
+        &NoPerson,
+        1,
+    ))
+    .await
+    .unwrap();
     let core = fs_vault::VaultCore::open(opened, me(), clock());
-    let busy = guarded(open_or_init_within(&path, &account(), &keys, 2, SHORT)).await;
+    let busy = guarded(open_or_init_within(
+        &path,
+        &account(),
+        &keys,
+        &TestUnsealer,
+        &NoPerson,
+        2,
+        SHORT,
+    ))
+    .await;
     assert_eq!(busy.err(), Some(OpenError::Busy), "the core holds the lock");
     drop(core);
-    let again = guarded(open_or_init_within(&path, &account(), &keys, 3, SHORT)).await;
+    let again = guarded(open_or_init_within(
+        &path,
+        &account(),
+        &keys,
+        &TestUnsealer,
+        &NoPerson,
+        3,
+        SHORT,
+    ))
+    .await;
     assert!(again.is_ok(), "the lock and the store fell with the core");
 }

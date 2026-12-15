@@ -10,8 +10,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use fs_objects::v5::Store;
-use fs_objects::v5::codec::get_text;
+use fs_vault_envelope::{Ask, UnsealRefusal, Unsealer};
 
+use crate::old_shapes::{refuse_plain_identity, refuse_plain_values};
 use crate::root_key::{KeyAccount, RootKey, RootKeySource, SourceError, VaultFileKey};
 use crate::seal::ValueSeal;
 use crate::start_lock::{DEFAULT_WAIT, StartLock};
@@ -30,6 +31,16 @@ pub enum OpenError {
     /// The file still holds plain (hex) values from the first table shape: refused, never sealed on the way and never
     /// dropped. There are no such files in use; a person who has one exports the entries and starts a new file.
     PlainValues,
+    /// The file still holds the vault's identity in the clear (the interim shape of V3): refused, never sealed on the
+    /// way. V3 had no release, so there is no such file in use; a person who has one exports the entries and starts a
+    /// new file.
+    PlainIdentity,
+    /// The identity in the file was sealed by another way than the one handed in (`way-differs`): switch with
+    /// [`Opened::change_way`] after opening with the way that sealed it; never a silent new identity.
+    WayDiffers,
+    /// The way refused to seal or to open the identity: no person, wrong passphrase (one answer for both a wrong
+    /// passphrase and damaged bytes), the key store not reachable.
+    Unseal(UnsealRefusal),
     /// Another start or a running core holds the vault file's lock and did not let go within the wait.
     Busy,
     /// The key source failed.
@@ -49,6 +60,9 @@ impl OpenError {
             Self::KeyWrong => "key-wrong",
             Self::Busy => "busy",
             Self::PlainValues => "values-not-sealed",
+            Self::PlainIdentity => "identity-not-sealed",
+            Self::WayDiffers => "way-differs",
+            Self::Unseal(_) => "unseal",
             Self::Plaintext => "file-not-encrypted",
             Self::Source(_) => "key-source",
             Self::Io(_) => "io",
@@ -61,6 +75,7 @@ impl std::fmt::Display for OpenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Source(e) => write!(f, "{}: {e}", self.code()),
+            Self::Unseal(r) => write!(f, "{}: {r}", self.code()),
             Self::Io(m) | Self::Store(m) => write!(f, "{}: {m}", self.code()),
             _ => f.write_str(self.code()),
         }
@@ -142,6 +157,19 @@ impl Opened {
         (self.store, self.seal, self.lock)
     }
 
+    /// Seal the identity of the file again under another way (the values stay readable; only the way to open them
+    /// changes). The file was opened with the way that sealed it, so the old way has proven itself already.
+    ///
+    /// # Errors
+    /// `Unseal` when the new way refuses (no person, key store unreachable); `Store`.
+    pub async fn change_way(
+        &self,
+        unsealer: &dyn Unsealer,
+        ask: &dyn Ask,
+    ) -> Result<(), OpenError> {
+        self.seal.rewrap(&self.store, unsealer, ask).await
+    }
+
     /// The seal of the file, for tests that build a repository of their own (feature `testing`).
     #[cfg(any(test, feature = "testing"))]
     #[must_use]
@@ -172,9 +200,14 @@ impl Opened {
 /// | free | there | missing | `KeyMissing` |
 /// | free | there, plain | there | `Plaintext` |
 /// | free | there | there, wrong | `KeyWrong` |
-/// | free | there | there | open |
+/// | free | there | there | open, then the identity is opened by the way handed in |
 /// | free | existence or file creation fails (I/O) | any | `Io`, no key made |
 /// | free | there, damaged or engine says no (not decryption) | there | `Store` |
+///
+/// The identity of the sealed values is stored ONLY sealed by `unsealer` (the active way of the unseal profile; the
+/// caller finds it in its registry and hands in `ask`, the way to the person). Under the passphrase way `NoPerson`
+/// is refused as `Unseal(NoPerson)`; a file sealed by another way is `WayDiffers`; a file with an identity in the
+/// clear is `PlainIdentity` (refused, untouched).
 ///
 /// The lock lives in the result: hold it as long as the vault is in use.
 ///
@@ -184,9 +217,11 @@ pub async fn open_or_init(
     path: &Path,
     account: &KeyAccount,
     source: &dyn RootKeySource,
+    unsealer: &dyn Unsealer,
+    ask: &dyn Ask,
     now: i64,
 ) -> Result<Opened, OpenError> {
-    open_or_init_within(path, account, source, now, DEFAULT_WAIT).await
+    open_or_init_within(path, account, source, unsealer, ask, now, DEFAULT_WAIT).await
 }
 
 /// [`open_or_init`] with an own cap for the wait on the start lock.
@@ -197,6 +232,8 @@ pub async fn open_or_init_within(
     path: &Path,
     account: &KeyAccount,
     source: &dyn RootKeySource,
+    unsealer: &dyn Unsealer,
+    ask: &dyn Ask,
     now: i64,
     wait: std::time::Duration,
 ) -> Result<Opened, OpenError> {
@@ -213,40 +250,15 @@ pub async fn open_or_init_within(
         .await
         .map_err(|e| open_failed(&e))?;
     refuse_plain_values(&store).await?;
+    refuse_plain_identity(&store).await?;
     store
         .register_domain(&DOMAIN, now)
         .await
         .map_err(|e| OpenError::Store(e.to_string()))?;
-    let seal = ValueSeal::load_or_make(&store).await?;
+    let seal = ValueSeal::load_or_make(&store, unsealer, ask).await?;
     Ok(Opened {
         store: Arc::new(store),
         seal: Arc::new(seal),
         lock,
     })
-}
-
-/// A file made before step 2 has the column `value` in `vault_value`: with rows in it the step must not run (it would
-/// drop them), with none it may.
-async fn refuse_plain_values(store: &Store) -> Result<(), OpenError> {
-    let bad = |e: &dyn std::fmt::Display| OpenError::Store(e.to_string());
-    let c = store.read().await;
-    let cols = c
-        .query("PRAGMA table_info(vault_value)", Vec::new())
-        .await
-        .map_err(|e| bad(&e))?;
-    let old_shape = cols
-        .iter()
-        .any(|r| get_text(r, 1).is_ok_and(|n| n == "value"));
-    if !old_shape {
-        return Ok(());
-    }
-    let rows = c
-        .query("SELECT 1 FROM vault_value LIMIT 1", Vec::new())
-        .await
-        .map_err(|e| bad(&e))?;
-    if rows.is_empty() {
-        Ok(())
-    } else {
-        Err(OpenError::PlainValues)
-    }
 }

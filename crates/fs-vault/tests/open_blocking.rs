@@ -1,6 +1,8 @@
 //! M1/M2: the key source blocks (like the OS keyring) and two starts overlap.
 mod common;
 use common::*;
+use fs_vault::testing::TestUnsealer;
+use fs_vault_envelope::NoPerson;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 use std::time::Duration;
@@ -52,8 +54,12 @@ async fn a_blocking_source_is_never_called_on_the_runtime_thread() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().join("vault.db");
     let src = Blocking::new(Duration::from_millis(10));
-    open_or_init(&p, &account(), &src, 1).await.unwrap();
-    open_or_init(&p, &account(), &src, 2).await.unwrap();
+    open_or_init(&p, &account(), &src, &TestUnsealer, &NoPerson, 1)
+        .await
+        .unwrap();
+    open_or_init(&p, &account(), &src, &TestUnsealer, &NoPerson, 2)
+        .await
+        .unwrap();
     assert_eq!(src.creates.load(Ordering::SeqCst), 1);
 }
 
@@ -74,7 +80,9 @@ fn two_overlapping_starts_make_exactly_one_key_and_one_file() {
                 gate.wait();
                 rt.block_on(async {
                     // dropped at once, so the engine's own file lock never meets the other start
-                    open_or_init(&p, &account(), &*src, i).await.map(drop)
+                    open_or_init(&p, &account(), &*src, &TestUnsealer, &NoPerson, i)
+                        .await
+                        .map(drop)
                 })
             })
         })

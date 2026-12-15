@@ -3,6 +3,8 @@
 //! shape with plain values is refused, an empty one is migrated (the migration tests are in `sealed_migration.rs`).
 //! (A whole row put back is NOT detected: CUT-vault-door VA-M7, D9b. No test claims it.)
 mod common;
+use fs_vault::testing::TestUnsealer;
+use fs_vault_envelope::NoPerson;
 use std::sync::Arc;
 
 use common::*;
@@ -163,7 +165,11 @@ async fn the_canary_is_not_in_the_file_bytes_with_the_outer_encryption_off() {
         .register_domain(&fs_vault::tables::DOMAIN, 1)
         .await
         .unwrap();
-    let seal = Arc::new(ValueSeal::of_store(&store).await.unwrap());
+    let seal = Arc::new(
+        ValueSeal::of_store(&store, &TestUnsealer, &NoPerson)
+            .await
+            .unwrap(),
+    );
     let store = Arc::new(store);
     let core = VaultCore::new(
         Box::new(V5Entries::new(store.clone(), seal)),
@@ -223,7 +229,9 @@ async fn the_seal_survives_a_reopen() {
         ..
     } = e;
     drop(core);
-    let opened = open_or_init(&path, &account(), &keys, 5).await.unwrap();
+    let opened = open_or_init(&path, &account(), &keys, &TestUnsealer, &NoPerson, 5)
+        .await
+        .unwrap();
     let core = VaultCore::open(opened, me(), clock());
     let l = core
         .lease(&runner(), id, Purpose::new("test.read").unwrap())

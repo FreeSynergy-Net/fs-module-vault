@@ -10,6 +10,7 @@ mod core_manage;
 mod core_read;
 mod hex;
 pub mod meta;
+mod old_shapes;
 pub mod open;
 pub mod policy;
 pub mod refusal;

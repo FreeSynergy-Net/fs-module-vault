@@ -96,3 +96,45 @@ impl AuditLog for RecordingAudit {
         Ok(())
     }
 }
+
+/// A way for tests of the core: it proves nothing and "seals" the identity as plain text. Never a real way; the real
+/// ones (passphrase, keyring) live in `fs-vault-keyring` and are tested there.
+///
+/// Pattern: Test double (Null Object) of `Unsealer`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TestUnsealer;
+
+impl fs_vault_envelope::Keyed for TestUnsealer {
+    fn key(&self) -> &'static str {
+        "test"
+    }
+}
+
+impl fs_vault_envelope::Unsealer for TestUnsealer {
+    fn proves(&self) -> fs_vault_envelope::Proof {
+        fs_vault_envelope::Proof::Nothing
+    }
+    fn seal(
+        &self,
+        identity: &fs_vault_envelope::VaultIdentity,
+        _ask: &dyn fs_vault_envelope::Ask,
+    ) -> Result<fs_vault_envelope::SealedIdentity, fs_vault_envelope::UnsealRefusal> {
+        Ok(fs_vault_envelope::SealedIdentity::from_bytes(
+            identity
+                .to_secret_text()
+                .expose_secret()
+                .as_bytes()
+                .to_vec(),
+        ))
+    }
+    fn unseal(
+        &self,
+        sealed: &fs_vault_envelope::SealedIdentity,
+        _ask: &dyn fs_vault_envelope::Ask,
+    ) -> Result<fs_vault_envelope::VaultIdentity, fs_vault_envelope::UnsealRefusal> {
+        let text = String::from_utf8(sealed.as_bytes().to_vec())
+            .map_err(|_| fs_vault_envelope::UnsealRefusal::Refused)?;
+        fs_vault_envelope::VaultIdentity::parse(&fs_types::Secret::new(text))
+            .ok_or(fs_vault_envelope::UnsealRefusal::Refused)
+    }
+}

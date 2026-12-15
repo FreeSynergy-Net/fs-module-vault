@@ -17,3 +17,5 @@ age = { version = "=0.13.0", default-features = false }
 # The header is canonical Cap'n Proto of the private schema in `schema/` (generated code is committed in `src/`).
 capnp = "=0.27.3"
 zeroize = "1"
+# ONE registry type and its key trait (a leaf crate: std only); `Unsealer` is `Keyed`.
+fs-kernel-registry = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b0b3979d167d48f59bcaf3cf45f3498491b086d5" }

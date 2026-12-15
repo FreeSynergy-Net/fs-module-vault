@@ -6,7 +6,9 @@
 use std::sync::Arc;
 
 use fs_vault::root_key::SourceError;
+use fs_vault::testing::TestUnsealer;
 use fs_vault::{KeyAccount, OpenError, RootKeySource, open_or_init};
+use fs_vault_envelope::NoPerson;
 use fs_vault_keyring::OsKeyring;
 use keyring_core::mock::{Cred, Store};
 use keyring_core::{CredentialStore, Entry, Error};
@@ -23,10 +25,18 @@ async fn first_start_creates_the_key_second_reads_it_locked_fails() {
     let ring = OsKeyring::with_store(store.clone()).unwrap();
     let a = account();
 
-    drop(open_or_init(&path, &a, &ring, 1).await.unwrap());
+    drop(
+        open_or_init(&path, &a, &ring, &TestUnsealer, &NoPerson, 1)
+            .await
+            .unwrap(),
+    );
     let key1 = ring.fetch(&a).unwrap().expect("created at the first start");
 
-    drop(open_or_init(&path, &a, &ring, 2).await.unwrap());
+    drop(
+        open_or_init(&path, &a, &ring, &TestUnsealer, &NoPerson, 2)
+            .await
+            .unwrap(),
+    );
     let key2 = ring.fetch(&a).unwrap().unwrap();
     assert_eq!(
         key1.expose(),
@@ -40,7 +50,7 @@ async fn first_start_creates_the_key_second_reads_it_locked_fails() {
         .downcast_ref::<Cred>()
         .unwrap()
         .set_error(Error::NoStorageAccess("locked".into()));
-    let r = open_or_init(&path, &a, &ring, 3).await;
+    let r = open_or_init(&path, &a, &ring, &TestUnsealer, &NoPerson, 3).await;
     assert!(
         matches!(r, Err(OpenError::Source(SourceError::Unavailable(_)))),
         "{:?}",
@@ -62,7 +72,7 @@ async fn locked_store_on_a_first_start_makes_no_file() {
         .downcast_ref::<Cred>()
         .unwrap()
         .set_error(Error::NoStorageAccess("locked".into()));
-    let r = open_or_init(&path, &a, &ring, 1).await;
+    let r = open_or_init(&path, &a, &ring, &TestUnsealer, &NoPerson, 1).await;
     assert!(matches!(r, Err(OpenError::Source(_))), "{:?}", r.err());
     assert!(!path.exists());
 }

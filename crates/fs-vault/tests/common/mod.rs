@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+use fs_vault::testing::TestUnsealer;
+use fs_vault_envelope::NoPerson;
 use std::sync::Arc;
 
 use fs_objects::v5::{Clock, Store};
@@ -69,7 +71,9 @@ pub async fn env() -> Env {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
     let keys = MemoryKeySource::new();
-    let opened = open_or_init(&path, &account(), &keys, 1_000).await.unwrap();
+    let opened = open_or_init(&path, &account(), &keys, &TestUnsealer, &NoPerson, 1_000)
+        .await
+        .unwrap();
     let store = opened.store().clone();
     let seal = opened.seal().clone();
     let audit = RecordingAudit::default();
