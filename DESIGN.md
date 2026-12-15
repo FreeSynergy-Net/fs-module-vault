@@ -7,8 +7,8 @@
 - `open_or_init` has one table (plus the start lock: `busy`): no file + no key = make both; no file + key = use it; file + no key = `key-missing` (never a new key over an
   existing file); plain file + key = `file-not-encrypted`; wrong key = `key-wrong`; right key = open.
 - Audit first: the core decides, writes the audit line, and only then acts. If the line cannot be written, the action did not happen.
-- Values are opaque bytes in `fs_types::Secret`. They are stored as lower-case hex text in `vault_value` (the v5 layer allows blobs only in
-  `object_original.bytes`) and never pass the change log. The file is encrypted (AES-256-GCM, Turso page encryption); page 1 stays plain (engine rule).
+- Values are opaque bytes in `fs_types::Secret`. They are stored SEALED (V3): `vault_value.sealed` is the age v1 ciphertext of `fs-vault-envelope` as lower-case hex text (the v5 layer allows blobs only in
+  `object_original.bytes`), `vault_value.version` is the write counter of the entry (1 at creation, +1 on `confirm`; a submitted value waits sealed under the next version). A read opens with the vault's own identity and compares entry id AND version with the row (`mismatch` otherwise). No plain value and no plain hex of one is in the file. Values never pass the change log. The identity is stored in `vault_identity` for now: inside the outer encryption but next to the ciphertext, so the sealing does not help if the outer layer fails (card for V4). A whole row put back, or the whole file restored, is not detected (VA-M7, D9b). Migration step 2 makes the table again; a file that still holds plain values from step 1 is refused with `values-not-sealed` before the step runs (no real files exist), an empty one is migrated. The file is encrypted (AES-256-GCM, Turso page encryption); page 1 stays plain (engine rule).
 - Honest limits: copies in `turso::Value` rows, the hex text read from a row, the engine's own key copy and page cache are not wiped by us.
   The service ends its process on `close` (a later slice). `forget` is logical now: the stored bytes stay in the file until a key run exists, so a forgotten value is not erased.
 

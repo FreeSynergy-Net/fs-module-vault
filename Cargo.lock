@@ -1178,6 +1178,7 @@ dependencies = [
  "fs-objects",
  "fs-types",
  "fs-vault",
+ "fs-vault-envelope",
  "getrandom 0.3.4",
  "tempfile",
  "tokio",

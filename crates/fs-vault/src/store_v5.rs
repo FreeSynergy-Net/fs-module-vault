@@ -1,43 +1,84 @@
 //! The repository over the encrypted fs-objects v5 file.
 //!
-//! Pattern: Adapter – `EntryRepository` over `fs_objects::v5::Store`; metadata rows are typed, the value row is a
-//! hex `TEXT` in `vault_value` (the v5 layer allows no blob here) that never passes the change log (the vault does not write `activity` rows for it).
+//! Pattern: Adapter – `EntryRepository` over `fs_objects::v5::Store`; metadata rows are typed, the value row holds the
+//! SEALED value (age v1 bytes as hex `TEXT`, the v5 layer allows no blob here) and the entry's version in
+//! `vault_value`; it never passes the change log (the vault does not write `activity` rows for it). Every write of
+//! a value raises the version by one and seals under `Binding { id, version }`; a read opens with the vault's own
+//! identity and compares id AND version with the row.
 
 use std::sync::Arc;
 
-use crate::hex;
 use async_trait::async_trait;
 use fs_objects::v5::Store;
 use fs_objects::v5::codec::{boolean, id_text, id_value, int, opt_int, person_values, text};
 use fs_types::{SecretId, Utc};
+use fs_vault_envelope::{Binding, EntryVersion, Sealed};
 use turso::Value as Cell;
 
 use crate::meta::EntryMeta;
 use crate::repository::{EntryRepository, RepoError, Value};
+use crate::seal::ValueSeal;
 use crate::state::EntryState;
 use crate::store_read::COLS;
 
 /// The entries of one vault file.
 pub struct V5Entries {
     pub(crate) store: Arc<Store>,
+    seal: Arc<ValueSeal>,
+}
+
+/// The version as the integer cell (the edge of the store); a counter beyond `i64` is the end of its range.
+fn int_of(v: EntryVersion) -> Cell {
+    int(i64::try_from(v.get()).unwrap_or(i64::MAX))
 }
 
 pub(crate) fn err(e: &impl std::fmt::Display) -> RepoError {
     RepoError::Store(e.to_string())
 }
 
-fn bytes_of(v: Option<&Cell>) -> Option<Value> {
+/// The version of a row (the edge of the store: a negative number is a damaged row).
+fn version_of(v: Option<&Cell>) -> Result<EntryVersion, RepoError> {
     match v {
-        Some(Cell::Text(t)) => crate::hex::decode(t),
-        _ => None,
+        Some(Cell::Integer(n)) => u64::try_from(*n)
+            .map(EntryVersion::new)
+            .map_err(|_| RepoError::Store("damaged row".into())),
+        _ => Err(RepoError::Store("damaged row".into())),
     }
 }
 
+fn sealed_of(v: Option<&Cell>) -> Result<Option<Sealed>, RepoError> {
+    match v {
+        Some(Cell::Text(t)) => crate::hex::decode(t)
+            .map(|b| Some(Sealed::from_bytes(b)))
+            .ok_or_else(|| RepoError::Store("damaged row".into())),
+        _ => Ok(None),
+    }
+}
+
+fn sealed_text(s: &Sealed) -> Cell {
+    Cell::Text(crate::hex::encode(s.as_bytes()))
+}
+
 impl V5Entries {
-    /// Over an open (and registered) store.
+    /// Over an open (and registered) store and the seal of its file.
     #[must_use]
-    pub fn new(store: Arc<Store>) -> Self {
-        Self { store }
+    pub fn new(store: Arc<Store>, seal: Arc<ValueSeal>) -> Self {
+        Self { store, seal }
+    }
+
+    /// The version the row of `id` holds now (`NotFound` without a row).
+    async fn version(&self, id: SecretId) -> Result<EntryVersion, RepoError> {
+        let c = self.store.read().await;
+        let rows = c
+            .query(
+                "SELECT version FROM vault_value WHERE entry = ?",
+                vec![id_value(id.object_id())],
+            )
+            .await
+            .map_err(|e| err(&e))?;
+        rows.first()
+            .ok_or(RepoError::NotFound)
+            .and_then(|r| version_of(r.first()))
     }
 }
 
@@ -45,6 +86,8 @@ impl V5Entries {
 impl EntryRepository for V5Entries {
     async fn insert(&self, m: &EntryMeta, value: Value) -> Result<(), RepoError> {
         let id = id_text(m.id.object_id());
+        let first = EntryVersion::new(1);
+        let sealed = self.seal.seal(Binding::new(m.id, first), &value)?;
         let c = self.store.begin().await.map_err(|e| err(&e))?;
         let r = async {
             let [oid, oart, oabz] = person_values(&m.owner);
@@ -72,11 +115,8 @@ impl EntryRepository for V5Entries {
                 .await?;
             }
             c.exec(
-                "INSERT INTO vault_value (entry, value) VALUES (?,?)",
-                vec![
-                    text(&id),
-                    Cell::Text(hex::encode(&value).expose_secret().clone()),
-                ],
+                "INSERT INTO vault_value (entry, sealed, version) VALUES (?,?,?)",
+                vec![text(&id), sealed_text(&sealed), int_of(first)],
             )
             .await
             .map(|_| ())
@@ -97,15 +137,23 @@ impl EntryRepository for V5Entries {
     }
 
     async fn value(&self, id: SecretId) -> Result<Option<Value>, RepoError> {
-        let c = self.store.read().await;
-        let rows = c
-            .query(
-                "SELECT value FROM vault_value WHERE entry = ?",
+        let rows = {
+            let c = self.store.read().await;
+            c.query(
+                "SELECT sealed, version FROM vault_value WHERE entry = ?",
                 vec![id_value(id.object_id())],
             )
             .await
-            .map_err(|e| err(&e))?;
-        Ok(rows.first().and_then(|r| bytes_of(r.first())))
+            .map_err(|e| err(&e))?
+        };
+        let Some(r) = rows.first() else {
+            return Ok(None);
+        };
+        let Some(sealed) = sealed_of(r.first())? else {
+            return Ok(None);
+        };
+        let bind = Binding::new(id, version_of(r.get(1))?);
+        self.seal.open(bind, &sealed).map(Some)
     }
 
     async fn set_state(&self, id: SecretId, state: EntryState) -> Result<(), RepoError> {
@@ -118,10 +166,14 @@ impl EntryRepository for V5Entries {
     }
 
     async fn put_pending(&self, id: SecretId, value: Value) -> Result<(), RepoError> {
+        // the pending value is the NEXT write: it is sealed under the version the row has after `confirm`
+        let now = self.version(id).await?;
+        let next = now.next().ok_or(RepoError::VersionEnd)?;
+        let sealed = self.seal.seal(Binding::new(id, next), &value)?;
         let i = id_value(id.object_id());
         self.tx(vec![(
-            "UPDATE vault_value SET pending = ? WHERE entry = ?",
-            vec![Cell::Text(hex::encode(&value).expose_secret().clone()), i],
+            "UPDATE vault_value SET pending = ? WHERE entry = ? AND version = ?",
+            vec![sealed_text(&sealed), i, int_of(now)],
         )])
         .await
     }
@@ -144,7 +196,7 @@ impl EntryRepository for V5Entries {
         let i = id_value(id.object_id());
         self.tx(vec![
             (
-                "UPDATE vault_value SET value = pending, pending = NULL WHERE entry = ? AND pending IS NOT NULL",
+                "UPDATE vault_value SET sealed = pending, pending = NULL, version = version + 1 WHERE entry = ? AND pending IS NOT NULL",
                 vec![i.clone()],
             ),
             (

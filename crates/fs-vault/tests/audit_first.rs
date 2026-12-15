@@ -6,7 +6,7 @@ use fs_vault::{Action, EntryRepository, Peer, Purpose, Refusal, VaultError};
 #[tokio::test]
 async fn audit_down_means_the_action_did_not_happen() {
     let e = env().await;
-    let repo = V5Entries::new(e.store.clone());
+    let repo = V5Entries::new(e.store.clone(), e.seal.clone());
     *e.audit.fail.borrow_mut() = true;
     let r = e.core.input(&door(), new_entry(), secret(b"v")).await;
     assert!(matches!(r, Err(VaultError::Audit(_))));

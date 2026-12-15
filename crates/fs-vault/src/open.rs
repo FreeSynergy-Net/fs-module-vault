@@ -10,8 +10,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use fs_objects::v5::Store;
+use fs_objects::v5::codec::get_text;
 
 use crate::root_key::{KeyAccount, RootKey, RootKeySource, SourceError, VaultFileKey};
+use crate::seal::ValueSeal;
 use crate::start_lock::{DEFAULT_WAIT, StartLock};
 use crate::tables::DOMAIN;
 
@@ -25,6 +27,9 @@ pub enum OpenError {
     KeyWrong,
     /// The file is a plain (unencrypted) database: refused, never worked on silently.
     Plaintext,
+    /// The file still holds plain (hex) values from the first table shape: refused, never sealed on the way and never
+    /// dropped. There are no such files in use; a person who has one exports the entries and starts a new file.
+    PlainValues,
     /// Another start or a running core holds the vault file's lock and did not let go within the wait.
     Busy,
     /// The key source failed.
@@ -43,6 +48,7 @@ impl OpenError {
             Self::KeyMissing => "key-missing",
             Self::KeyWrong => "key-wrong",
             Self::Busy => "busy",
+            Self::PlainValues => "values-not-sealed",
             Self::Plaintext => "file-not-encrypted",
             Self::Source(_) => "key-source",
             Self::Io(_) => "io",
@@ -127,12 +133,20 @@ fn resolve_key(
 /// that outlives the core (K1 of the review).
 pub struct Opened {
     store: Arc<Store>,
+    seal: Arc<ValueSeal>,
     lock: StartLock,
 }
 
 impl Opened {
-    pub(crate) fn into_parts(self) -> (Arc<Store>, StartLock) {
-        (self.store, self.lock)
+    pub(crate) fn into_parts(self) -> (Arc<Store>, Arc<ValueSeal>, StartLock) {
+        (self.store, self.seal, self.lock)
+    }
+
+    /// The seal of the file, for tests that build a repository of their own (feature `testing`).
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn seal(&self) -> &Arc<ValueSeal> {
+        &self.seal
     }
 
     /// The store, for tests that look into the file (feature `testing`, never in the service binary).
@@ -198,12 +212,41 @@ pub async fn open_or_init_within(
     let store = Store::open_encrypted(name, now, &keys, "vault")
         .await
         .map_err(|e| open_failed(&e))?;
+    refuse_plain_values(&store).await?;
     store
         .register_domain(&DOMAIN, now)
         .await
         .map_err(|e| OpenError::Store(e.to_string()))?;
+    let seal = ValueSeal::load_or_make(&store).await?;
     Ok(Opened {
         store: Arc::new(store),
+        seal: Arc::new(seal),
         lock,
     })
+}
+
+/// A file made before step 2 has the column `value` in `vault_value`: with rows in it the step must not run (it would
+/// drop them), with none it may.
+async fn refuse_plain_values(store: &Store) -> Result<(), OpenError> {
+    let bad = |e: &dyn std::fmt::Display| OpenError::Store(e.to_string());
+    let c = store.read().await;
+    let cols = c
+        .query("PRAGMA table_info(vault_value)", Vec::new())
+        .await
+        .map_err(|e| bad(&e))?;
+    let old_shape = cols
+        .iter()
+        .any(|r| get_text(r, 1).is_ok_and(|n| n == "value"));
+    if !old_shape {
+        return Ok(());
+    }
+    let rows = c
+        .query("SELECT 1 FROM vault_value LIMIT 1", Vec::new())
+        .await
+        .map_err(|e| bad(&e))?;
+    if rows.is_empty() {
+        Ok(())
+    } else {
+        Err(OpenError::PlainValues)
+    }
 }

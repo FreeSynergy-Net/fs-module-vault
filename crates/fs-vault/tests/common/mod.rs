@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use fs_objects::v5::{Clock, Store};
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
+use fs_vault::ValueSeal;
 use fs_vault::audit_store::StoreAudit;
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::{MemoryKeySource, RecordingAudit};
@@ -58,6 +59,7 @@ pub struct Env {
     pub core: VaultCore,
     pub audit: RecordingAudit,
     pub store: Arc<Store>,
+    pub seal: Arc<ValueSeal>,
     pub path: std::path::PathBuf,
     pub dir: tempfile::TempDir,
     pub keys: MemoryKeySource,
@@ -69,9 +71,10 @@ pub async fn env() -> Env {
     let keys = MemoryKeySource::new();
     let opened = open_or_init(&path, &account(), &keys, 1_000).await.unwrap();
     let store = opened.store().clone();
+    let seal = opened.seal().clone();
     let audit = RecordingAudit::default();
     let core = VaultCore::new_holding(
-        Box::new(V5Entries::new(store.clone())),
+        Box::new(V5Entries::new(store.clone(), seal.clone())),
         Box::new(audit.clone()),
         me(),
         clock(),
@@ -81,6 +84,7 @@ pub async fn env() -> Env {
         core,
         audit,
         store,
+        seal,
         path,
         dir,
         keys,
@@ -94,7 +98,7 @@ pub async fn env_store_audit() -> Env {
     drop(std::mem::replace(
         &mut e.core,
         VaultCore::new(
-            Box::new(V5Entries::new(e.store.clone())),
+            Box::new(V5Entries::new(e.store.clone(), e.seal.clone())),
             Box::new(RecordingAudit::default()),
             me(),
             clock(),
@@ -104,7 +108,7 @@ pub async fn env_store_audit() -> Env {
         .await
         .unwrap();
     e.core = VaultCore::new_holding(
-        Box::new(V5Entries::new(e.store.clone())),
+        Box::new(V5Entries::new(e.store.clone(), e.seal.clone())),
         Box::new(StoreAudit::new(e.store.clone())),
         me(),
         clock(),

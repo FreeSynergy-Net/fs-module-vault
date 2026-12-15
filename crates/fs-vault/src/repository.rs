@@ -16,6 +16,10 @@ pub enum RepoError {
     NotFound,
     /// The file or the engine said no.
     Store(String),
+    /// The sealed value does not belong to this row (another entry, or another version than the row says).
+    Mismatch,
+    /// The write counter of the entry is at the end of its range.
+    VersionEnd,
 }
 
 impl std::fmt::Display for RepoError {
@@ -23,6 +27,8 @@ impl std::fmt::Display for RepoError {
         match self {
             Self::NotFound => f.write_str("entry not found"),
             Self::Store(m) => write!(f, "vault file: {m}"),
+            Self::Mismatch => f.write_str("mismatch"),
+            Self::VersionEnd => f.write_str("entry version exhausted"),
         }
     }
 }
@@ -32,7 +38,7 @@ impl std::error::Error for RepoError {}
 /// The values are `Secret<Vec<u8>>`: opaque bytes.
 pub type Value = Secret<Vec<u8>>;
 
-/// Pattern: Repository – where entries live (typed metadata rows and the value apart); the core never sees the store.
+/// Pattern: Repository – where entries live (typed metadata rows and the SEALED value apart, with the entry's version); the core never sees the store.
 #[async_trait(?Send)]
 pub trait EntryRepository {
     /// New entry with its first value, in one transaction.
@@ -41,7 +47,10 @@ pub trait EntryRepository {
     async fn meta(&self, id: SecretId) -> Result<Option<EntryMeta>, RepoError>;
     /// All entries, newest last.
     async fn list(&self) -> Result<Vec<EntryMeta>, RepoError>;
-    /// The current value (`None` when forgotten or unknown).
+    /// The current value, opened and compared with the row's id and version (`None` when forgotten or unknown).
+    ///
+    /// # Errors
+    /// [`RepoError::Mismatch`] when the sealed value does not belong to this row.
     async fn value(&self, id: SecretId) -> Result<Option<Value>, RepoError>;
     /// Only the state.
     async fn set_state(&self, id: SecretId, state: EntryState) -> Result<(), RepoError>;
@@ -49,7 +58,7 @@ pub trait EntryRepository {
     async fn put_pending(&self, id: SecretId, value: Value) -> Result<(), RepoError>;
     /// Whether a new value waits.
     async fn has_pending(&self, id: SecretId) -> Result<bool, RepoError>;
-    /// confirm: pending becomes the value, the old value row content is replaced, `rotated = at`, state `Active`: ONE
+    /// confirm: pending becomes the value, the version goes up by one, `rotated = at`, state `Active`: ONE
     /// transaction.
     async fn promote_pending(&self, id: SecretId, at: Utc) -> Result<(), RepoError>;
     /// cancel: the pending value is deleted, state `Active`: ONE transaction.

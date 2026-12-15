@@ -67,7 +67,7 @@ async fn cancel_rotate_wipes_the_new_value_and_keeps_the_old() {
         .submit(&door(), id, secret(b"new-value"))
         .await
         .unwrap();
-    let repo = V5Entries::new(e.store.clone());
+    let repo = V5Entries::new(e.store.clone(), e.seal.clone());
     assert!(repo.has_pending(id).await.unwrap());
     e.core.cancel_rotate(&door(), id).await.unwrap();
     assert!(!repo.has_pending(id).await.unwrap());
@@ -89,7 +89,7 @@ async fn wipe_leaves_neither_value_nor_pending() {
     e.core.rotate(&door(), id).await.unwrap();
     e.core.submit(&door(), id, secret(b"v2")).await.unwrap();
     e.core.forget(&door(), id).await.unwrap();
-    let repo = V5Entries::new(e.store.clone());
+    let repo = V5Entries::new(e.store.clone(), e.seal.clone());
     assert!(repo.value(id).await.unwrap().is_none());
     assert!(!repo.has_pending(id).await.unwrap());
     assert_eq!(

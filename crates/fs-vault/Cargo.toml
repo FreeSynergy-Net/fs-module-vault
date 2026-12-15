@@ -16,6 +16,8 @@ testing = []
 [dependencies]
 # Shared types: SecretId, Secret<T>, Utc, PersonRef (no copies here).
 fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e136b316d79dd2f8d0de7964fcbc24f195e0" }
+# The one envelope of a value (age v1, bound to entry id and version).
+fs-vault-envelope = { path = "../fs-vault-envelope" }
 # fs-objects main 5da30d77 (TS-2-pre: v5 Store::open_encrypted).
 fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-objects", rev = "5da30d77614e2a0b189858e461874ec68b2ee560", features = ["v5"] }
 # The same engine and exact pin as fs-objects (rows are `turso::Value`).

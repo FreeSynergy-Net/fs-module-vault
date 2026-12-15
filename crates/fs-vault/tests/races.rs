@@ -74,7 +74,7 @@ async fn rig() -> Rig {
     let seen = Rc::new(RefCell::new(None));
     let core = VaultCore::new(
         Box::new(Yielding {
-            inner: V5Entries::new(env.store.clone()),
+            inner: V5Entries::new(env.store.clone(), env.seal.clone()),
             state_at_value: seen.clone(),
         }),
         Box::new(RecordingAudit::default()),
@@ -89,7 +89,7 @@ async fn rig() -> Rig {
 }
 
 async fn state(r: &Rig, id: SecretId) -> EntryState {
-    V5Entries::new(r.env.store.clone())
+    V5Entries::new(r.env.store.clone(), r.env.seal.clone())
         .meta(id)
         .await
         .unwrap()
