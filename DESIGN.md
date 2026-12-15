@@ -1,5 +1,8 @@
 # Design of fs-vault (TS-2a) and fs-vault-keyring (TS-2b)
 
+- The one true sentence (D8, also in the README): The vault keeps values away from programs that do not ask for them and from AI helpers that run as another user. It is no border between programs of one OS user: any program running as you can introduce itself as a door you already allowed and use that permission.
+- Working version, only lightly tested, may change; no border between programs of one OS user. Whatever is said below about "who may" describes the door for honest programs, not protection against a program of the same user.
+- The keyring key source has no lock: the key is fetched silently, so a "close" only ends our process; it does not make the file unreadable for another program of the same user.
 - Pattern first: every trait and type names its pattern in its first doc line (State, Specification, Repository, Strategy, Observer, Facade).
 - `open_or_init` has one table (plus the start lock: `busy`): no file + no key = make both; no file + key = use it; file + no key = `key-missing` (never a new key over an
   existing file); plain file + key = `file-not-encrypted`; wrong key = `key-wrong`; right key = open.
@@ -7,7 +10,7 @@
 - Values are opaque bytes in `fs_types::Secret`. They are stored as lower-case hex text in `vault_value` (the v5 layer allows blobs only in
   `object_original.bytes`) and never pass the change log. The file is encrypted (AES-256-GCM, Turso page encryption); page 1 stays plain (engine rule).
 - Honest limits: copies in `turso::Value` rows, the hex text read from a row, the engine's own key copy and page cache are not wiped by us.
-  The service ends its process on `lock` (a later slice). `forget` is logical now; the bytes are gone physically after the next key run.
+  The service ends its process on `close` (a later slice). `forget` is logical now: the stored bytes stay in the file until a key run exists, so a forgotten value is not erased.
 
 ## fs-vault-keyring (TS-2b)
 
