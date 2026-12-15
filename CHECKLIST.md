@@ -3,3 +3,4 @@
 These are the open items for this repo.
 
 - [ ] 14.12. `crates/fs-vault` and `crates/fs-vault-keyring`: the git dependencies on `fs-kernel-types` and `fs-kernel-objects` (old revs). after fs-kernel-types/objects are landed under their new names, move this git dependency's `rev` to the landed head or a registry pin.
+- [ ] After CN-1 (fs-kernel-connection base): long-lived revocable session leases for userbot ways (`setup-shared`, `setup-system`): the holder sees the session (device, since when, last use), one button revokes it (the kind ends it at the platform, the lease is deleted and never re-used); only the one process of that account opens the lease, the secret never appears in a log, error or crash report (PLAN-cooperation-platforms Revision 9, CONTRACT-connection Rev 2 and kit row 12). Changes: this repo.
