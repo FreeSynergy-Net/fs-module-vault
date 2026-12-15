@@ -1,0 +1,66 @@
+//! The one envelope of a vault value (RISK-vault M3, CUT-vault-door D9 / VA-M6).
+//!
+//! Pattern: Adapter – one envelope for a value; the standard is age v1 (`age-encryption.org/v1`), no second format.
+//!
+//! A value is not stored as it is. The vault puts it into a `SealedValue` (entry id, version, value; canonical
+//! Cap'n Proto of the private schema in `schema/sealed_value.capnp`) and seals that with age to the vault's own
+//! recipient. After opening, the header is compared with the [`Binding`] the caller expects: a value moved to
+//! another entry, or an old value under a newer row, is a [`Refusal::Mismatch`].
+//!
+//! What this does NOT catch (CUT-vault-door VA-M7, D9b): a whole row put back (metadata, version and ciphertext
+//! together) and a restore of the whole store. No protection against a program of the same OS user.
+//!
+//! Honest limit: copies of the value inside the Cap'n Proto builder and the age stream buffers are not all wiped by us.
+
+mod age_envelope;
+mod binding;
+mod header;
+mod keys;
+mod refusal;
+mod sealed;
+#[allow(
+    clippy::all,
+    clippy::pedantic,
+    clippy::nursery,
+    dead_code,
+    unused_qualifications,
+    missing_docs
+)]
+mod sealed_value_capnp;
+
+pub mod kit;
+
+pub use age_envelope::AgeEnvelope;
+pub use binding::{Binding, EntryVersion};
+pub use keys::{Recipient, VaultIdentity};
+pub use refusal::Refusal;
+pub use sealed::Sealed;
+
+use fs_types::Secret;
+
+/// Pattern: Adapter – one envelope for a value (standard: age v1); a new envelope kind is a new object behind this trait.
+pub trait ValueEnvelope: Send + Sync {
+    /// Seal `value` for `recipients`, bound to `bind` (entry id and version are inside the sealed bytes).
+    ///
+    /// # Errors
+    /// [`Refusal::NoRecipient`] for an empty list, [`Refusal::TooLarge`] for a value over the floor,
+    /// [`Refusal::Refused`] when the envelope cannot be made.
+    fn seal(
+        &self,
+        bind: Binding,
+        value: &Secret<Vec<u8>>,
+        recipients: &[Recipient],
+    ) -> Result<Sealed, Refusal>;
+
+    /// Open `sealed` with `identity` and check that it belongs to `bind`.
+    ///
+    /// # Errors
+    /// [`Refusal::Mismatch`] when the opened header is not `bind` (a value of another entry, an older version under
+    /// a newer row); [`Refusal::Refused`], without detail, for a wrong identity or damaged bytes.
+    fn open(
+        &self,
+        bind: Binding,
+        sealed: &Sealed,
+        identity: &VaultIdentity,
+    ) -> Result<Secret<Vec<u8>>, Refusal>;
+}

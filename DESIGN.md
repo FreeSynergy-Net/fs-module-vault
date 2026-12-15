@@ -48,3 +48,13 @@
 - Tests: the positive probe (`/usr/bin/ls`, `/usr/bin/sleep`) fails loudly where the places do not pass; only `FS_VAULT_TEST_NONSTANDARD_USR=1` makes it skip, and it says so on stderr. Reason: a silent skip would hide a runner where the probe never ran.
 - Not measured: Windows and macOS (cfg-gated, CI only).
 
+
+## fs-vault-envelope (V2): the one envelope of a value
+
+- `ValueEnvelope` is an Adapter over age v1 (`age` 0.13.0, pinned exactly, `default-features = false`): `seal(bind, value, recipients)` and `open(bind, sealed, identity)`. No own cipher, KDF or file format. Recipients are the post-quantum hybrid `age::pq` keys (the crate recommends them for new keys; the classic X25519 ones sit behind `legacy-decrypt`). Passphrase (scrypt) recipients belong to V4.
+- The age plaintext is `SealedValue { id, version, value }`, canonical Cap'n Proto of the vault-PRIVATE schema `crates/fs-vault-envelope/schema/sealed_value.capnp` (VA-M6; not the public `vault.capnp`). The generated Rust is committed (`src/sealed_value_capnp.rs`); regenerate with our pure-Rust `capnp-compiler` 0.2.0 (`CompileCommand` + `capnpc` code generation, as the `regenerate` crate of fs-kernel-interfaces does).
+- After opening, id AND version are compared with the `Binding`: a value of another entry, or an older value under a newer row, is `Refusal::Mismatch`. A wrong identity and damaged bytes give the same `Refusal::Refused`, without detail.
+- What it does not catch (VA-M7, D9b): a whole row put back (metadata, version and ciphertext together) and a restore of the whole store. It is not a border against a program of the same OS user.
+- Honest limit: the value is copied into the Cap'n Proto builders and age's stream buffers; the plaintext buffer and the returned `Secret` are wiped, those internal copies are not reachable.
+- The conformance kit `run_envelope_conformance` (module `kit`) is run by every implementation; the age adapter runs it in `tests/age_conformance.rs`, and `tests/kit_catches_mutants.rs` proves that the kit fails for an envelope that skips the binding check.
+- Not in this package: the repository (V3), key sources (V4), doors (V5), the service (V6).
