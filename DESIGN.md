@@ -58,3 +58,11 @@
 - Honest limit: the value is copied into the Cap'n Proto builders and age's stream buffers; the plaintext buffer and the returned `Secret` are wiped, those internal copies are not reachable.
 - The conformance kit `run_envelope_conformance` (module `kit`) is run by every implementation; the age adapter runs it in `tests/age_conformance.rs`, and `tests/kit_catches_mutants.rs` proves that the kit fails for an envelope that skips the binding check.
 - Not in this package: the repository (V3), key sources (V4), doors (V5), the service (V6).
+
+## fs-vault-keyring: the Unsealer registry (V4)
+
+- `Unsealer` (Strategy, key from `fs-kernel-registry::Keyed`): `proves()`, `seal`, `unseal`. Objects: `PassphraseUnsealer` (age scrypt recipient and identity, no age feature needed, default features stay off) and `OsKeyringUnsealer` (Adapter over `OsKeyring`; the identity text lives in the keyring entry, never overwritten; the sealed form is a marker). A new way (security key, TPM) is a new object.
+- The profile (`RawProfile` at the edge, `UnsealProfile` checked) names the active way, the work factor and the session life. Floors in code: work factor 2^16 to 2^22 (`WorkFactor`), session life above zero. The shipped default is the passphrase, lock allowed, 900 s, 2^18; a profile replaces it.
+- "Lock" is offered only when the profile allows it AND `proves()` is above `Nothing`: never under the keyring. Opening accepts any stored work factor up to the ceiling, so lowering the profile never locks a person out of an older sealed identity.
+- The passphrase arrives through `Ask` (a handed-in capability; `NoPerson` is the Null Object). No stdin, environment or prompt in the crate. Passphrases live in `Zeroizing`; Debug prints nothing of them. Honest limit: age and the scrypt crate keep their own copies while working.
+- `kit::run_unsealer_conformance` is run on every object; `tests/kit_mutants.rs` has one flawed object per rule.

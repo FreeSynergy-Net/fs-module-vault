@@ -7,7 +7,7 @@ These are the open items for this repo.
 - [x] 15.12. V1 words (RISK-vault M4, D8): README, DESIGN, CHANGELOG say what is true; the release note line is in the README.
 - [x] 15.12. V2: crate `fs-vault-envelope` (`ValueEnvelope`, age adapter, conformance kit with mutants).
 - [ ] V3 (`fs-vault`): the repository stores sealed text and a version column, hex column gone; canary test with the outer encryption off; uses `fs-vault-envelope`.
-- [ ] `fs-vault-envelope`: passphrase (scrypt) recipient and identity for V4; the `Unsealer` registry decides which recipient kinds exist.
+- [x] 15.12. `fs-vault-envelope`: passphrase (scrypt) recipient and identity for V4 (done in `fs-vault-keyring`: `PassphraseUnsealer`, age scrypt, no extra feature); the `Unsealer` registry decides which recipient kinds exist.
 - [ ] `fs-vault-envelope`: regenerate `src/sealed_value_capnp.rs` by a tool in fs-tool-release (today: the `regenerate` way of fs-kernel-interfaces, by hand).
 - [ ] `fs-vault-envelope`: wipe the Cap'n Proto builder buffers (a zeroizing allocator) so the value is not left in freed memory; today a named honest limit.
 - [ ] Before any tag: ONE Opus security review of V2 + V3 + V4 + V6 with fs-objects `crypto/*` and `turso/encryption.rs` (RISK-vault section 7).

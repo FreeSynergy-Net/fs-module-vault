@@ -1,6 +1,6 @@
 [package]
 name = "fs-vault-keyring"
-description = "FreeSynergy module vault: OsKeyring, the RootKeySource over the system keyring (keyring-core; Secret Service on Linux, Credential Manager on Windows)"
+description = "FreeSynergy module vault: the Unsealer registry (passphrase by default, os keyring as the convenient choice) and OsKeyring, the RootKeySource over the system keyring"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -14,6 +14,13 @@ fs-vault = { path = "../fs-vault" }
 # Shared secret type (zeroize on drop); same pin as fs-vault.
 fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e136b316d79dd2f8d0de7964fcbc24f195e0" }
 keyring-core = "=1.1.0"
+# The identity wrapped by the unsealers is the envelope's own key object.
+fs-vault-envelope = { path = "../fs-vault-envelope" }
+# The standard: age v1 (scrypt recipient and identity need no feature; default features stay off).
+age = { version = "=0.13.0", default-features = false }
+zeroize = "1"
+# ONE registry type and its key trait (a leaf crate: std only).
+fs-kernel-registry = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b0b3979d167d48f59bcaf3cf45f3498491b086d5" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Pure Rust: no libdbus, no openssl (feature set chosen by us, the crate has no default).

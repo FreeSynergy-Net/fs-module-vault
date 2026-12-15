@@ -1104,6 +1104,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-kernel-registry"
+version = "0.7.1"
+source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=b0b3979d167d48f59bcaf3cf45f3498491b086d5#b0b3979d167d48f59bcaf3cf45f3498491b086d5"
+
+[[package]]
 name = "fs-objects"
 version = "0.0.11"
 source = "git+https://github.com/FreeSynergy-Net/fs-objects?rev=5da30d77614e2a0b189858e461874ec68b2ee560#5da30d77614e2a0b189858e461874ec68b2ee560"
@@ -1198,13 +1203,17 @@ dependencies = [
 name = "fs-vault-keyring"
 version = "0.0.1"
 dependencies = [
+ "age",
+ "fs-kernel-registry",
  "fs-types",
  "fs-vault",
+ "fs-vault-envelope",
  "keyring-core",
  "tempfile",
  "tokio",
  "windows-native-keyring-store",
  "zbus-secret-service-keyring-store",
+ "zeroize",
 ]
 
 [[package]]
