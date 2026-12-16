@@ -25,7 +25,7 @@ impl SystemHygiene {
         pipe: &impl AsRawHandle,
         accepted: ConnectedAt,
     ) -> Option<ProgramFile> {
-        let peer = PeerProcess::of_client_to_judge_since(pipe, accepted).ok()?;
+        let peer = { let _ = accepted; PeerProcess::of_client_to_judge(pipe) }.ok()?;
         self.identify_image(peer.image())
     }
 }

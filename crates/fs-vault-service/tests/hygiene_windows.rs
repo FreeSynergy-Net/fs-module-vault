@@ -80,7 +80,7 @@ fn end(mut child: Child) {
 
 /// The image of the peer, judged by the shape rule of the layout alone (the places of the system are not under test here).
 fn judged(layout: &ProgramLayout, server: &NamedPipeServer, at: ConnectedAt) -> Option<String> {
-    let peer = PeerProcess::of_client_to_judge_since(server, at).ok()?;
+    let peer = { let _ = at; PeerProcess::of_client_to_judge(server).ok()? };
     layout.identify(peer.image()).map(|i| i.as_str().to_owned())
 }
 
