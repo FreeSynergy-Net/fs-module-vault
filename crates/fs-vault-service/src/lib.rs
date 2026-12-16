@@ -16,8 +16,6 @@ pub mod harden;
 pub mod hygiene;
 pub mod lease_source;
 pub mod life;
-#[cfg(windows)]
-mod peer_pipe;
 pub mod program_file;
 pub mod root;
 pub mod served;

@@ -83,6 +83,20 @@ impl SystemHygiene {
         Some(id)
     }
 
+    /// The identity of a peer from what the transport measured: the image it PROVED at the accept when there is one (Windows), else
+    /// the pid (Unix). A proven image is judged alone, never mixed with the pid; neither one, or an unproven peer, is no identity.
+    #[must_use]
+    pub fn identify_peer(
+        &self,
+        image: Option<&ImagePath>,
+        pid: Option<u32>,
+    ) -> Option<ProgramFile> {
+        match image {
+            Some(image) => self.identify_image(image),
+            None => self.identify_pid(pid?),
+        }
+    }
+
     /// The identity of process `pid`.
     #[must_use]
     pub fn identify_pid(&self, pid: u32) -> Option<ProgramFile> {
@@ -93,8 +107,10 @@ impl SystemHygiene {
 }
 
 impl HygieneSource for SystemHygiene {
+    /// Where the transport PROVED the peer's image at the accept (Windows: `Caller::peer_image`) that image is judged; otherwise the
+    /// pid the system measured is (Unix). An image the transport did not prove is never replaced by a guess: no identity.
     fn look(&self, caller: &Caller) -> Option<ProgramFile> {
-        self.identify_pid(caller.pid()?)
+        self.identify_peer(caller.peer_image(), caller.pid())
     }
 }
 

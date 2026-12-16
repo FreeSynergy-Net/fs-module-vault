@@ -8,10 +8,13 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
+use capnp::capability::Client;
+use fs_rpc::{PerConnection, bind_socket, default_socket, serve_callers};
 use fs_trusted_path::windows::PeerProcess;
 use fs_trusted_path::{ConnectedAt, ImagePath};
-use fs_vault_service::{ProgramLayout, SystemHygiene};
+use fs_vault_service::{HygieneSource, ProgramLayout, SystemHygiene};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
+use tokio::task::LocalSet;
 
 const PIPE_ENV: &str = "FS_VAULT_G3_PIPE";
 
@@ -47,7 +50,7 @@ fn pipe_name(tag: &str) -> OsString {
 }
 
 /// A copy of this test program at `place`, started so that it connects to `pipe`.
-fn spawn_copy(place: &Path, pipe: &OsString) -> Child {
+fn spawn_copy(place: &Path, pipe: &std::ffi::OsStr) -> Child {
     std::fs::create_dir_all(place.parent().unwrap()).unwrap();
     std::fs::copy(std::env::current_exe().unwrap(), place).unwrap();
     Command::new(place)
@@ -118,26 +121,95 @@ async fn a_process_that_began_after_the_accept_is_not_the_peer() {
     let accepted = ConnectedAt::now();
     let (server, child) = connected(&place, "later").await;
     let got = judged(&layout_in(&modules), &server, accepted);
-    let hygiene = SystemHygiene::standard().identify_pipe(&server, accepted);
     end(child);
     assert_eq!(got, None, "the since-bound refuses a later-started process");
-    assert_eq!(hygiene, None);
-}
-
-/// The whole path of the vault: the real places of the system do not hold a copy in a temp folder, so no identity.
-#[tokio::test]
-async fn a_program_outside_the_system_places_has_no_identity_end_to_end() {
-    let modules = folder("outside").join("modules");
-    let place = modules.join("echo").join("service.exe");
-    let (server, child) = connected(&place, "outside").await;
-    let accepted = ConnectedAt::now();
-    let got = SystemHygiene::standard().identify_pipe(&server, accepted);
-    end(child);
-    assert_eq!(got, None);
 }
 
 #[test]
 fn the_image_of_this_very_process_is_a_stranger_in_target() {
     let me = ImagePath::from_path(&std::env::current_exe().unwrap()).unwrap();
     assert_eq!(ProgramLayout::standard().identify(&me), None);
+}
+
+/// What the service saw of one connection: the identity by the layout alone and by the whole hygiene of the system.
+#[derive(Debug)]
+struct Seen {
+    has_image: bool,
+    by_layout: Option<String>,
+    by_system: Option<String>,
+}
+
+/// A stand-in for the vault's factory: it asks the same `look` the vault asks, with the caller fs-rpc built at the real accept.
+struct Recorder {
+    layout: ProgramLayout,
+    seen: tokio::sync::mpsc::UnboundedSender<Seen>,
+}
+
+impl PerConnection for Recorder {
+    fn bootstrap(&mut self, caller: &fs_rpc::Caller) -> Client {
+        let by_layout = caller
+            .peer_image()
+            .and_then(|i| self.layout.identify(i))
+            .map(|i| i.as_str().to_owned());
+        let by_system = SystemHygiene::standard()
+            .with_layout(self.layout.clone())
+            .look(caller)
+            .map(|i| i.as_str().to_owned());
+        let _ = self.seen.send(Seen {
+            has_image: caller.peer_image().is_some(),
+            by_layout,
+            by_system,
+        });
+        capnp_rpc::new_future_client(futures::future::pending::<Result<Client, capnp::Error>>())
+    }
+}
+
+/// A real service accept (fs-rpc's `serve_callers` on a real pipe) of a real child copy that runs from `place`.
+async fn seen_by_the_service(place: &Path, modules: &Path, tag: &str) -> Seen {
+    let socket = default_socket(&format!("fs-vault-g3-svc-{tag}-{}", std::process::id())).unwrap();
+    let (seen, mut heard) = tokio::sync::mpsc::unbounded_channel();
+    let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+    let recorder = Recorder {
+        layout: layout_in(modules),
+        seen,
+    };
+    let local = LocalSet::new();
+    local
+        .run_until(async {
+            let bound = bind_socket(&socket).await.unwrap();
+            let service = tokio::task::spawn_local(serve_callers(bound, recorder, async {
+                let _ = stopped.await;
+            }));
+            let child = spawn_copy(place, socket.as_os_str());
+            let got = tokio::time::timeout(std::time::Duration::from_secs(30), heard.recv())
+                .await
+                .expect("the service saw no connection")
+                .expect("the recorder is gone");
+            end(child);
+            let _ = stop.send(());
+            let _ = service.await;
+            got
+        })
+        .await
+}
+
+#[tokio::test]
+async fn the_service_accept_gives_the_right_image_an_identity() {
+    let modules = folder("svc-right").join("modules");
+    let place = modules.join("echo").join("service.exe");
+    let seen = seen_by_the_service(&place, &modules, "right").await;
+    assert!(seen.has_image, "the accept proves the peer: {seen:?}");
+    assert_eq!(seen.by_layout.as_deref(), Some("module:echo"));
+    // The temp folder is no system place: the whole hygiene still says no (it only ever narrows).
+    assert_eq!(seen.by_system, None);
+}
+
+#[tokio::test]
+async fn the_service_accept_gives_the_wrong_image_no_identity() {
+    let root = folder("svc-wrong");
+    let place = root.join("elsewhere").join("service.exe");
+    let seen = seen_by_the_service(&place, &root.join("modules"), "wrong").await;
+    assert!(seen.has_image, "{seen:?}");
+    assert_eq!(seen.by_layout, None);
+    assert_eq!(seen.by_system, None);
 }

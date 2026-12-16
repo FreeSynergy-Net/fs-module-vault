@@ -1179,9 +1179,9 @@ checksum = "4e1a75d394b7031f18a8f13a81537dd050f4db34d864ba71183a2c98a42ce113"
 
 [[package]]
 name = "fs-kernel-rights"
-version = "0.9.0"
+version = "0.9.1"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "d92878361f9f67451e109e573e1267e5bbcb35321b73fca20c981d0df23b8cc7"
+checksum = "2cd6d6ccb2630655f9cf238c68598655f1594e9f0e4bd62468d9dfba4c662add"
 dependencies = [
  "fs-kernel-interfaces",
  "fs-types",
@@ -1285,9 +1285,9 @@ dependencies = [
 
 [[package]]
 name = "fs-rpc"
-version = "0.9.0"
+version = "0.9.1"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "1bee030fe0992a89245347f5140135e4f328c0eeb32ae50a22d7102bfb566880"
+checksum = "d783281d3a1ed907ed1280ef5b00987c0b33125ff52786a390336047e99ea399"
 dependencies = [
  "capnp",
  "capnp-rpc",
@@ -1311,9 +1311,9 @@ dependencies = [
 
 [[package]]
 name = "fs-trusted-path"
-version = "0.9.0"
+version = "0.9.1"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "82dffe6e95aa34e8d6fdbdeb403111d36f186e0815f28fac4ad2e438b941b406"
+checksum = "179f82df12c3de785d159929049687340ce8e351d526c08fb87ed08e9ded1bde"
 dependencies = [
  "rustix 1.1.6",
  "same-file",

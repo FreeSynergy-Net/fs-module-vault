@@ -23,8 +23,8 @@ testing = []
 [dependencies]
 fs-vault = { path = "../fs-vault", version = "0.0.1" }
 # `Caller` (with the pid the system measured) and the one source of the places of the trusted path; same repo, same rev.
-fs-rpc = { version = "0.9.0", registry = "freesynergy" }
-fs-trusted-path = { version = "0.9.0", registry = "freesynergy" }
+fs-rpc = { version = "0.9.1", registry = "freesynergy" }
+fs-trusted-path = { version = "0.9.1", registry = "freesynergy" }
 
 # The vault access contract: VaultRoot, VaultAccess, Lease, AccessKind (registry, as in fs-vault).
 fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy" }
