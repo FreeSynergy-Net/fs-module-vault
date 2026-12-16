@@ -12,6 +12,6 @@ These are the open items for this repo.
 - [ ] `fs-vault-envelope`: regenerate `src/sealed_value_capnp.rs` by a tool in fs-tool-release (today: the `regenerate` way of fs-kernel-interfaces, by hand).
 - [ ] `fs-vault-envelope`: wipe the Cap'n Proto builder buffers (a zeroizing allocator) so the value is not left in freed memory; today a named honest limit.
 - [ ] Before any tag: ONE Opus security review of V2 + V3 + V4 + V6 with fs-objects `crypto/*` and `turso/encryption.rs` (RISK-vault section 7).
-- [ ] `fs-vault-envelope`, `fs-vault-keyring`: replace the git pin of `fs-kernel-registry` (fs-kernel-interfaces rev b0b3979d, a development pin; the newest tag v0.7.1 lacks the crate) by the registry pin after interfaces 0.7.2 is served (CLAUDE.md section 4b allows dev pins only until the bundled release).
+- [x] 16.12.2026 `fs-vault-envelope`, `fs-vault-keyring`: replace the git pin of `fs-kernel-registry` (fs-kernel-interfaces rev b0b3979d, a development pin; the newest tag v0.7.1 lacks the crate) by the registry pin after interfaces 0.7.2 is served (CLAUDE.md section 4b allows dev pins only until the bundled release).
 - [ ] `fs-vault-service` (V6): build the active `Unsealer` from the `UnsealProfile` through the `Unsealers` registry and hand it, with a real `Ask` (a prompt or the door), to `open_or_init`; today only tests call it.
 - [ ] `fs-vault` (V4b): under the keyring way a lost key store entry makes the identity and the sealed values unrecoverable (no copy in the file, by design); say so in the user text of V6.

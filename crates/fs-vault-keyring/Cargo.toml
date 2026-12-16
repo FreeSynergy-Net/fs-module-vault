@@ -20,7 +20,7 @@ fs-vault-envelope = { path = "../fs-vault-envelope" }
 age = { version = "=0.13.0", default-features = false }
 zeroize = "1"
 # ONE registry type and its key trait (a leaf crate: std only).
-fs-kernel-registry = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b0b3979d167d48f59bcaf3cf45f3498491b086d5" }
+fs-kernel-registry = { version = "0.7.3", registry = "freesynergy" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Pure Rust: no libdbus, no openssl (feature set chosen by us, the crate has no default).

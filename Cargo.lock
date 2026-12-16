@@ -1105,8 +1105,9 @@ dependencies = [
 
 [[package]]
 name = "fs-kernel-registry"
-version = "0.7.1"
-source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=b0b3979d167d48f59bcaf3cf45f3498491b086d5#b0b3979d167d48f59bcaf3cf45f3498491b086d5"
+version = "0.7.3"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "2f1dca6f8baff55858768024bc9fd91fd0c3439238721b980cab9a8a20397d5b"
 
 [[package]]
 name = "fs-objects"
