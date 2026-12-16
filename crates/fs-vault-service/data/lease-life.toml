@@ -1,0 +1,6 @@
+# The default life of a lease (V6, D7). DATA, not code (section 7a.10): the active PERMIT profile may change it.
+# The permit profile store (settings module) is not reachable yet: this file is the default `DataLife` reads.
+# A security ceiling stays in code (`life.rs`): no profile may make a lease live longer than that (stricter yes, weaker never).
+
+# How long a lease may be used after it was granted, in seconds.
+lease-life-seconds = 30

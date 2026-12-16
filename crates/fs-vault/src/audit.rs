@@ -43,6 +43,8 @@ pub enum Action {
     Allow,
     /// The quick lock.
     Lock,
+    /// A connection introduced itself as an access (once per connection).
+    Introduce,
 }
 
 impl Action {
@@ -65,6 +67,7 @@ impl Action {
             Self::List => "list",
             Self::Allow => "allow",
             Self::Lock => "lock",
+            Self::Introduce => "introduce",
         }
     }
 }

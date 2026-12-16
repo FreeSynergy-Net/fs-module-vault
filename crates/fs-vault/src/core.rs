@@ -21,6 +21,13 @@ use crate::state::EntryState;
 use crate::store_v5::V5Entries;
 pub use crate::types::{Lease, NewEntry, VaultError};
 
+/// The length of a generated value when the caller does not say (bytes).
+pub const GENERATED_DEFAULT: usize = 32;
+/// The shortest generated value: a security floor (stricter yes, weaker never).
+pub const GENERATED_FLOOR: usize = 16;
+/// The longest generated value: a resource ceiling.
+pub const GENERATED_CEILING: usize = 1024;
+
 /// The core.
 pub struct VaultCore {
     pub(crate) repo: Box<dyn EntryRepository>,
@@ -206,8 +213,28 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn generate(&self, door: &AccessKind, new: NewEntry) -> Result<SecretId, VaultError> {
+        self.generate_of(door, new, GENERATED_DEFAULT).await
+    }
+
+    /// A new entry with `bytes` random bytes the vault makes; fewer than [`GENERATED_FLOOR`] or more than
+    /// [`GENERATED_CEILING`] is `bad-input` (a security floor and a resource ceiling, not a setting).
+    ///
+    /// # Errors
+    /// [`VaultError`].
+    pub async fn generate_of(
+        &self,
+        door: &AccessKind,
+        new: NewEntry,
+        bytes: usize,
+    ) -> Result<SecretId, VaultError> {
         let _turn = self.turn().await;
-        let mut b = vec![0_u8; 32];
+        if !(GENERATED_FLOOR..=GENERATED_CEILING).contains(&bytes) {
+            let denied = Err(Refusal::BadInput);
+            self.gate(Action::Generate, door, None, None, denied)
+                .await?;
+            return Err(VaultError::Refused(Refusal::BadInput));
+        }
+        let mut b = vec![0_u8; bytes];
         getrandom::fill(&mut b)
             .map_err(|_| VaultError::Repo(RepoError::Store("no OS randomness".into())))?;
         self.create(Action::Generate, door, new, Value::new(b))

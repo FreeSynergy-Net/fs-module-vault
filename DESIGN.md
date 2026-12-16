@@ -84,3 +84,9 @@
 - `open_or_init(path, account, source, unsealer, ask, now)`: the caller finds the active `Unsealer` in the `Unsealers` registry by the `UnsealProfile` and hands in the `Ask`. A way that blocks (scrypt, a prompt) runs on a plain scoped thread. A file sealed by another way is `way-differs`; `Opened::change_way` seals the same identity again under a new way or passphrase.
 - `Ask`, `Unsealer` and their small types live in `fs-vault-envelope` (next to `VaultIdentity`), because `fs-vault` takes them and `fs-vault-keyring` depends on `fs-vault`.
 - Limit, said openly: under the keyring way the identity is as open as the key store (anyone running as the OS user); the passphrase way is the one a lock can mean something for.
+
+## Serving the access (V6)
+- `ServedRoot` is what ONE connection holds before `introduce`: `introduce` once (a second call, and a refused one, spends it) and `lock`. It has no value method; the old root methods answer `no-access` on the wire (`vault.capnp`).
+- The spec text is parsed once at the edge (`SpecEdge`); the vault resolves the package or part itself through `CatalogLook` and replaces any `runs_with` the caller brought. Unknown kind, package or part is refused (`no-access`) and audited with the door name the caller named.
+- `ServedAccess` holds the resolved `AccessKind`; every call goes through the core (door rules, audit first). A lease is `OneUse`: one `material`, then `lease-used`; it also ends after the life of the permit profile (default 30 s, data) and when its access is dropped.
+- Honest limit: the `&Stamped` of each method is made by the host's door and never reaches the service. The host Decorator (`HostVaultAccess`) answers what needs it (in person, run line, stamp window) before the call crosses the socket; the service believes the introduction exactly as far as D8 says (a program of the same OS user can introduce itself as an access the person already allowed).

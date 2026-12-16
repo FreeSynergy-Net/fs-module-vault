@@ -1,15 +1,32 @@
-//! The vault as a service: the base under the facade (hygiene of the peer program file, hardening, wire error codes).
+//! The vault as a service: the base under the facade (hygiene of the peer program file, hardening, wire error codes) and the
+//! serving objects of V6 (the root of one connection, the introduced access, the one-use lease).
 //!
-//! Pattern: Facade (base) – small parts the service of TS-2c-b is put together from; none of them holds a value of an entry.
+//! Pattern: Facade (base) – small parts the service of TS-2c-b is put together from; none of them holds a value of an entry
+//! except the lease source, which reads it through the core at the moment of use.
 
+pub mod bridge;
+pub mod catalog;
 pub mod errors;
+#[cfg(any(test, feature = "testing"))]
+pub mod fakes;
+pub mod field;
+pub mod flaw;
 pub mod harden;
 pub mod hygiene;
+pub mod lease_source;
+pub mod life;
 pub mod program_file;
+pub mod root;
+pub mod served;
 
+pub use catalog::{CatalogLook, Declared};
 pub use errors::RpcCode;
+pub use flaw::{Flaws, ServeFlaw};
 pub use harden::{HardenError, harden_process, is_hardened};
 #[cfg(any(test, feature = "testing"))]
 pub use hygiene::ScriptedHygiene;
 pub use hygiene::{HygieneSource, SystemHygiene, screen};
+pub use life::{DataLife, LeaseLife, LifeProblem, PermitLife};
 pub use program_file::ProgramFile;
+pub use root::{ServedRoot, SpecEdge, WireSpec};
+pub use served::ServedAccess;

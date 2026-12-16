@@ -1144,6 +1144,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-kernel-fixture-kit"
+version = "0.7.5"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "80560ee3c099fe556ed8e1d3be8477b6023728bd3da2176be9d217b07462adba"
+dependencies = [
+ "async-trait",
+]
+
+[[package]]
 name = "fs-kernel-formats"
 version = "0.7.3"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
@@ -1162,9 +1171,11 @@ dependencies = [
  "async-trait",
  "capnp",
  "fs-kernel-decision",
+ "fs-kernel-fixture-kit",
  "fs-kernel-formats",
  "fs-kernel-registry",
  "fs-types 0.1.13",
+ "futures",
  "semver",
  "toml 0.8.23",
 ]
@@ -1330,11 +1341,19 @@ dependencies = [
 name = "fs-vault-service"
 version = "0.0.1"
 dependencies = [
+ "async-trait",
+ "fs-kernel-decision",
+ "fs-kernel-interfaces",
+ "fs-objects",
  "fs-rpc",
  "fs-trusted-path",
+ "fs-types 0.0.8",
+ "fs-types 0.1.13",
  "fs-vault",
  "fs-vault-service",
+ "futures",
  "rustix 1.1.6",
+ "toml 0.8.23",
 ]
 
 [[package]]
@@ -3657,6 +3676,7 @@ dependencies = [
  "serde",
  "serde_spanned",
  "toml_datetime 0.6.11",
+ "toml_write",
  "winnow 0.7.15",
 ]
 
@@ -3680,6 +3700,12 @@ checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow 1.0.5",
 ]
+
+[[package]]
+name = "toml_write"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
 
 [[package]]
 name = "tracing"

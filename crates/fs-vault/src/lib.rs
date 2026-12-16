@@ -30,7 +30,7 @@ pub mod tables;
 pub mod testing;
 pub mod types;
 
-pub use crate::core::VaultCore;
+pub use crate::core::{GENERATED_CEILING, GENERATED_DEFAULT, GENERATED_FLOOR, VaultCore};
 pub use crate::types::{Lease, NewEntry, VaultError};
 pub use audit::{Action, AuditEvent, AuditLog};
 pub use door::{AccessKind, AccessName, consent_name, no_door};

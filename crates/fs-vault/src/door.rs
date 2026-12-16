@@ -36,7 +36,7 @@ pub fn entry_kind(text: &str) -> Option<EntryKind> {
 
 impl Action {
     /// What a door must be able to do at all for this action (before any entry is looked at); `None` for the lock, which every
-    /// connection may ask (it only closes).
+    /// connection may ask (it only closes), and for `introduce` (the host's act, decided by the catalog, not by a power).
     #[must_use]
     pub const fn power(self) -> Option<VaultAction> {
         Some(match self {
@@ -52,7 +52,7 @@ impl Action {
             Self::Meta => VaultAction::Meta,
             Self::List => VaultAction::List,
             Self::Allow => VaultAction::Allow,
-            Self::Lock => return None,
+            Self::Lock | Self::Introduce => return None,
         })
     }
 }

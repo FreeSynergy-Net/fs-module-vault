@@ -86,6 +86,36 @@ impl VaultCore {
         Ok(self.repo.list().await?)
     }
 
+    /// All entries of the vault's own person (the owner is `me`, never the caller's say-so).
+    ///
+    /// # Errors
+    /// [`VaultError`].
+    pub async fn list_mine(&self, door: &AccessKind) -> Result<Vec<EntryMeta>, VaultError> {
+        self.list(door, &self.me.clone()).await
+    }
+
+    /// One connection introduced itself as `door`: the audit line is written (the door-name column), then the decision stands.
+    /// `decision` is the vault's own answer to the introduction (its catalog knows the package or part, the connection had not
+    /// introduced before); a refusal is audited too.
+    ///
+    /// # Errors
+    /// [`VaultError`]: the refusal, or the audit that is down.
+    pub async fn note_introduce(
+        &self,
+        door: &AccessKind,
+        decision: Result<(), Refusal>,
+    ) -> Result<(), VaultError> {
+        let _turn = self.turn().await;
+        self.gate(Action::Introduce, door, None, None, decision)
+            .await
+    }
+
+    /// The quick lock at once and without a wait (locking only closes, so it never fails and needs no turn): every later call is
+    /// refused `locked`. The audited form is [`VaultCore::lock`].
+    pub fn lock_now(&self) {
+        self.locked.set(true);
+    }
+
     /// The quick lock: audit, then every later call is refused (the service then ends the process).
     ///
     /// # Errors

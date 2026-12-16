@@ -1,0 +1,87 @@
+//! The inside of a lease the service hands out: ONE use, a short life, and the end of the access that made it.
+//!
+//! Pattern: Strategy (the [`LeaseSource`] inner object of the contract's `Lease`, RAII: `material` takes `self`, so a second use
+//! does not compile). Deviation: the life is judged here, on the service's own clock, never on a time the caller sends. The
+//! value is read through the core AGAIN (a `disable`, `forget` or `lock` in between gives nothing).
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use async_trait::async_trait;
+use fs_contract_types::Secret as WireSecret;
+use fs_kernel_interfaces::vault::{LeaseSource, StampClock, VaultDenied, VaultReason};
+use fs_vault::{Lease, VaultCore};
+
+use crate::bridge;
+use crate::flaw::{Flaws, ServeFlaw};
+
+/// Pattern: Value Object - the moment a lease ends (milliseconds on the clock of the service).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EndsAt(i64);
+
+impl EndsAt {
+    /// `life` milliseconds after `now`.
+    #[must_use]
+    pub fn after(now: i64, life: i64) -> Self {
+        Self(now.saturating_add(life))
+    }
+}
+
+/// Pattern: Strategy - the one use of one lease. It holds the core's lease (who, which entry, why), never a value.
+pub struct OneUse {
+    core: Rc<VaultCore>,
+    lease: Lease,
+    ends: EndsAt,
+    clock: Rc<dyn StampClock>,
+    /// Set when the access that made this lease is dropped: its leases end with it.
+    access_closed: Rc<Cell<bool>>,
+    flaws: Flaws,
+}
+
+impl OneUse {
+    /// The one use of `lease`.
+    #[must_use]
+    pub fn new(
+        core: Rc<VaultCore>,
+        lease: Lease,
+        ends: EndsAt,
+        clock: Rc<dyn StampClock>,
+        access_closed: Rc<Cell<bool>>,
+        flaws: Flaws,
+    ) -> Self {
+        Self {
+            core,
+            lease,
+            ends,
+            clock,
+            access_closed,
+            flaws,
+        }
+    }
+
+    fn over(&self) -> bool {
+        let closed = self.access_closed.get() && !self.flaws.has(ServeFlaw::LeaseSurvivesAccess);
+        let late =
+            self.clock.now().millis() >= self.ends.0 && !self.flaws.has(ServeFlaw::LifeIgnored);
+        closed || late
+    }
+}
+
+#[async_trait(?Send)]
+impl LeaseSource for OneUse {
+    async fn material(self: Box<Self>) -> Result<WireSecret<Vec<u8>>, VaultDenied> {
+        if self.over() {
+            return Err(VaultDenied::because(VaultReason::LeaseUsed));
+        }
+        let value = self
+            .core
+            .material(&self.lease)
+            .await
+            .map_err(|e| bridge::denied(&e))?;
+        Ok(bridge::secret_out(&value))
+    }
+
+    fn release(&mut self) {
+        // An unused lease that is dropped ends here: the source is dropped with it, nothing is kept and nothing is left to use.
+    }
+}
