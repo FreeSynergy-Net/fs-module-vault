@@ -20,6 +20,8 @@ pub enum ServeFlaw {
     LeaseSurvivesAccess,
     /// The caller's own `runs_with` is believed instead of the catalog's.
     CallerRunsWithKept,
+    /// The root of a connection serves a value method itself (`list` answers an empty list instead of `no-access`).
+    ValueMethodOnRoot,
 }
 
 /// Pattern: Null Object - the switch the service asks; `ServeFlaw::None` in every service build.

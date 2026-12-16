@@ -18,4 +18,4 @@ age = { version = "=0.13.0", default-features = false }
 capnp = "=0.27.3"
 zeroize = "1"
 # ONE registry type and its key trait (a leaf crate: std only); `Unsealer` is `Keyed`.
-fs-kernel-registry = { version = "0.7.3", registry = "freesynergy" }
+fs-kernel-registry = { version = "0.7.6", registry = "freesynergy" }

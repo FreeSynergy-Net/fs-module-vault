@@ -8,13 +8,14 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use async_trait::async_trait;
-use fs_contract_types::{CheckedName, SecretId as WireId};
+use fs_contract_types::{CheckedName, ProviderName as CheckedProvider, SecretId as WireId};
 use fs_kernel_interfaces::vault::{AccessKind, EntryKind, FieldName, StampClock};
 use fs_types::{SecretId, Utc};
 use fs_vault::repository::{RepoError, Value};
 use fs_vault::{EntryMeta, EntryRepository, EntryState};
+use serde_json::Value as Json;
 
-use crate::catalog::{CatalogLook, Declared};
+use crate::catalog::{CatalogLook, CatalogSource, Declared};
 use crate::life::{LeaseLife, PermitLife};
 
 /// Pattern: Fake - a catalog that declares the modules and fields it was given and nothing else.
@@ -47,6 +48,41 @@ impl CatalogLook for FakeCatalog {
                 .find(|(p, _)| *p == package)
                 .map(|(_, kinds)| Declared::runs_with(kinds.clone())),
         }
+    }
+}
+
+/// Pattern: Fake - installed catalogs held in memory: JSON per package, and the secret fields a package declares.
+#[derive(Clone, Debug, Default)]
+pub struct FakeSource {
+    catalogs: HashMap<String, Json>,
+    fields: Vec<(String, String)>,
+}
+
+impl FakeSource {
+    /// With the installed catalog of `package`.
+    #[must_use]
+    pub fn with_catalog(mut self, package: &str, catalog: Json) -> Self {
+        self.catalogs.insert(package.to_owned(), catalog);
+        self
+    }
+
+    /// With the secret field `field` declared by `package`.
+    #[must_use]
+    pub fn with_field(mut self, package: &str, field: &str) -> Self {
+        self.fields.push((package.to_owned(), field.to_owned()));
+        self
+    }
+}
+
+impl CatalogSource for FakeSource {
+    fn catalog_of(&self, package: &CheckedProvider) -> Option<Json> {
+        self.catalogs.get(package.as_str()).cloned()
+    }
+
+    fn declares_field(&self, package: &CheckedProvider, field: &FieldName) -> bool {
+        self.fields
+            .iter()
+            .any(|(p, f)| p == package.as_str() && f == field.as_str())
     }
 }
 

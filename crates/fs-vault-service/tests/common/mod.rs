@@ -125,3 +125,5 @@ impl VaultFixture for ServiceFixture {
         }
     }
 }
+
+pub mod wire;

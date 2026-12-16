@@ -1,0 +1,75 @@
+//! One root per connection: the factory fs-rpc calls for every new connection with the caller the SYSTEM measured.
+//!
+//! Pattern: Factory per connection (`PerConnection`) + Parameter Object (`Wiring`: what every connection shares). A connection
+//! never shares its root with another, so the one `introduce` of a connection cannot be spent or borrowed by a second one. The
+//! caller is read from the system (`SO_PEERCRED`), never from anything the client sends.
+
+use std::rc::Rc;
+
+use capnp::capability::Client;
+use capnp_rpc::new_client;
+use fs_contract_types::PersonRef;
+use fs_kernel_interfaces::vault::{StampClock, VaultSettings};
+use fs_kernel_interfaces::vault_capnp::vault;
+use fs_rpc::{Caller, PerConnection};
+use fs_vault::VaultCore;
+
+use super::root::WireRoot;
+use super::stamp::ServiceStamp;
+use crate::catalog::CatalogLook;
+use crate::flaw::Flaws;
+use crate::life::PermitLife;
+use crate::root::ServedRoot;
+
+/// Pattern: Parameter Object - what every connection of one vault shares.
+#[derive(Clone)]
+pub struct Wiring {
+    /// The one core of the vault.
+    pub core: Rc<VaultCore>,
+    /// The vault's own look into the installed catalogs.
+    pub catalog: Rc<dyn CatalogLook>,
+    /// The life of a lease.
+    pub life: Rc<dyn PermitLife>,
+    /// The clock of the service.
+    pub clock: Rc<dyn StampClock>,
+    /// The person the stamp of a connection names (the vault's own person, as the contract knows it).
+    pub person: PersonRef,
+    /// The switch of the flaws (empty in a service build).
+    pub flaws: Flaws,
+}
+
+/// Pattern: Factory - the root of each new connection.
+pub struct Connections {
+    wiring: Wiring,
+}
+
+impl Connections {
+    /// The factory over `wiring`.
+    #[must_use]
+    pub fn new(wiring: Wiring) -> Self {
+        Self { wiring }
+    }
+}
+
+impl PerConnection for Connections {
+    fn bootstrap(&mut self, caller: &Caller) -> Client {
+        let w = &self.wiring;
+        let root = ServedRoot::with_flaws(
+            w.core.clone(),
+            w.catalog.clone(),
+            w.life.clone(),
+            w.clock.clone(),
+            VaultSettings::standard(),
+            w.flaws,
+        );
+        let stamp = ServiceStamp::of_connection(
+            caller.id(),
+            caller.name(),
+            w.person.clone(),
+            w.clock.as_ref(),
+        );
+        let served = WireRoot::new(Rc::new(root), Rc::new(stamp), w.flaws);
+        let client: vault::Client = new_client(served);
+        client.client
+    }
+}

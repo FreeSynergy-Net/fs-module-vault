@@ -1,6 +1,6 @@
 [package]
 name = "fs-vault-service"
-description = "FreeSynergy module vault as a service: hygiene check of the peer program file (trusted path, refuses early, never grants), process hardening, RPC error codes, and the serving objects of V6 (root of one connection with introduce once, the introduced access, one-use lease with a life; the wire loop is not built)"
+description = "FreeSynergy module vault as a service: hygiene check of the peer program file (trusted path, refuses early, never grants), process hardening, RPC error codes, the serving objects of V6 (root of one connection with introduce once, the introduced access, one-use lease with a life), the real catalog look (StandardCatalogReader) and the capnp wire loop on the fs-rpc socket (V6b)"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -27,12 +27,17 @@ fs-rpc = { git = "https://github.com/FreeSynergy-Net/fs-rpc", rev = "a3869afb131
 fs-trusted-path = { git = "https://github.com/FreeSynergy-Net/fs-rpc", rev = "a3869afb131584d5077d105e5bc83c71c1ff6b78", version = "0.1.4" }
 
 # The vault access contract: VaultRoot, VaultAccess, Lease, AccessKind (registry, as in fs-vault).
-fs-kernel-interfaces = { version = "0.7.3", registry = "freesynergy" }
+fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy" }
 # The same git pin as fs-vault: the types of the core (SecretId, Secret, PersonRef).
 fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e136b316d79dd2f8d0de7964fcbc24f195e0" }
 # The registry copy the contract is written against; ONLY `bridge.rs` turns one into the other (CHECKLIST: one copy later).
 fs-contract-types = { package = "fs-types", version = "0.1.7", registry = "freesynergy" }
 async-trait = "0.1"
+capnp = "0.27"
+capnp-rpc = "0.27"
+# The installed catalog is JSON; the ONE reader of `vault.runs_with` takes the parsed value (StandardCatalogReader).
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "net", "sync", "macros", "time"] }
 # The life of a lease is data (`data/lease-life.toml`).
 toml = "0.8"
 
@@ -43,7 +48,7 @@ rustix = { version = "1", default-features = false, features = ["std", "process"
 [dev-dependencies]
 fs-vault-service = { path = ".", features = ["testing"] }
 fs-vault = { path = "../fs-vault", features = ["testing"] }
-fs-kernel-interfaces = { version = "0.7.3", registry = "freesynergy", features = ["conformance"] }
-fs-kernel-decision = { version = "0.7.3", registry = "freesynergy" }
+fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy", features = ["conformance"] }
+fs-kernel-decision = { version = "0.7.6", registry = "freesynergy" }
 fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-objects", rev = "5da30d77614e2a0b189858e461874ec68b2ee560", features = ["v5"] }
 futures = "0.3"

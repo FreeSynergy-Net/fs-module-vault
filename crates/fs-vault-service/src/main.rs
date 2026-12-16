@@ -1,11 +1,12 @@
-//! The program `fs-vault-service`: a placeholder. The service operation (facade, leases, serve) comes with TS-2c-b.
+//! The program `fs-vault-service`: the wire loop is built (`wire::serve_until`, `wire::run_service`), the opening of the vault is not.
 //!
-//! Pattern: Facade – one call; today it only says clearly that this build does not serve.
+//! Pattern: Facade – one call; it says clearly why this build still starts nothing: a vault is opened with the active unseal way
+//! of the unseal profile and a way to ask the person (CHECKLIST), and without it there is no core to serve. Nothing is faked.
 
 fn main() {
     eprintln!(
-        "fs-vault-service: this build is the base of the vault service (hygiene of the peer program file, hardening, error codes); \
-         it does not serve yet, nothing was started"
+        "fs-vault-service: the socket loop is built, but this build cannot open the vault yet (the active unseal way and the way to \
+         ask the person are not wired); nothing was started"
     );
     std::process::exit(2);
 }

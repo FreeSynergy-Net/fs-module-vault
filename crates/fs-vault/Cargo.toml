@@ -26,8 +26,8 @@ turso = { version = "=0.8.3", default-features = false }
 tokio = { version = "1", features = ["sync"] }
 async-trait = "0.1"
 # The vault access contract (V0-a): AccessKind, AccessName, VaultAsk, VaultRules, VaultDenied.
-fs-kernel-interfaces = { version = "0.7.3", registry = "freesynergy" }
-fs-kernel-decision = { version = "0.7.3", registry = "freesynergy" }
+fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy" }
+fs-kernel-decision = { version = "0.7.6", registry = "freesynergy" }
 # The registry copy of fs-types the contract is written against (names: CheckedName, ProviderName). Beside the git pin above until the pins move to one copy (CHECKLIST); no value crosses between the two copies.
 fs-contract-types = { package = "fs-types", version = "0.1.7", registry = "freesynergy" }
 # OS randomness (same major as fs-objects: one copy in the lock).

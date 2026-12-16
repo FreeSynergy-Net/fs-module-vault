@@ -1,5 +1,6 @@
 //! The vault as a service: the base under the facade (hygiene of the peer program file, hardening, wire error codes) and the
-//! serving objects of V6 (the root of one connection, the introduced access, the one-use lease).
+//! serving objects of V6 (the root of one connection, the introduced access, the one-use lease) and, in `wire`,
+//! their Cap'n Proto server objects and the serve loop on the fs-rpc socket (V6b).
 //!
 //! Pattern: Facade (base) – small parts the service of TS-2c-b is put together from; none of them holds a value of an entry
 //! except the lease source, which reads it through the core at the moment of use.
@@ -18,8 +19,9 @@ pub mod life;
 pub mod program_file;
 pub mod root;
 pub mod served;
+pub mod wire;
 
-pub use catalog::{CatalogLook, Declared};
+pub use catalog::{CatalogLook, CatalogSource, Declared, NoCatalogs, ReaderLook};
 pub use errors::RpcCode;
 pub use flaw::{Flaws, ServeFlaw};
 pub use harden::{HardenError, harden_process, is_hardened};
@@ -30,3 +32,4 @@ pub use life::{DataLife, LeaseLife, LifeProblem, PermitLife};
 pub use program_file::ProgramFile;
 pub use root::{ServedRoot, SpecEdge, WireSpec};
 pub use served::ServedAccess;
+pub use wire::{Connections, WireRoot, Wiring, serve_until};

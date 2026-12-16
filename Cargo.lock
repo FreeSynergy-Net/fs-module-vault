@@ -1135,9 +1135,9 @@ dependencies = [
 
 [[package]]
 name = "fs-kernel-decision"
-version = "0.7.3"
+version = "0.7.6"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "68e9749b679b8b5488b904780dfe16baed138669417dc1d845ca133801bdf0a1"
+checksum = "2fa3baa1ff28bdebc10ec1b2659ef378921a0e8ce3c8d5eb3e3fb8af96d73246"
 dependencies = [
  "fs-kernel-registry",
  "fs-types 0.1.13",
@@ -1145,18 +1145,18 @@ dependencies = [
 
 [[package]]
 name = "fs-kernel-fixture-kit"
-version = "0.7.5"
+version = "0.7.6"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "80560ee3c099fe556ed8e1d3be8477b6023728bd3da2176be9d217b07462adba"
+checksum = "919dd407baf46cafa603aed0908d07e820623720cd757275ddef102e5aa42cfd"
 dependencies = [
  "async-trait",
 ]
 
 [[package]]
 name = "fs-kernel-formats"
-version = "0.7.3"
+version = "0.7.6"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "926b05d3357407b2930f0f8df3ff34c7765590ca93b893bcadfc39930d53c8db"
+checksum = "4b781d0605ab84d14df473df49bbc3ebdcacea79883536e8c6448baf9b035051"
 dependencies = [
  "fs-kernel-registry",
  "fs-types 0.1.13",
@@ -1164,9 +1164,9 @@ dependencies = [
 
 [[package]]
 name = "fs-kernel-interfaces"
-version = "0.7.3"
+version = "0.7.6"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "84178717b3aa11b8837ceb5840299557036311795eb9a2783974573883d4c9c6"
+checksum = "7ad839ef76906e63e846f767eeb168f4f6155eed90e97d7436052739b3eb8c51"
 dependencies = [
  "async-trait",
  "capnp",
@@ -1177,14 +1177,15 @@ dependencies = [
  "fs-types 0.1.13",
  "futures",
  "semver",
+ "serde_json",
  "toml 0.8.23",
 ]
 
 [[package]]
 name = "fs-kernel-registry"
-version = "0.7.3"
+version = "0.7.6"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "2f1dca6f8baff55858768024bc9fd91fd0c3439238721b980cab9a8a20397d5b"
+checksum = "4e1a75d394b7031f18a8f13a81537dd050f4db34d864ba71183a2c98a42ce113"
 
 [[package]]
 name = "fs-kernel-types"
@@ -1342,6 +1343,8 @@ name = "fs-vault-service"
 version = "0.0.1"
 dependencies = [
  "async-trait",
+ "capnp",
+ "capnp-rpc",
  "fs-kernel-decision",
  "fs-kernel-interfaces",
  "fs-objects",
@@ -1353,6 +1356,8 @@ dependencies = [
  "fs-vault-service",
  "futures",
  "rustix 1.1.6",
+ "serde_json",
+ "tokio",
  "toml 0.8.23",
 ]
 
