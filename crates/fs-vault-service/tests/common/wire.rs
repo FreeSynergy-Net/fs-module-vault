@@ -49,6 +49,8 @@ pub fn socket_in(dir: &Path) -> PathBuf {
     #[cfg(unix)]
     return dir.join("v.sock");
     #[cfg(windows)]
+    let _ = dir;
+    #[cfg(windows)]
     return fs_rpc::default_socket(&format!(
         "fs-vault-wire-{}-{}",
         std::process::id(),
