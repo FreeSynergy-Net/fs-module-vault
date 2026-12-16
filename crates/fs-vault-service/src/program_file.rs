@@ -67,9 +67,12 @@ impl ProgramLayout {
     /// Other places and another ending (the tests make their own, also the Windows form under Linux).
     #[must_use]
     pub fn with(modules: Option<PathBuf>, bin: Option<PathBuf>, suffix: &str) -> Self {
+        // The same form as the path of an image (parts joined by the separator of this system, `.` gone), so a place named with
+        // `/` or a closing separator still matches.
+        let parts = |p: PathBuf| p.components().collect::<PathBuf>();
         Self {
-            modules,
-            bin,
+            modules: modules.map(parts),
+            bin: bin.map(parts),
             suffix: suffix.to_owned(),
         }
     }
