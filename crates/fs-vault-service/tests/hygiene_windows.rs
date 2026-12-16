@@ -33,13 +33,13 @@ fn child_end_of_the_pipe() {
 fn folder(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("fs-vault-g3-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    plain(dir.canonicalize().unwrap())
+    plain(&dir.canonicalize().unwrap())
 }
 
-fn plain(path: PathBuf) -> PathBuf {
+fn plain(path: &Path) -> PathBuf {
     path.to_str()
         .and_then(|t| t.strip_prefix(r"\\?\"))
-        .map_or(path.clone(), PathBuf::from)
+        .map_or_else(|| path.to_owned(), PathBuf::from)
 }
 
 fn pipe_name(tag: &str) -> OsString {
