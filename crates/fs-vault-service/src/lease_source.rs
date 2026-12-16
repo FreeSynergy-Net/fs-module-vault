@@ -8,8 +8,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use async_trait::async_trait;
-use fs_contract_types::Secret as WireSecret;
 use fs_kernel_interfaces::vault::{LeaseSource, StampClock, VaultDenied, VaultReason};
+use fs_types::Secret as WireSecret;
 use fs_vault::{Lease, VaultCore};
 
 use crate::bridge;

@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use async_trait::async_trait;
-use fs_contract_types::{CheckedName, ProviderName as CheckedProvider, SecretId as WireId};
 use fs_kernel_interfaces::vault::{AccessKind, EntryKind, FieldName, StampClock};
+use fs_types::{CheckedName, ProviderName as CheckedProvider, SecretId as WireId};
 use fs_types::{SecretId, Utc};
 use fs_vault::repository::{RepoError, Value};
 use fs_vault::{EntryMeta, EntryRepository, EntryState};
@@ -108,8 +108,8 @@ impl HandClock {
 }
 
 impl StampClock for HandClock {
-    fn now(&self) -> fs_contract_types::Utc {
-        fs_contract_types::Utc::from_millis(self.0.get())
+    fn now(&self) -> fs_types::Utc {
+        fs_types::Utc::from_millis(self.0.get())
     }
 }
 

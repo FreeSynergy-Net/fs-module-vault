@@ -6,18 +6,18 @@
 //! HONEST LIMIT (CUT D8, R1): the `&Stamped` of each method is made by the door of the HOST process and never crosses the socket,
 //! so the service cannot judge it. The host Decorator (`HostVaultAccess`) answers everything that needs a stamp (in person, run
 //! line, stamp window) BEFORE the call arrives; this object ignores the stamp and trusts the introduction exactly as far as D8
-//! says: a program of the same OS user can introduce itself as an access the person already allowed. No `Stamped` is invented here.
+//! says: a program of the same operating-system user can introduce itself as any access the installed catalogs declare, including the vault's own management field, give itself consent and read the values. No `Stamped` is invented here.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use async_trait::async_trait;
-use fs_contract_types::{Secret as WireSecret, SecretId as WireId};
 use fs_kernel_interfaces::object::Stamped;
 use fs_kernel_interfaces::vault::{
     AccessKind, AccessName, EntryMeta as WireMeta, Lease as WireLease, NewEntry as WireNew,
     Purpose, SecretField, StampClock, VaultAccess, VaultAction, VaultDenied,
 };
+use fs_types::{Secret as WireSecret, SecretId as WireId};
 use fs_vault::VaultCore;
 
 use crate::bridge;

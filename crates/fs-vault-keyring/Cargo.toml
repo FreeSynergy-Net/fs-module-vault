@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 fs-vault = { path = "../fs-vault" }
 # Shared secret type (zeroize on drop); same pin as fs-vault.
-fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e136b316d79dd2f8d0de7964fcbc24f195e0" }
+fs-types = { version = "0.1.15", registry = "freesynergy" }
 keyring-core = "=1.1.0"
 # The identity wrapped by the unsealers is the envelope's own key object.
 fs-vault-envelope = { path = "../fs-vault-envelope" }
@@ -34,4 +34,4 @@ fs-vault = { path = "../fs-vault", features = ["testing"] }
 tokio = { version = "1", features = ["full"] }
 tempfile = "3"
 # fs-objects as in fs-vault: the tests open a file with the outer encryption off and scan it.
-fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-objects", rev = "5da30d77614e2a0b189858e461874ec68b2ee560", features = ["v5"] }
+fs-objects = { version = "0.3.0", registry = "freesynergy", features = ["v5"] }

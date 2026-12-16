@@ -4,11 +4,11 @@
 //! the 128 bits of `Uuid { hi, lo }`. The metadata never carries a value; `owner` and the two times are not in the contract's
 //! `EntryMeta`, so they are not stated (empty, zero) rather than made up.
 
-use fs_contract_types::{CheckedName, ObjectId, SecretId};
 use fs_kernel_interfaces::vault::{
     EntryKind, EntryLabel, EntryMeta, NewEntry, VaultDenied, VaultReason,
 };
 use fs_kernel_interfaces::vault_capnp::{entry_meta, secret_id};
+use fs_types::{CheckedName, ObjectId, SecretId};
 
 fn bad() -> VaultDenied {
     VaultDenied::because(VaultReason::BadInput)

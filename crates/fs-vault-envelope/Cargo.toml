@@ -11,7 +11,7 @@ publish = false
 
 [dependencies]
 # Shared types: SecretId, Secret<T> (zeroize on drop); same pin as fs-vault.
-fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e136b316d79dd2f8d0de7964fcbc24f195e0" }
+fs-types = { version = "0.1.15", registry = "freesynergy" }
 # The standard: age-encryption.org/v1. No own cipher, KDF or file format. Exact pin; only the classic post-quantum (pq) recipient is used.
 age = { version = "=0.13.0", default-features = false }
 # The header is canonical Cap'n Proto of the private schema in `schema/` (generated code is committed in `src/`).

@@ -8,10 +8,10 @@ use std::rc::Rc;
 
 use capnp::capability::Client;
 use capnp_rpc::new_client;
-use fs_contract_types::PersonRef;
 use fs_kernel_interfaces::vault::{StampClock, VaultSettings};
 use fs_kernel_interfaces::vault_capnp::vault;
 use fs_rpc::{Caller, PerConnection};
+use fs_types::PersonRef;
 use fs_vault::VaultCore;
 
 use super::root::WireRoot;

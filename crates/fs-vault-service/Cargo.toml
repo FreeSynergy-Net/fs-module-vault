@@ -23,15 +23,12 @@ testing = []
 [dependencies]
 fs-vault = { path = "../fs-vault", version = "0.0.1" }
 # `Caller` (with the pid the system measured) and the one source of the places of the trusted path; same repo, same rev.
-fs-rpc = { git = "https://github.com/FreeSynergy-Net/fs-rpc", rev = "a3869afb131584d5077d105e5bc83c71c1ff6b78", version = "0.1.4" }
-fs-trusted-path = { git = "https://github.com/FreeSynergy-Net/fs-rpc", rev = "a3869afb131584d5077d105e5bc83c71c1ff6b78", version = "0.1.4" }
+fs-rpc = { version = "0.7.0", registry = "freesynergy" }
+fs-trusted-path = { version = "0.7.0", registry = "freesynergy" }
 
 # The vault access contract: VaultRoot, VaultAccess, Lease, AccessKind (registry, as in fs-vault).
 fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy" }
-# The same git pin as fs-vault: the types of the core (SecretId, Secret, PersonRef).
-fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e136b316d79dd2f8d0de7964fcbc24f195e0" }
-# The registry copy the contract is written against; ONLY `bridge.rs` turns one into the other (CHECKLIST: one copy later).
-fs-contract-types = { package = "fs-types", version = "0.1.7", registry = "freesynergy" }
+fs-types = { version = "0.1.15", registry = "freesynergy" }
 async-trait = "0.1"
 capnp = "0.27"
 capnp-rpc = "0.27"
@@ -50,5 +47,5 @@ fs-vault-service = { path = ".", features = ["testing"] }
 fs-vault = { path = "../fs-vault", features = ["testing"] }
 fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy", features = ["conformance"] }
 fs-kernel-decision = { version = "0.7.6", registry = "freesynergy" }
-fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-objects", rev = "5da30d77614e2a0b189858e461874ec68b2ee560", features = ["v5"] }
+fs-objects = { version = "0.3.0", registry = "freesynergy", features = ["v5"] }
 futures = "0.3"

@@ -1,9 +1,9 @@
 mod common;
 use common::*;
-use fs_contract_types::CheckedName;
 use fs_kernel_interfaces::vault::VaultAction::{Allow, Lease, Meta};
 use fs_kernel_interfaces::vault::{EntryFacts, EntryKind, VaultAsk};
 use fs_kernel_interfaces::vault_capnp::EntryState as Wire;
+use fs_types::CheckedName;
 use fs_types::Utc;
 use fs_vault::door::consent_name;
 use fs_vault::policy::{

@@ -6,10 +6,10 @@
 
 use std::rc::Rc;
 
-use fs_contract_types::CheckedName;
 use fs_kernel_interfaces::vault::conformance::{OpenVault, VaultFixture, VaultWorld};
 use fs_kernel_interfaces::vault::{VaultRoot, VaultSettings};
 use fs_objects::v5::Clock;
+use fs_types::CheckedName;
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret, SecretId, Utc};
 use fs_vault::testing::RecordingAudit;
 use fs_vault::{DoorRules, EntryMeta, EntryRepository, EntryState, Kind, Label, VaultCore};

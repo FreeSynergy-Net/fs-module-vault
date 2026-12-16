@@ -6,10 +6,10 @@
 //! what the system measured on the connection (the user id) and claims a BOT without a run: never "a person", never in person.
 //! If a later change made the service read a stamp, this one would fail closed on every rule that needs a person.
 
-use fs_contract_types::{CheckedName, CommandKey, KindName, PersonRef};
 use fs_kernel_interfaces::module::{Actor, Caller, Context};
 use fs_kernel_interfaces::object::{Command, Stamped};
 use fs_kernel_interfaces::vault::StampClock;
+use fs_types::{CheckedName, CommandKey, KindName, PersonRef};
 
 /// Pattern: Factory - the stamp of one connection, made once, from what the system measured.
 pub struct ServiceStamp {

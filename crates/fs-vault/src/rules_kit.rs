@@ -3,13 +3,13 @@
 //! Pattern: Conformance kit (Template Method over a rule set) – one function runs the rows and names the ones that failed; the
 //! tests run it against the real [`crate::policy::DoorRules`] (all pass) and against flawed copies (each must fail a row).
 
-use fs_contract_types::CheckedName;
 use fs_kernel_decision::{Decide, Ruling};
 use fs_kernel_interfaces::vault::{
     AccessKind, AccessKinds, EntryFacts, EntryKind, Granted, VaultAction, VaultAsk, VaultDenied,
     VaultSettings, consent_needed,
 };
 use fs_kernel_interfaces::vault_capnp::EntryState;
+use fs_types::CheckedName;
 
 type Verdict = Ruling<Granted, VaultDenied>;
 

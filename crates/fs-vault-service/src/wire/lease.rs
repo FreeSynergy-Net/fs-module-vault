@@ -11,9 +11,9 @@
 use std::cell::RefCell;
 
 use capnp::capability::Rc as CapRc;
-use fs_contract_types::Secret;
 use fs_kernel_interfaces::vault::{Lease, SecretField, VaultDenied, VaultReason};
 use fs_kernel_interfaces::vault_capnp::{lease as wire_lease, secret_input as wire_input};
+use fs_types::Secret;
 
 use super::convert::id_out;
 use super::problem::refused;

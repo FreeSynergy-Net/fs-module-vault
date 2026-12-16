@@ -8,11 +8,11 @@ use std::rc::Rc;
 
 use capnp::capability::Rc as CapRc;
 use capnp_rpc::new_client;
-use fs_contract_types::{CheckedName, Secret};
 use fs_kernel_interfaces::vault::{
     AccessName, NewEntry, Purpose, VaultAccess, VaultDenied, VaultReason,
 };
 use fs_kernel_interfaces::vault_capnp::vault_access as wire;
+use fs_types::{CheckedName, Secret};
 
 use super::convert::{id_in, id_out, meta_out, new_entry_in};
 use super::lease::{WireInput, WireLease};

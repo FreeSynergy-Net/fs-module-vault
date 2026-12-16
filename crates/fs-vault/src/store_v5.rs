@@ -91,7 +91,7 @@ impl EntryRepository for V5Entries {
         let sealed = self.seal.seal(Binding::new(m.id, first), &value)?;
         let c = self.store.begin().await.map_err(|e| err(&e))?;
         let r = async {
-            let [oid, oart, oabz] = person_values(&m.owner);
+            let [oid, oart, oabz] = person_values(&m.owner)?;
             c.exec(
                 &format!("INSERT INTO vault_entry ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?)"),
                 vec![

@@ -1,11 +1,11 @@
 //! The real reader in the service path: `ReaderLook` over `StandardCatalogReader` and a source of installed catalogs.
 //! Pattern: Test double (`FakeSource`) under the real reader; flawed readers are the mutants.
 
-use fs_contract_types::CheckedName;
 use fs_kernel_interfaces::vault::{
     AccessKind, AccessKinds, CatalogProblem, CatalogReader, EntryKind, StandardCatalogReader,
     VaultSettings,
 };
+use fs_types::CheckedName;
 use fs_vault_service::fakes::FakeSource;
 use fs_vault_service::{CatalogLook, NoCatalogs, ReaderLook};
 use serde_json::{Value, json};

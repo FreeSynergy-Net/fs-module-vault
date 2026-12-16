@@ -3,9 +3,9 @@ use fs_vault::testing::TestUnsealer;
 use fs_vault_envelope::NoPerson;
 use std::sync::Arc;
 
-use fs_contract_types::CheckedName;
 use fs_kernel_interfaces::vault::{AccessKinds, VaultSettings};
 use fs_objects::v5::{Clock, Store};
+use fs_types::CheckedName;
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
 use fs_vault::ValueSeal;
 use fs_vault::audit_store::StoreAudit;

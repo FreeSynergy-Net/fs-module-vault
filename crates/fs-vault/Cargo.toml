@@ -15,11 +15,11 @@ testing = []
 
 [dependencies]
 # Shared types: SecretId, Secret<T>, Utc, PersonRef (no copies here).
-fs-types = { git = "https://github.com/FreeSynergy-Net/fs-types", rev = "ddd9e136b316d79dd2f8d0de7964fcbc24f195e0" }
+fs-types = { version = "0.1.15", registry = "freesynergy" }
 # The one envelope of a value (age v1, bound to entry id and version).
 fs-vault-envelope = { path = "../fs-vault-envelope" }
-# fs-objects main 5da30d77 (TS-2-pre: v5 Store::open_encrypted).
-fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-objects", rev = "5da30d77614e2a0b189858e461874ec68b2ee560", features = ["v5"] }
+# fs-objects 0.3.0 (v5 Store::open_encrypted).
+fs-objects = { version = "0.3.0", registry = "freesynergy", features = ["v5"] }
 # The same engine and exact pin as fs-objects (rows are `turso::Value`).
 turso = { version = "=0.8.3", default-features = false }
 # The start lock is `std::fs::File::try_lock` (flock / LockFileEx); the wait needs no timer of the runtime.
@@ -28,8 +28,6 @@ async-trait = "0.1"
 # The vault access contract (V0-a): AccessKind, AccessName, VaultAsk, VaultRules, VaultDenied.
 fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy" }
 fs-kernel-decision = { version = "0.7.6", registry = "freesynergy" }
-# The registry copy of fs-types the contract is written against (names: CheckedName, ProviderName). Beside the git pin above until the pins move to one copy (CHECKLIST); no value crosses between the two copies.
-fs-contract-types = { package = "fs-types", version = "0.1.7", registry = "freesynergy" }
 # OS randomness (same major as fs-objects: one copy in the lock).
 getrandom = "0.3"
 

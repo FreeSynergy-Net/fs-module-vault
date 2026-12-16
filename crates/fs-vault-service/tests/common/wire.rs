@@ -13,10 +13,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use fs_contract_types::{BasicValue, CheckedName, PersonArt, PersonRef, Reference};
 use fs_kernel_interfaces::vault::VaultSettings;
 use fs_kernel_interfaces::vault::conformance::{VaultWorld, standard_world};
 use fs_kernel_interfaces::vault_capnp::{secret_id, vault, vault_access};
+use fs_types::{BasicValue, CheckedName, PersonArt, PersonRef, Reference};
 use fs_vault_service::fakes::{FakeSource, FixedLife};
 use fs_vault_service::wire::problem::word_of;
 use fs_vault_service::{Connections, Flaws, ReaderLook, ServeFlaw, Wiring, serve_until};

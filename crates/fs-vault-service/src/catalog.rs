@@ -4,10 +4,10 @@
 //! (`Declared`) + Adapter (`ReaderLook`: the service's look is `StandardCatalogReader` of fs-kernel-interfaces 0.7.6 over the
 //! catalog a small `CatalogSource` gives; NO second reader is written here). The spec TEXT never says what a module runs with.
 
-use fs_contract_types::{CheckedName, ProviderName};
 use fs_kernel_interfaces::vault::{
     AccessKind, CatalogReader, EntryKind, FieldName, StandardCatalogReader, VaultSettings,
 };
+use fs_types::{CheckedName, ProviderName};
 use serde_json::Value;
 
 /// Pattern: Value Object - what the catalog declares for an access: the entry kinds it runs with (empty for a person field).

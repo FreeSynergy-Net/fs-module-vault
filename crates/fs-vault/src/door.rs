@@ -4,9 +4,9 @@
 //! object ([`AccessName`]); a door is GIVEN by the host at `introduce`, the vault never reads who is at the door from the system.
 //! A new kind of door is a new entry in the registry and touches nothing here.
 
-use fs_contract_types::CheckedName;
 pub use fs_kernel_interfaces::vault::{AccessKind, AccessKinds, AccessName, VaultSettings};
 use fs_kernel_interfaces::vault::{EntryKind, VaultAction};
+use fs_types::CheckedName;
 
 use crate::audit::Action;
 use crate::refusal::Refusal;

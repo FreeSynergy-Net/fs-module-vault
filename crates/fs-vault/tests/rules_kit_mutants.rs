@@ -2,10 +2,10 @@
 //!
 //! Pattern: Mutation test (a flaw per copy) – each mutant breaks ONE rule of the door and must turn at least one row red.
 
-use fs_contract_types::CheckedName;
 use fs_kernel_decision::{Decide, NeedKey, Needed, Pending, Ruling};
 use fs_kernel_interfaces::vault::{Granted, VaultAction, VaultAsk, VaultDenied};
 use fs_kernel_interfaces::vault_capnp::EntryState;
+use fs_types::CheckedName;
 use fs_vault::DoorRules;
 use fs_vault::rules_kit::failed_rows;
 

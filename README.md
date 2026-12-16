@@ -3,7 +3,7 @@
 FreeSynergy module `vault`: a store for secrets (passwords, API keys, tokens) as a service. Stage 1 is a personal vault: one process per person
 and device, values handed out only to doors the person agreed to for that entry (a door is a form field or a runner module given by the host, never a program file), every action written to an audit log first.
 
-**What this is and is not.** The vault keeps values away from programs that do not ask for them and from AI helpers that run as another user. It is no border between programs of one OS user: any program running as you can introduce itself as a door you already allowed and use that permission.
+**What this is and is not.** The vault keeps values away from programs that do not ask for them and from AI helpers that run as another user. A program of the same operating-system user can introduce itself as any access the installed catalogs declare, including the vault's own management field, give itself consent and read the values; the vault is no border between programs of one user.
 
 **Release note: working version, only lightly tested, may change; no border between programs of one OS user.** Do not put real passwords in it yet.
 

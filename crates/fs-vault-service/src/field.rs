@@ -6,8 +6,8 @@
 use std::rc::Rc;
 
 use async_trait::async_trait;
-use fs_contract_types::{Secret as WireSecret, SecretId as WireId};
 use fs_kernel_interfaces::vault::{AccessKind, FieldSink, VaultDenied};
+use fs_types::{Secret as WireSecret, SecretId as WireId};
 use fs_vault::{NewEntry, VaultCore};
 
 use crate::bridge;
