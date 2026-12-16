@@ -6,6 +6,7 @@
 use async_trait::async_trait;
 use fs_types::{Secret, SecretId, Utc};
 
+use crate::door::AccessName;
 use crate::meta::EntryMeta;
 use crate::state::EntryState;
 
@@ -52,6 +53,8 @@ pub trait EntryRepository {
     /// # Errors
     /// [`RepoError::Mismatch`] when the sealed value does not belong to this row.
     async fn value(&self, id: SecretId) -> Result<Option<Value>, RepoError>;
+    /// The person's consent: `name` is added to the doors of the entry (once; a name already there changes nothing).
+    async fn allow(&self, id: SecretId, name: &AccessName) -> Result<(), RepoError>;
     /// Only the state.
     async fn set_state(&self, id: SecretId, state: EntryState) -> Result<(), RepoError>;
     /// The new value of a rotation, kept apart.

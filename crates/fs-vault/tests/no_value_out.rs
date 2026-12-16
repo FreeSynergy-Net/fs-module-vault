@@ -35,6 +35,7 @@ async fn the_canary_is_nowhere_but_in_the_value_row() {
         .input(&door(), new_entry(), secret(CANARY))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     e.core.rotate(&door(), id).await.unwrap();
     e.core.submit(&door(), id, secret(CANARY)).await.unwrap();
     e.core.confirm(&door(), id).await.unwrap();
@@ -55,7 +56,7 @@ async fn the_canary_is_nowhere_but_in_the_value_row() {
         .await;
 
     // Debug of everything that is handed around
-    let meta = e.core.meta(&runner(), id).await.unwrap();
+    let meta = e.core.meta(&door(), id).await.unwrap();
     let err = e
         .core
         .lease(&stranger(), id, Purpose::new("deploy.x").unwrap())
@@ -63,7 +64,7 @@ async fn the_canary_is_nowhere_but_in_the_value_row() {
         .unwrap_err();
     let shown = format!(
         "{v:?} {meta:?} {l:?} {err:?} {err} {:?}",
-        e.core.list(&runner(), &me()).await.unwrap()
+        e.core.list(&door(), &me()).await.unwrap()
     );
     assert!(!seen(&shown), "{shown}");
     let lines = format!("{:?}", e.audit.lines.borrow());
@@ -112,6 +113,7 @@ async fn a_value_given_as_purpose_or_kind_is_refused_and_not_echoed() {
         .input(&door(), new_entry(), secret(CANARY))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     let r: Result<_, VaultError> = e.core.confirm(&door(), id).await;
     assert!(!seen(&format!("{r:?}")));
 }

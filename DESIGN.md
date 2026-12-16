@@ -39,15 +39,26 @@
   `env -i PATH=/usr/bin:/bin HOME=$H XDG_RUNTIME_DIR=$X XDG_DATA_HOME=$H/.local/share dbus-run-session -- sh -c 'printf pw | gnome-keyring-daemon --unlock --components=secrets --daemonize; <test binary> --ignored'` with `$X` an empty 0700 directory and `$H` an empty directory of your own (build the binary first with `cargo test -p fs-vault-keyring --no-run`).
 - Windows: `windows_cred.rs` is `#[ignore]`. The reusable `_windows-check.yml` (fs-release @704cdb32) has no input for extra test arguments (only packages, features, clippy-extra, no-fail-fast; inputs are checked against a word pattern), so the test does not run in CI. Card for fs-release: add an input for `-- --ignored` (or a second test step); until then run it by hand on Windows.
 
-## fs-vault-service: peer identity (TS-2c-b1, hardening of `SystemPeers`)
+## fs-vault-service: hygiene of the peer program file (TS-2c-b1, hardening of `SystemHygiene`; V5: never a door)
+
+- V5: this check is HYGIENE. It says "stranger" (refuse early) or "clean"; `screen` takes the door's decision and returns it unchanged or `not-allowed` for a stranger, so it cannot turn a no into a yes. The door is given by the host at `introduce` (CUT-vault-door-V0 D1); the vault never grants on exe, pid, uid or path. The text below describes how the file is looked at.
 
 - Order of the identity: read the `exe` link of the measured pid, shape of the path, check of the places, then `dev`+`ino` of `/proc/<pid>/exe` (`stat` follows the link to the file really run) against `lstat` of the path (`runs_from`). Any error or difference is `None`. This closes the mount namespace bypass (`unshare -Urm`, a bind mount of an own file over `/usr/bin/true`: `readlink` says `/usr/bin/true`, the file run is another); it also catches a replaced file. Proven by the ignored test `a_bind_mounted_fake_over_a_packaged_path_is_refused` where unprivileged user namespaces work.
 - Not stopped, honestly (same uid is outside the threat model, there is no border): `exec` after `connect` (the pid stays, the `exe` is real; pidfd in TS-7 closes only pid reuse, not this), `LD_PRELOAD`/`ptrace` into a real program, and the small time gap between the checks.
 - K-A4: a peer that sets `PR_SET_DUMPABLE=0` on itself loses its identity at the vault (its `exe` link cannot be read by us, `None`). Programs that call the vault must stay dumpable, or TS-3 decides this for `fs-starter` on purpose.
-- K-A5: every program under `/usr/bin` has an identity, also interpreters (`program:bash`, `program:python3`, `program:env`); a script has the identity of its interpreter. A policy (`allowed`) must never allow such a `program:` name, or must say so in its list.
+- K-A5: every program under `/usr/bin` has an identity, also interpreters (`program:bash`, `program:python3`, `program:env`); a script has the identity of its interpreter. Since V5 `allowed` holds door names only (`runner:<module>`, `field:<package>/<field>`); a `program:` name is `bad-input` at the edge (`consent_name`) and cannot be stored.
 - Tests: the positive probe (`/usr/bin/ls`, `/usr/bin/sleep`) fails loudly where the places do not pass; only `FS_VAULT_TEST_NONSTANDARD_USR=1` makes it skip, and it says so on stderr. Reason: a silent skip would hide a runner where the probe never ran.
 - Not measured: Windows and macOS (cfg-gated, CI only).
 
+
+## Doors (V5)
+
+- A door is an `AccessKind` of the interface contract (fs-kernel-interfaces 0.7.3): kinds `person-field` and `runner` live in the registry `AccessKinds`, `AccessKind::none()` is the Null Object (every AI seat, run, step and description). `PERSON_DOORS` and the program-file identity are gone from the core. A door has a NAME (`runner:fs-module-broadcast`, `field:fs-vaults/secret`) and the powers of its kind; it never has a program file.
+- The rules are `DoorRules` (a `VaultRules` on the decision standard): kind may do the action, the module's catalog (`runs_with`) lets the door run with the entry kind, the person agreed, the entry is live. Pure, fails closed (`granted()`); the conformance rows are `rules_kit::failed_rows`, proven against seven flawed copies in `tests/rules_kit_mutants.rs`.
+- Consent (D5/D5b): the first lease through a door the entry does not list answers `not-yet`, with no label, no entry name and no kind. The yes is `VaultCore::allow`, which only a management field of the person has the power for (a runner cannot write its own name). The question and the surface that stores the yes are the fs-vaults program (not built here); the host's `Stamped` check (person in person) comes with V6.
+- Hidden and absent are one answer for a door: a disabled, rotating or forgotten entry gives a leasing door `not-allowed`. Metadata and `list` (labels) go only to a management field.
+- Migration step 4 `vault-doors`: consent rows made for program names are dropped (a program name is no door; the person agrees again), the audit column `peer` becomes `door` and the lines stay.
+- Honest limit, unchanged (D8): the vault believes the host's `introduce`; a program of the same OS user that introduces itself as an already allowed door gets that permission. Same-user spawn-time inheritance (D10) is a V1 blocker for the user to decide.
 
 ## fs-vault-envelope (V2): the one envelope of a value
 

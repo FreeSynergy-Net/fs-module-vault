@@ -4,7 +4,7 @@
 
 fn main() {
     eprintln!(
-        "fs-vault-service: this build is the base of the vault service (peer identity, hardening, error codes); \
+        "fs-vault-service: this build is the base of the vault service (hygiene of the peer program file, hardening, error codes); \
          it does not serve yet, nothing was started"
     );
     std::process::exit(2);

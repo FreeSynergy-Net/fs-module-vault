@@ -63,11 +63,13 @@ async fn the_value_of_entry_a_in_the_row_of_entry_b_is_a_mismatch() {
         .input(&door(), new_entry(), secret(b"value-of-a"))
         .await
         .unwrap();
+    agree(&e.core, a).await;
     let b = e
         .core
         .input(&door(), new_entry(), secret(b"value-of-b"))
         .await
         .unwrap();
+    agree(&e.core, b).await;
     assert_eq!(material(&e, b).await.unwrap(), b"value-of-b");
     let a_sealed = sealed_of(&e, a).await;
     exec(
@@ -93,6 +95,7 @@ async fn an_old_version_under_a_newer_row_is_a_mismatch() {
         .input(&door(), new_entry(), secret(b"first"))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     assert_eq!(version_of(&e, id).await, 1);
     let old = sealed_of(&e, id).await;
     e.core.rotate(&door(), id).await.unwrap();
@@ -129,6 +132,7 @@ async fn the_sealed_text_is_not_the_value_and_not_its_hex() {
         .input(&door(), new_entry(), secret(CANARY))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     let s = sealed_of(&e, id).await;
     assert!(!s.contains(std::str::from_utf8(CANARY).unwrap()));
     assert!(!s.contains(&fs_vault_hex(CANARY)));
@@ -181,6 +185,7 @@ async fn the_canary_is_not_in_the_file_bytes_with_the_outer_encryption_off() {
         .input(&door(), new_entry(), secret(CANARY))
         .await
         .unwrap();
+    agree(&core, id).await;
     core.rotate(&door(), id).await.unwrap();
     core.submit(&door(), id, secret(CANARY)).await.unwrap();
     core.confirm(&door(), id).await.unwrap();
@@ -221,6 +226,7 @@ async fn the_seal_survives_a_reopen() {
         .input(&door(), new_entry(), secret(b"kept"))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     let Env {
         core,
         path,

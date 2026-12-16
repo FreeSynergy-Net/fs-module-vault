@@ -3,8 +3,8 @@
 //! Pattern: Value object – plain data; none of it holds a value of an entry.
 
 use crate::audit::AuditError;
-use crate::meta::{Kind, Label, ProgramId, Purpose};
-use crate::policy::Peer;
+use crate::door::AccessKind;
+use crate::meta::{Kind, Label, Purpose};
 use crate::refusal::Refusal;
 use crate::repository::RepoError;
 use fs_types::SecretId;
@@ -38,15 +38,13 @@ impl std::fmt::Display for VaultError {
 
 impl std::error::Error for VaultError {}
 
-/// What a new entry says about itself.
+/// What a new entry says about itself. No consent: the person agrees to a door afterwards (`VaultCore::allow`).
 #[derive(Clone, Debug)]
 pub struct NewEntry {
     /// The open kind.
     pub kind: Kind,
     /// The label.
     pub label: Label,
-    /// Programs that may lease it.
-    pub allowed: Vec<ProgramId>,
 }
 
 /// A granted lease: says who may read which entry and why; it holds no value.
@@ -54,8 +52,8 @@ pub struct NewEntry {
 pub struct Lease {
     /// The entry.
     pub id: SecretId,
-    /// The caller it was granted to.
-    pub peer: Peer,
+    /// The door it was granted to.
+    pub door: AccessKind,
     /// Why.
     pub purpose: Purpose,
 }

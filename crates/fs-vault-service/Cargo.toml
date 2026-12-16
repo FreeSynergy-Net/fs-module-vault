@@ -1,6 +1,6 @@
 [package]
 name = "fs-vault-service"
-description = "FreeSynergy module vault as a service: peer identity from the system (trusted path), process hardening, RPC error codes (base of the facade, TS-2c-a; no service operation yet)"
+description = "FreeSynergy module vault as a service: hygiene check of the peer program file (trusted path, refuses early, never grants), process hardening, RPC error codes (base of the facade, TS-2c-a; no service operation yet)"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -17,7 +17,7 @@ name = "fs-vault-service"
 path = "src/main.rs"
 
 [features]
-# Test sources (ScriptedPeers); never compiled into the service binary.
+# Test sources (ScriptedHygiene); never compiled into the service binary.
 testing = []
 
 [dependencies]

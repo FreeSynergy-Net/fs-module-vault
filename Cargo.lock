@@ -195,6 +195,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "arrayvec"
+version = "0.7.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
+
+[[package]]
 name = "assoc"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -466,6 +472,30 @@ dependencies = [
  "futures-io",
  "futures-lite",
  "piper",
+]
+
+[[package]]
+name = "borsh"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a1f4a482976d8fcdf7c3077aace5d52caadd1a736cd79dbceeb339a934c6706"
+dependencies = [
+ "borsh-derive",
+ "bytes",
+ "cfg_aliases",
+]
+
+[[package]]
+name = "borsh-derive"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1a69e8200f49ed7aa75b19107fae0a78aaf87356cb2383f959e4933a22f44c5"
+dependencies = [
+ "once_cell",
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1039,7 +1069,7 @@ version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "59a98bbaacea1c0eb6a0876280051b892eb73594fd90cf3b20e9c817029c57d2"
 dependencies = [
- "toml",
+ "toml 0.5.11",
 ]
 
 [[package]]
@@ -1099,8 +1129,44 @@ version = "0.3.0"
 source = "git+https://github.com/FreeSynergy-Net/fs-interfaces?rev=10ff5d40aeab45ff4737b173babd98d38c4fd3ae#10ff5d40aeab45ff4737b173babd98d38c4fd3ae"
 dependencies = [
  "capnp",
- "fs-types",
+ "fs-types 0.0.8",
  "semver",
+]
+
+[[package]]
+name = "fs-kernel-decision"
+version = "0.7.3"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "68e9749b679b8b5488b904780dfe16baed138669417dc1d845ca133801bdf0a1"
+dependencies = [
+ "fs-kernel-registry",
+ "fs-types 0.1.13",
+]
+
+[[package]]
+name = "fs-kernel-formats"
+version = "0.7.3"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "926b05d3357407b2930f0f8df3ff34c7765590ca93b893bcadfc39930d53c8db"
+dependencies = [
+ "fs-kernel-registry",
+ "fs-types 0.1.13",
+]
+
+[[package]]
+name = "fs-kernel-interfaces"
+version = "0.7.3"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "84178717b3aa11b8837ceb5840299557036311795eb9a2783974573883d4c9c6"
+dependencies = [
+ "async-trait",
+ "capnp",
+ "fs-kernel-decision",
+ "fs-kernel-formats",
+ "fs-kernel-registry",
+ "fs-types 0.1.13",
+ "semver",
+ "toml 0.8.23",
 ]
 
 [[package]]
@@ -1110,6 +1176,34 @@ source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
 checksum = "2f1dca6f8baff55858768024bc9fd91fd0c3439238721b980cab9a8a20397d5b"
 
 [[package]]
+name = "fs-kernel-types"
+version = "0.1.13"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "13745b8eb66e8ee24057a259bd00622f9ff8db73543b19de408087014165a853"
+dependencies = [
+ "capnp",
+ "chrono",
+ "geo-uri",
+ "gtin-validate",
+ "idna",
+ "iri-string",
+ "jiff-tzdb",
+ "mediatype",
+ "num-bigint",
+ "num-rational",
+ "num-traits",
+ "oxilangtag",
+ "percent-encoding",
+ "rust_decimal",
+ "semver",
+ "strsim",
+ "strum 0.28.0",
+ "unicode-normalization",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
 name = "fs-objects"
 version = "0.0.11"
 source = "git+https://github.com/FreeSynergy-Net/fs-objects?rev=5da30d77614e2a0b189858e461874ec68b2ee560#5da30d77614e2a0b189858e461874ec68b2ee560"
@@ -1117,7 +1211,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "chrono",
- "fs-types",
+ "fs-types 0.0.8",
  "getrandom 0.3.4",
  "rustix 1.1.6",
  "serde",
@@ -1141,7 +1235,7 @@ dependencies = [
  "fs-interfaces",
  "fs-objects",
  "fs-trusted-path",
- "fs-types",
+ "fs-types 0.0.8",
  "futures",
  "rustix 1.1.6",
  "tokio",
@@ -1177,12 +1271,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-types"
+version = "0.1.13"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "e3fd34172bf7449dc373fb57f08ee5a5fa2ff881e679348b3ef09791a4a5b98f"
+dependencies = [
+ "fs-kernel-types",
+]
+
+[[package]]
 name = "fs-vault"
 version = "0.0.1"
 dependencies = [
  "async-trait",
+ "fs-kernel-decision",
+ "fs-kernel-interfaces",
  "fs-objects",
- "fs-types",
+ "fs-types 0.0.8",
+ "fs-types 0.1.13",
  "fs-vault",
  "fs-vault-envelope",
  "getrandom 0.3.4",
@@ -1198,7 +1304,7 @@ dependencies = [
  "age",
  "capnp",
  "fs-kernel-registry",
- "fs-types",
+ "fs-types 0.0.8",
  "zeroize",
 ]
 
@@ -1209,7 +1315,7 @@ dependencies = [
  "age",
  "fs-kernel-registry",
  "fs-objects",
- "fs-types",
+ "fs-types 0.0.8",
  "fs-vault",
  "fs-vault-envelope",
  "keyring-core",
@@ -1451,6 +1557,12 @@ dependencies = [
  "rand_core 0.10.1",
  "subtle",
 ]
+
+[[package]]
+name = "gtin-validate"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f8dcd052304ae859a92970ad73e443155a1683e3c95f92ec9104cba739d2e64c"
 
 [[package]]
 name = "hashbrown"
@@ -2081,6 +2193,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "mediatype"
+version = "0.23.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0695a693e38d35838dd34bc3ab19911395f6837ccf55c7271189cfb12cb8b57f"
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2411,6 +2529,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "percent-encoding"
+version = "2.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
 name = "pin-project"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2560,7 +2684,7 @@ version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
 dependencies = [
- "toml_edit",
+ "toml_edit 0.25.21+spec-1.1.0",
 ]
 
 [[package]]
@@ -2822,6 +2946,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rust_decimal"
+version = "1.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7653272e75dcac41dc199fbea6f5797633994fafd339943c06c9af16bf29cd3a"
+dependencies = [
+ "arrayvec",
+ "borsh",
+ "bytes",
+ "num-traits",
+ "rand 0.8.8",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3039,6 +3180,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_spanned"
+version = "0.6.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf41e0cfaf7226dca15e8197172c295a782857fcb97fad1808a166870dee75a3"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -3468,6 +3618,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "toml"
+version = "0.8.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc1beb996b9d83529a9e75c17a1686767d148d70663143c7854d8b4a09ced362"
+dependencies = [
+ "serde",
+ "serde_spanned",
+ "toml_datetime 0.6.11",
+ "toml_edit 0.22.27",
+]
+
+[[package]]
+name = "toml_datetime"
+version = "0.6.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22cddaf88f4fbc13c51aebbf5f8eceb5c7c5a9da2ac40a13519eb5b0a0e8f11c"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "toml_datetime"
 version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3478,14 +3649,27 @@ dependencies = [
 
 [[package]]
 name = "toml_edit"
+version = "0.22.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41fe8c660ae4257887cf66394862d21dbca4a6ddd26f04a3560410406a2f819a"
+dependencies = [
+ "indexmap",
+ "serde",
+ "serde_spanned",
+ "toml_datetime 0.6.11",
+ "winnow 0.7.15",
+]
+
+[[package]]
+name = "toml_edit"
 version = "0.25.21+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
 dependencies = [
  "indexmap",
- "toml_datetime",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "toml_parser",
- "winnow",
+ "winnow 1.0.5",
 ]
 
 [[package]]
@@ -3494,7 +3678,7 @@ version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
- "winnow",
+ "winnow 1.0.5",
 ]
 
 [[package]]
@@ -4240,6 +4424,15 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
 name = "winnow"
+version = "0.7.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
@@ -4364,7 +4557,7 @@ dependencies = [
  "uds_windows",
  "uuid",
  "windows-sys 0.61.2",
- "winnow",
+ "winnow 1.0.5",
  "zbus_macros",
  "zbus_names",
  "zvariant",
@@ -4403,7 +4596,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "812a12be4ead7a59e18ea8f047d08add0066b73bc62fc1467066a2472ae088dd"
 dependencies = [
  "serde",
- "winnow",
+ "winnow 1.0.5",
  "zvariant",
 ]
 
@@ -4527,7 +4720,7 @@ dependencies = [
  "endi",
  "enumflags2",
  "serde",
- "winnow",
+ "winnow 1.0.5",
  "zcheapstr",
  "zvariant_derive",
  "zvariant_utils",
@@ -4556,5 +4749,5 @@ dependencies = [
  "quote",
  "serde",
  "syn 3.0.10",
- "winnow",
+ "winnow 1.0.5",
 ]

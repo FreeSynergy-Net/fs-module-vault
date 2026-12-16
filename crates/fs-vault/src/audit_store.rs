@@ -33,13 +33,13 @@ impl AuditLog for StoreAudit {
         let c = self.store.begin().await.map_err(|x| fail(x.to_string()))?;
         let r = c
             .exec(
-                "INSERT INTO vault_audit (id, at, action, entry, peer, purpose, outcome) VALUES (?,?,?,?,?,?,?)",
+                "INSERT INTO vault_audit (id, at, action, entry, door, purpose, outcome) VALUES (?,?,?,?,?,?,?)",
                 vec![
                     text(&id_text(id)),
                     int(e.at.millis()),
                     text(e.action.word()),
                     opt_text(e.entry.map(|s| id_text(s.object_id())).as_deref()),
-                    opt_text(e.peer.as_ref().map(crate::meta::ProgramId::as_str)),
+                    opt_text(e.door.as_ref().map(fs_contract_types::CheckedName::as_str)),
                     opt_text(e.purpose.as_ref().map(crate::meta::Purpose::as_str)),
                     opt_text(e.outcome_hint.map(crate::refusal::Refusal::code)),
                 ],

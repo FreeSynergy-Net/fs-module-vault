@@ -6,7 +6,8 @@
 use async_trait::async_trait;
 use fs_types::{SecretId, Utc};
 
-use crate::meta::{ProgramId, Purpose};
+use crate::door::AccessName;
+use crate::meta::Purpose;
 use crate::refusal::Refusal;
 
 /// What was done.
@@ -38,6 +39,8 @@ pub enum Action {
     Meta,
     /// List read.
     List,
+    /// The person agreed to a door for an entry.
+    Allow,
     /// The quick lock.
     Lock,
 }
@@ -60,6 +63,7 @@ impl Action {
             Self::Forget => "forget",
             Self::Meta => "meta",
             Self::List => "list",
+            Self::Allow => "allow",
             Self::Lock => "lock",
         }
     }
@@ -74,8 +78,8 @@ pub struct AuditEvent {
     pub action: Action,
     /// Which entry.
     pub entry: Option<SecretId>,
-    /// Who.
-    pub peer: Option<ProgramId>,
+    /// Which door (its name); `None` for a door without a name.
+    pub door: Option<AccessName>,
     /// Why (a lease).
     pub purpose: Option<Purpose>,
     /// The refusal that follows, if the action will be refused.

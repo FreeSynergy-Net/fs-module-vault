@@ -15,19 +15,18 @@ pub enum Refusal {
     NotRotating,
     /// A confirm before the new value was submitted.
     NothingSubmitted,
-    /// The caller is not a program of the trusted path.
-    UnknownProgram,
-    /// The program is not on the allowed list of the entry.
+    /// The door may not do this (its kind has no power for it, the catalog does not let it run with this entry, or the
+    /// entry is not live). Hidden and absent are one answer.
     NotAllowed,
+    /// The person has to agree to this door first; nothing else is said (no label, no entry name).
+    NotYet,
     /// The entry belongs to someone else.
     NotOwner,
-    /// Only the person's door (forms host) may manage entries.
-    NotPersonDoor,
     /// There is no such entry.
     NotFound,
     /// The vault is locked.
     Locked,
-    /// A field is malformed (kind, label, purpose, program id).
+    /// A field is malformed (kind, label, purpose, door name).
     BadInput,
     /// Not in this stage.
     Unsupported,
@@ -43,10 +42,9 @@ impl Refusal {
             Self::Forgotten => "forgotten",
             Self::NotRotating => "not-rotating",
             Self::NothingSubmitted => "nothing-submitted",
-            Self::UnknownProgram => "unknown-program",
             Self::NotAllowed => "not-allowed",
+            Self::NotYet => "not-yet",
             Self::NotOwner => "not-owner",
-            Self::NotPersonDoor => "not-person-door",
             Self::NotFound => "not-found",
             Self::Locked => "locked",
             Self::BadInput => "bad-input",

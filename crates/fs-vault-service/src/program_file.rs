@@ -1,11 +1,36 @@
-//! From the program file of a process to its identity in the trusted path: `module:<name>` or `program:<stem>`.
+//! From the program file of a process to its shape in the trusted path: `module:<name>` or `program:<stem>`.
 //!
-//! Pattern: Specification (a pure test over a path; no file is read here) – the shape of the path only. Whether the file is the
-//! system's (owner, rights, no link) is the second test, [`crate::SystemPeers`] asks it of `fs-trusted-path`.
+//! Pattern: Specification (a pure test over a path; no file is read here) – the shape of the path only. It is HYGIENE, not a door:
+//! it can say "this is a stranger" (refuse early), never "this may use a secret". Whether the file is the system's (owner, rights,
+//! no link) is the second test, [`crate::SystemHygiene`] asks it of `fs-trusted-path`.
 
 use std::path::{Component, Path};
 
-use fs_vault::ProgramId;
+/// Pattern: Value object – the shape of a program file of the trusted path: `module:<name>` or `program:<stem>` with `[a-z0-9-]`
+/// names of at most 64 chars. A fact about a file for hygiene; it is no door name and the vault never stores it as consent.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProgramFile(String);
+
+impl ProgramFile {
+    /// The shape of `text`, or `None` when it is neither `module:<name>` nor `program:<stem>`.
+    #[must_use]
+    pub fn new(text: &str) -> Option<Self> {
+        let name = text
+            .strip_prefix("module:")
+            .or_else(|| text.strip_prefix("program:"))?;
+        let ok = !name.is_empty()
+            && name.chars().count() <= 64
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+        ok.then(|| Self(text.to_owned()))
+    }
+    /// The text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
 
 /// The text of one normal part of a path (`/`, `.` and `..` are no name).
 #[cfg(unix)]
@@ -18,11 +43,11 @@ fn name(c: Component<'_>) -> Option<&str> {
 
 /// The identity a program file would have, by the shape of its path alone:
 /// `<modules dir>/<name>/service` is `module:<name>`, `<bin dir>/<stem>` is `program:<stem>`; every other path, a path with a
-/// deeper or shorter rest, a name that is no `ProgramId` and a file that was deleted after the start is `None`. The last one needs no own check: the
-/// system writes `<path> (deleted)` into `/proc/<pid>/exe`, and a name with a space is no `ProgramId`; the test `a_deleted_file_has_none` pins it.
+/// deeper or shorter rest, a name that is no `ProgramFile` and a file that was deleted after the start is `None`. The last one needs no own check: the
+/// system writes `<path> (deleted)` into `/proc/<pid>/exe`, and a name with a space is no `ProgramFile`; the test `a_deleted_file_has_none` pins it.
 #[cfg(unix)]
 #[must_use]
-pub fn program_of_exe(exe: &Path) -> Option<ProgramId> {
+pub fn program_of_exe(exe: &Path) -> Option<ProgramFile> {
     use fs_trusted_path::{EXE_SUFFIX, MODULES_DIR, SERVICE_STEM, STARTER_DIR};
     if let Ok(rest) = exe.strip_prefix(MODULES_DIR) {
         let mut parts = rest.components();
@@ -30,7 +55,7 @@ pub fn program_of_exe(exe: &Path) -> Option<ProgramId> {
         let file = name(parts.next()?)?;
         let service = format!("{SERVICE_STEM}{EXE_SUFFIX}");
         return (parts.next().is_none() && file == service)
-            .then(|| ProgramId::new(&format!("module:{module}")).ok())
+            .then(|| ProgramFile::new(&format!("module:{module}")))
             .flatten();
     }
     let rest = exe.strip_prefix(STARTER_DIR).ok()?;
@@ -39,14 +64,14 @@ pub fn program_of_exe(exe: &Path) -> Option<ProgramId> {
     parts
         .next()
         .is_none()
-        .then(|| ProgramId::new(&format!("program:{stem}")).ok())
+        .then(|| ProgramFile::new(&format!("program:{stem}")))
         .flatten()
 }
 
 /// Windows has no `/usr` places here and no pid yet (WIN-HOST): no path is an identity (fail closed).
 #[cfg(not(unix))]
 #[must_use]
-pub fn program_of_exe(exe: &Path) -> Option<ProgramId> {
+pub fn program_of_exe(exe: &Path) -> Option<ProgramFile> {
     let _ = (exe, Component::CurDir);
     None
 }

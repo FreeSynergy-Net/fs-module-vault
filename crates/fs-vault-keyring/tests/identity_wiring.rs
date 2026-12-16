@@ -10,10 +10,10 @@ use std::sync::Mutex;
 
 use fs_objects::v5::{Clock, Store};
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
+use fs_vault::rules_kit::{manager, runner};
 use fs_vault::testing::{MemoryKeySource, TestUnsealer};
 use fs_vault::{
-    KeyAccount, Kind, Label, NewEntry, OpenError, Peer, ProgramId, Purpose, ValueSeal, VaultCore,
-    open_or_init,
+    KeyAccount, Kind, Label, NewEntry, OpenError, Purpose, ValueSeal, VaultCore, open_or_init,
 };
 use fs_vault_envelope::{
     Ask, Keyed, NoPerson, Proof, SealedIdentity, UnsealRefusal, Unsealer, VaultIdentity,
@@ -38,15 +38,10 @@ fn passphrase_way() -> PassphraseUnsealer {
     PassphraseUnsealer::new(WorkFactor::floor())
 }
 
-fn prog(s: &str) -> ProgramId {
-    ProgramId::new(s).unwrap()
-}
-
 fn entry() -> NewEntry {
     NewEntry {
         kind: Kind::new("api-key").unwrap(),
         label: Label::new("test key").unwrap(),
-        allowed: vec![prog("module:broadcast")],
     }
 }
 
@@ -62,7 +57,7 @@ async fn read_back(
     let core = VaultCore::open(opened, me(), Clock::system());
     let l = core
         .lease(
-            &Peer::named(prog("module:broadcast")),
+            &runner("fs-module-broadcast"),
             id,
             Purpose::new("test.read").unwrap(),
         )
@@ -82,13 +77,13 @@ async fn put(
         .await
         .unwrap();
     let core = VaultCore::open(opened, me(), Clock::system());
-    core.input(
-        &Peer::named(prog("program:fs-starter")),
-        entry(),
-        Secret::new(b"kept-value".to_vec()),
-    )
-    .await
-    .unwrap()
+    let id = core
+        .input(&manager(), entry(), Secret::new(b"kept-value".to_vec()))
+        .await
+        .unwrap();
+    let name = runner("fs-module-broadcast").name().unwrap().clone();
+    core.allow(&manager(), id, &name).await.unwrap();
+    id
 }
 
 /// Delegates to `inner` and remembers the identity text it was asked to seal: the thing that must not be in the file.

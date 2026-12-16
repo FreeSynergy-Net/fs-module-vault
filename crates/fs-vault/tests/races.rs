@@ -9,7 +9,9 @@ use fs_types::{SecretId, Utc};
 use fs_vault::repository::{RepoError, Value};
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::RecordingAudit;
-use fs_vault::{EntryMeta, EntryRepository, EntryState, Purpose, Refusal, VaultCore, VaultError};
+use fs_vault::{
+    AccessName, EntryMeta, EntryRepository, EntryState, Purpose, Refusal, VaultCore, VaultError,
+};
 
 async fn lag(n: usize) {
     for _ in 0..n {
@@ -41,6 +43,9 @@ impl EntryRepository for Yielding {
         let s = self.inner.meta(id).await?.map(|m| m.state);
         *self.state_at_value.borrow_mut() = s;
         self.inner.value(id).await
+    }
+    async fn allow(&self, id: SecretId, name: &AccessName) -> Result<(), RepoError> {
+        self.inner.allow(id, name).await
     }
     async fn set_state(&self, id: SecretId, state: EntryState) -> Result<(), RepoError> {
         lag(8).await;
@@ -102,6 +107,7 @@ async fn forget_and_disable_overlapping_always_end_forgotten() {
     for forget_first in [true, false] {
         let r = rig().await;
         let id = r.core.generate(&door(), new_entry()).await.unwrap();
+        agree(&r.core, id).await;
         let peer = door();
         let (a, b) = if forget_first {
             tokio::join!(r.core.forget(&peer, id), r.core.disable(&peer, id))
@@ -132,6 +138,7 @@ async fn forget_and_disable_overlapping_always_end_forgotten() {
 async fn disable_between_check_and_value_cannot_slip_in() {
     let r = rig().await;
     let id = r.core.generate(&door(), new_entry()).await.unwrap();
+    agree(&r.core, id).await;
     let lease = r
         .core
         .lease(&runner(), id, Purpose::new("deploy.x").unwrap())

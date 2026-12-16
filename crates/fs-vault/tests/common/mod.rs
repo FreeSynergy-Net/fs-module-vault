@@ -3,13 +3,15 @@ use fs_vault::testing::TestUnsealer;
 use fs_vault_envelope::NoPerson;
 use std::sync::Arc;
 
+use fs_contract_types::CheckedName;
+use fs_kernel_interfaces::vault::{AccessKinds, VaultSettings};
 use fs_objects::v5::{Clock, Store};
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
 use fs_vault::ValueSeal;
 use fs_vault::audit_store::StoreAudit;
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::{MemoryKeySource, RecordingAudit};
-use fs_vault::{KeyAccount, Kind, Label, NewEntry, Peer, ProgramId, VaultCore, open_or_init};
+use fs_vault::{AccessKind, KeyAccount, Kind, Label, NewEntry, VaultCore, open_or_init};
 
 /// The marker that must never show up anywhere.
 pub const CANARY: &[u8] = b"CANARY-7f3a9c-do-not-leak";
@@ -31,23 +33,49 @@ pub fn other() -> PersonRef {
 pub fn account() -> KeyAccount {
     KeyAccount::of("urn:uuid:0190aaaa-0000-7000-8000-000000000001")
 }
-pub fn prog(s: &str) -> ProgramId {
-    ProgramId::new(s).unwrap()
+/// The management field of the person (a form field of the management package): the only door that manages entries.
+pub fn door() -> AccessKind {
+    kinds()
+        .parse_spec("person-field", "fs-vaults", "secret")
+        .unwrap()
 }
-pub fn door() -> Peer {
-    Peer::named(prog("program:fs-starter"))
+/// A runner module whose catalog runs with `api-key` (the person agrees to it with [`agree`]).
+pub fn runner() -> AccessKind {
+    kinds()
+        .parse_spec("runner", "fs-module-broadcast", "")
+        .unwrap()
+        .resolved(vec![
+            fs_kernel_interfaces::vault::EntryKind::parse("api-key").unwrap(),
+        ])
 }
-pub fn runner() -> Peer {
-    Peer::named(prog("module:broadcast"))
+/// Another runner module, never agreed to.
+pub fn stranger() -> AccessKind {
+    kinds()
+        .parse_spec("runner", "fs-module-stranger", "")
+        .unwrap()
+        .resolved(vec![
+            fs_kernel_interfaces::vault::EntryKind::parse("api-key").unwrap(),
+        ])
 }
-pub fn stranger() -> Peer {
-    Peer::named(prog("module:stranger"))
+/// A form field of another package: it may input and show once, nothing else.
+pub fn plain_field() -> AccessKind {
+    kinds()
+        .parse_spec("person-field", "fs-broadcast", "stream-key")
+        .unwrap()
+}
+pub fn kinds() -> AccessKinds {
+    AccessKinds::standard(VaultSettings::standard())
+}
+/// The person agrees to the runner (what the person's own surface does with the management field).
+pub async fn agree(core: &VaultCore, id: fs_types::SecretId) {
+    core.allow(&door(), id, &runner().name().unwrap().clone())
+        .await
+        .unwrap();
 }
 pub fn new_entry() -> NewEntry {
     NewEntry {
         kind: Kind::new("api-key").unwrap(),
         label: Label::new("test key").unwrap(),
-        allowed: vec![prog("module:broadcast")],
     }
 }
 pub fn secret(b: &[u8]) -> Secret<Vec<u8>> {

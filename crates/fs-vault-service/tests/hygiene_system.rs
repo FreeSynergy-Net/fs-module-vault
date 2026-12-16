@@ -1,4 +1,4 @@
-//! `SystemPeers`: who is a program of the trusted path, and who is not (fail closed).
+//! `SystemHygiene`: who is a program of the trusted path, and who is not (fail closed).
 //!
 //! Pattern: Specification test – the shape of the path, then the check of the places; every refusal is told apart.
 #[cfg(unix)]
@@ -8,10 +8,10 @@ use fs_rpc::Caller;
 #[cfg(unix)]
 use fs_trusted_path::SystemPlaces;
 #[cfg(target_os = "linux")]
-use fs_vault_service::exe_identity::runs_from;
+use fs_vault_service::program_file::runs_from;
 #[cfg(unix)]
-use fs_vault_service::exe_identity::{program_of_exe, same_file};
-use fs_vault_service::{PeerSource, SystemPeers};
+use fs_vault_service::program_file::{program_of_exe, same_file};
+use fs_vault_service::{HygieneSource, SystemHygiene};
 
 #[cfg(unix)]
 fn id(p: &str) -> Option<String> {
@@ -27,22 +27,22 @@ fn the_test_process_itself_comes_from_target_and_has_no_identity() {
         "precondition: built in target/: {exe:?}"
     );
     assert_eq!(
-        SystemPeers::standard().identify_pid(std::process::id()),
+        SystemHygiene::standard().identify_pid(std::process::id()),
         None
     );
-    assert_eq!(SystemPeers::standard().identify(&exe), None);
+    assert_eq!(SystemHygiene::standard().identify(&exe), None);
 }
 
 #[test]
 fn a_caller_without_a_pid_has_no_identity() {
     let caller = Caller::new("1000", Some("user".into()));
     assert_eq!(caller.pid(), None);
-    assert_eq!(SystemPeers::standard().program_of(&caller), None);
+    assert_eq!(SystemHygiene::standard().look(&caller), None);
 }
 
 #[test]
 fn a_pid_that_does_not_exist_has_no_identity() {
-    assert_eq!(SystemPeers::standard().identify_pid(u32::MAX - 1), None);
+    assert_eq!(SystemHygiene::standard().identify_pid(u32::MAX - 1), None);
 }
 
 /// Without `/proc` (Windows, macOS) no pid has an identity, not even the test process itself (fail closed).
@@ -50,11 +50,11 @@ fn a_pid_that_does_not_exist_has_no_identity() {
 #[test]
 fn without_proc_every_pid_has_no_identity() {
     assert_eq!(
-        SystemPeers::standard().identify_pid(std::process::id()),
+        SystemHygiene::standard().identify_pid(std::process::id()),
         None
     );
     assert_eq!(
-        fs_vault_service::exe_identity::exe_of_pid(std::process::id()),
+        fs_vault_service::program_file::exe_of_pid(std::process::id()),
         None
     );
 }
@@ -103,7 +103,7 @@ fn every_other_shape_has_none() {
 #[cfg(unix)]
 #[test]
 fn a_deleted_file_has_none() {
-    // `readlink /proc/<pid>/exe` of a program whose file was replaced or removed: the space makes the name no `ProgramId`.
+    // `readlink /proc/<pid>/exe` of a program whose file was replaced or removed: the space makes the name no `ProgramFile`.
     assert_eq!(id("/usr/bin/fs-starter (deleted)"), None);
     assert_eq!(
         id("/usr/libexec/freesynergy/modules/broadcast/service (deleted)"),
@@ -117,7 +117,7 @@ fn a_deleted_file_has_none() {
 fn the_shape_alone_is_not_enough() {
     let p = Path::new("/usr/bin/fs-no-such-program-for-the-vault-test");
     assert!(program_of_exe(p).is_some(), "precondition: the shape fits");
-    assert_eq!(SystemPeers::standard().identify(p), None);
+    assert_eq!(SystemHygiene::standard().identify(p), None);
 }
 
 /// The system looks like a standard Linux for this test: `/usr/bin/ls` exists and passes the check of the places. Where it does
@@ -149,7 +149,7 @@ fn usr_bin_passes(p: &Path) -> bool {
 #[test]
 fn a_dot_in_the_path_names_the_same_file() {
     assert!(usr_bin_passes(Path::new("/usr/bin/ls")));
-    let peers = SystemPeers::standard();
+    let peers = SystemHygiene::standard();
     assert_eq!(
         peers.identify(Path::new("/usr/bin/./ls")),
         peers.identify(Path::new("/usr/bin/ls"))
@@ -165,7 +165,7 @@ fn a_packaged_program_is_an_identity() {
         return;
     }
     assert_eq!(
-        SystemPeers::standard()
+        SystemHygiene::standard()
             .identify(p)
             .map(|i| i.as_str().to_owned())
             .as_deref(),
@@ -216,7 +216,7 @@ fn a_real_child_of_a_packaged_program_has_its_identity() {
         return;
     }
     let mut child = std::process::Command::new(p).arg("5").spawn().unwrap();
-    let got = SystemPeers::standard()
+    let got = SystemHygiene::standard()
         .identify_pid(child.id())
         .map(|i| i.as_str().to_owned());
     child.kill().unwrap();
@@ -245,7 +245,7 @@ fn a_bind_mounted_fake_over_a_packaged_path_is_refused() {
         .expect("unshare is needed for this test");
     std::thread::sleep(std::time::Duration::from_millis(1000));
     let claimed = std::fs::read_link(format!("/proc/{}/exe", child.id()));
-    let identity = SystemPeers::standard().identify_pid(child.id());
+    let identity = SystemHygiene::standard().identify_pid(child.id());
     let _ = child.kill();
     let _ = child.wait();
     std::fs::remove_dir_all(&dir).unwrap();

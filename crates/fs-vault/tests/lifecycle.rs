@@ -21,12 +21,13 @@ async fn read(e: &Env, id: fs_types::SecretId) -> Vec<u8> {
 async fn generate_value_rotate_submit_confirm_forget() {
     let e = env().await;
     let id = e.core.generate(&door(), new_entry()).await.unwrap();
+    agree(&e.core, id).await;
     let first = read(&e, id).await;
     assert_eq!(first.len(), 32);
     e.core.rotate(&door(), id).await.unwrap();
     assert_eq!(
         refused(e.core.lease(&runner(), id, p("test.read")).await),
-        Refusal::Rotating
+        Refusal::NotAllowed
     );
     assert_eq!(
         refused(e.core.confirm(&door(), id).await),
@@ -39,16 +40,17 @@ async fn generate_value_rotate_submit_confirm_forget() {
     e.core.confirm(&door(), id).await.unwrap();
     assert_eq!(read(&e, id).await, b"second-value");
     assert_ne!(first, b"second-value");
-    let m = e.core.meta(&runner(), id).await.unwrap();
+    let m = e.core.meta(&door(), id).await.unwrap();
     assert_eq!(m.state, EntryState::Active);
     assert!(m.rotated.is_some());
     e.core.forget(&door(), id).await.unwrap();
     assert_eq!(
         refused(e.core.lease(&runner(), id, p("test.read")).await),
-        Refusal::Forgotten
+        Refusal::NotAllowed,
+        "a forgotten entry is hidden from the door"
     );
     assert_eq!(
-        e.core.meta(&runner(), id).await.unwrap().state,
+        e.core.meta(&door(), id).await.unwrap().state,
         EntryState::Forgotten
     );
     e.core.forget(&door(), id).await.unwrap();
@@ -62,6 +64,7 @@ async fn cancel_rotate_wipes_the_new_value_and_keeps_the_old() {
         .input(&door(), new_entry(), secret(b"old-value"))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     e.core.rotate(&door(), id).await.unwrap();
     e.core
         .submit(&door(), id, secret(b"new-value"))
@@ -86,6 +89,7 @@ async fn wipe_leaves_neither_value_nor_pending() {
         .input(&door(), new_entry(), secret(b"v1"))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     e.core.rotate(&door(), id).await.unwrap();
     e.core.submit(&door(), id, secret(b"v2")).await.unwrap();
     e.core.forget(&door(), id).await.unwrap();
@@ -106,9 +110,14 @@ async fn disable_between_lease_and_material_gives_nothing() {
         .input(&door(), new_entry(), secret(b"v"))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     let l = e.core.lease(&runner(), id, p("test.read")).await.unwrap();
     e.core.disable(&door(), id).await.unwrap();
-    assert_eq!(refused(e.core.material(&l).await), Refusal::Disabled);
+    assert_eq!(
+        refused(e.core.material(&l).await),
+        Refusal::NotAllowed,
+        "a disabled entry is hidden from the door"
+    );
     e.core.enable(&door(), id).await.unwrap();
     assert!(e.core.material(&l).await.is_ok());
 }
@@ -121,26 +130,27 @@ async fn who_may_what() {
         .input(&door(), new_entry(), secret(b"v"))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     assert_eq!(
         refused(e.core.lease(&stranger(), id, p("x")).await),
-        Refusal::NotAllowed
+        Refusal::NotYet
     );
     assert_eq!(
         refused(e.core.disable(&runner(), id).await),
-        Refusal::NotPersonDoor
+        Refusal::NotAllowed
     );
     assert_eq!(
         refused(e.core.generate(&runner(), new_entry()).await),
-        Refusal::NotPersonDoor
+        Refusal::NotAllowed
     );
     assert_eq!(
-        refused(e.core.list(&runner(), &other()).await),
+        refused(e.core.list(&door(), &other()).await),
         Refusal::NotOwner
     );
-    assert_eq!(e.core.list(&runner(), &me()).await.unwrap().len(), 1);
+    assert_eq!(e.core.list(&door(), &me()).await.unwrap().len(), 1);
     let unknown = fs_types::SecretId::new(fs_types::ObjectId([9; 16]));
     assert_eq!(
-        refused(e.core.meta(&runner(), unknown).await),
+        refused(e.core.meta(&door(), unknown).await),
         Refusal::NotFound
     );
 }
@@ -153,13 +163,11 @@ async fn lock_refuses_everything_after() {
         .input(&door(), new_entry(), secret(b"v"))
         .await
         .unwrap();
-    e.core.lock(&fs_vault::Peer::unknown()).await.unwrap();
+    agree(&e.core, id).await;
+    e.core.lock(&fs_vault::no_door()).await.unwrap();
     assert_eq!(
         refused(e.core.lease(&runner(), id, p("x")).await),
         Refusal::Locked
     );
-    assert_eq!(
-        refused(e.core.list(&runner(), &me()).await),
-        Refusal::Locked
-    );
+    assert_eq!(refused(e.core.list(&door(), &me()).await), Refusal::Locked);
 }

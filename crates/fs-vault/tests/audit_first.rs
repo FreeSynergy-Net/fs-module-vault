@@ -1,7 +1,7 @@
 mod common;
 use common::*;
 use fs_vault::store_v5::V5Entries;
-use fs_vault::{Action, EntryRepository, Peer, Purpose, Refusal, VaultError};
+use fs_vault::{Action, EntryRepository, Purpose, Refusal, VaultError};
 
 #[tokio::test]
 async fn audit_down_means_the_action_did_not_happen() {
@@ -20,6 +20,7 @@ async fn audit_down_means_the_action_did_not_happen() {
         .input(&door(), new_entry(), secret(b"v"))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     *e.audit.fail.borrow_mut() = true;
     assert!(matches!(
         e.core.disable(&door(), id).await,
@@ -36,7 +37,7 @@ async fn audit_down_means_the_action_did_not_happen() {
         Err(VaultError::Audit(_))
     ));
     assert!(matches!(
-        e.core.lock(&Peer::unknown()).await,
+        e.core.lock(&fs_vault::no_door()).await,
         Err(VaultError::Audit(_))
     ));
     *e.audit.fail.borrow_mut() = false;
@@ -61,16 +62,20 @@ async fn refusals_are_audited_with_their_code_and_no_value() {
         .input(&door(), new_entry(), secret(CANARY))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     let r = e
         .core
         .lease(&stranger(), id, Purpose::new("deploy.x").unwrap())
         .await;
-    assert_eq!(r.err(), Some(VaultError::Refused(Refusal::NotAllowed)));
+    assert_eq!(r.err(), Some(VaultError::Refused(Refusal::NotYet)));
     let lines = e.audit.lines.borrow();
     let last = lines.last().unwrap();
     assert_eq!(last.action, Action::Lease);
-    assert_eq!(last.outcome_hint, Some(Refusal::NotAllowed));
-    assert_eq!(last.peer.as_ref().unwrap().as_str(), "module:stranger");
+    assert_eq!(last.outcome_hint, Some(Refusal::NotYet));
+    assert_eq!(
+        last.door.as_ref().unwrap().to_string(),
+        "runner:fs-module-stranger"
+    );
 }
 
 #[tokio::test]
@@ -81,6 +86,7 @@ async fn the_store_audit_writes_rows_into_the_file() {
         .input(&door(), new_entry(), secret(b"v"))
         .await
         .unwrap();
+    agree(&e.core, id).await;
     let _ = e
         .core
         .lease(&stranger(), id, Purpose::new("deploy.x").unwrap())
@@ -95,5 +101,9 @@ async fn the_store_audit_writes_rows_into_the_file() {
         )
         .await
         .unwrap();
-    assert_eq!(rows.len(), 2);
+    assert_eq!(
+        rows.len(),
+        3,
+        "input, the person's allow, the refused lease"
+    );
 }

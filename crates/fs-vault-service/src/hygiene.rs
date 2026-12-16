@@ -1,22 +1,22 @@
-//! Which program is on the other end of a connection.
+//! Hygiene: is the program file on the other end of a connection a stranger? It can only refuse earlier.
 //!
-//! Pattern: Strategy ([`PeerSource`]) – the system (production) or a script (tests); the service asks it once per connection
-//! with the [`Caller`] fs-rpc measured, and keeps the answer for that connection.
+//! Pattern: Strategy ([`HygieneSource`]) – the system (production) or a script (tests); the service asks it once per connection
+//! with the [`Caller`] fs-rpc measured, and keeps the answer for that connection. Deviation from the former peer check: it names
+//! no door and grants nothing. A door is GIVEN by the host at `introduce` (CUT-vault-door-V0 D1); hygiene is only [`screen`], which
+//! takes the door's decision and returns it unchanged or an earlier refusal, so it cannot turn a no into a yes.
 //!
-//! `None` means "not a program of the trusted path" and is fail closed: no lease, no manage, no read, only `lock`.
+//! `None` means "not a program file of the trusted path": a stranger.
 
 use std::path::Path;
 
+use crate::program_file::{ProgramFile, exe_of_pid, program_of_exe, runs_from};
 use fs_rpc::Caller;
 use fs_trusted_path::SystemPlaces;
-use fs_vault::ProgramId;
 
-use crate::exe_identity::{exe_of_pid, program_of_exe, runs_from};
-
-/// Pattern: Strategy – how the program behind a connection is found (the system in production, a script in tests).
-pub trait PeerSource {
-    /// The identity of the program on the other end of `caller`'s connection, or `None` when it is no program of the trusted path.
-    fn program_of(&self, caller: &Caller) -> Option<ProgramId>;
+/// Pattern: Strategy – how the program file behind a connection is looked at (the system in production, a script in tests).
+pub trait HygieneSource {
+    /// The shape of the program file on the other end of `caller`'s connection, or `None` when it is no program of the trusted path.
+    fn look(&self, caller: &Caller) -> Option<ProgramFile>;
 }
 
 /// The system's answer: pid (measured by the system, never said by the peer) to the program file to its identity.
@@ -37,11 +37,11 @@ pub trait PeerSource {
 ///
 /// A peer that is not dumpable for us is `None` (its `exe` link cannot be read).
 #[derive(Clone, Debug)]
-pub struct SystemPeers {
+pub struct SystemHygiene {
     places: SystemPlaces,
 }
 
-impl SystemPeers {
+impl SystemHygiene {
     /// The real places of the system.
     #[must_use]
     pub fn standard() -> Self {
@@ -56,7 +56,7 @@ impl SystemPeers {
 
     /// The identity of the program file `exe`: the shape of the path, then the check of the places.
     #[must_use]
-    pub fn identify(&self, exe: &Path) -> Option<ProgramId> {
+    pub fn identify(&self, exe: &Path) -> Option<ProgramFile> {
         let id = program_of_exe(exe)?;
         self.places.check(exe).ok()?;
         Some(id)
@@ -64,15 +64,15 @@ impl SystemPeers {
 
     /// The identity of process `pid`.
     #[must_use]
-    pub fn identify_pid(&self, pid: u32) -> Option<ProgramId> {
+    pub fn identify_pid(&self, pid: u32) -> Option<ProgramFile> {
         let exe = exe_of_pid(pid)?;
         let id = self.identify(&exe)?;
         runs_from(pid, &exe).then_some(id)
     }
 }
 
-impl PeerSource for SystemPeers {
-    fn program_of(&self, caller: &Caller) -> Option<ProgramId> {
+impl HygieneSource for SystemHygiene {
+    fn look(&self, caller: &Caller) -> Option<ProgramFile> {
         self.identify_pid(caller.pid()?)
     }
 }
@@ -82,15 +82,15 @@ impl PeerSource for SystemPeers {
 /// Pattern: Strategy (test variant) – never compiled into the service binary.
 #[cfg(any(test, feature = "testing"))]
 #[derive(Debug, Default)]
-pub struct ScriptedPeers {
-    next: std::cell::RefCell<std::collections::VecDeque<Option<ProgramId>>>,
+pub struct ScriptedHygiene {
+    next: std::cell::RefCell<std::collections::VecDeque<Option<ProgramFile>>>,
 }
 
 #[cfg(any(test, feature = "testing"))]
-impl ScriptedPeers {
+impl ScriptedHygiene {
     /// The answers, in the order of the connections; after the last one every connection is `None`.
     #[must_use]
-    pub fn new(answers: impl IntoIterator<Item = Option<ProgramId>>) -> Self {
+    pub fn new(answers: impl IntoIterator<Item = Option<ProgramFile>>) -> Self {
         Self {
             next: std::cell::RefCell::new(answers.into_iter().collect()),
         }
@@ -98,8 +98,24 @@ impl ScriptedPeers {
 }
 
 #[cfg(any(test, feature = "testing"))]
-impl PeerSource for ScriptedPeers {
-    fn program_of(&self, _caller: &Caller) -> Option<ProgramId> {
+impl HygieneSource for ScriptedHygiene {
+    fn look(&self, _caller: &Caller) -> Option<ProgramFile> {
         self.next.borrow_mut().pop_front().flatten()
+    }
+}
+
+/// Pattern: Decorator over a decision – hygiene screens the door's decision: a stranger is refused early; a clean file changes
+/// NOTHING (the door's yes stays its yes, the door's no or not-yet stays as it was). There is no path from a no to a yes here.
+///
+/// # Errors
+/// `NotAllowed` for a stranger (hidden and absent are one answer); otherwise whatever `decision` was.
+pub fn screen(
+    source: &dyn HygieneSource,
+    caller: &Caller,
+    decision: Result<(), fs_vault::Refusal>,
+) -> Result<(), fs_vault::Refusal> {
+    match source.look(caller) {
+        Some(_clean) => decision,
+        None => Err(fs_vault::Refusal::NotAllowed),
     }
 }

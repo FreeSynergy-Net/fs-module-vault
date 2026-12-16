@@ -1,19 +1,23 @@
 mod common;
 use common::*;
+use fs_contract_types::CheckedName;
+use fs_kernel_interfaces::vault::VaultAction::{Allow, Lease, Meta};
+use fs_kernel_interfaces::vault::{EntryFacts, EntryKind, VaultAsk};
+use fs_kernel_interfaces::vault_capnp::EntryState as Wire;
 use fs_types::Utc;
+use fs_vault::door::consent_name;
 use fs_vault::policy::{
-    All, InAllowed, IsPersonDoor, KnownProgram, LeaseCase, OwnerIsMe, Spec, StateActive, may_lease,
-    may_manage, may_read,
+    All, EntryCase, EntryLive, KindMay, OwnerIsMe, PersonAgreed, RunsWithKind, Spec, rule_on,
 };
-use fs_vault::{EntryMeta, EntryState, Kind, Label, Peer, Purpose, Refusal};
+use fs_vault::{AccessKind, EntryMeta, EntryState, Kind, Label, Purpose, Refusal};
 
-fn meta(state: EntryState, owner: fs_types::PersonRef) -> EntryMeta {
+fn meta(state: EntryState, owner: fs_types::PersonRef, allowed: &[&AccessKind]) -> EntryMeta {
     EntryMeta {
         id: fs_types::SecretId::new(fs_types::ObjectId([1; 16])),
         kind: Kind::new("api-key").unwrap(),
         label: Label::new("x").unwrap(),
         owner,
-        allowed: vec![prog("module:broadcast")],
+        allowed: allowed.iter().filter_map(|d| d.name().cloned()).collect(),
         state,
         created: Utc::from_millis(1),
         rotated: None,
@@ -21,52 +25,79 @@ fn meta(state: EntryState, owner: fs_types::PersonRef) -> EntryMeta {
     }
 }
 
-fn case<'a>(peer: &'a Peer, m: &'a EntryMeta, o: &'a fs_types::PersonRef) -> LeaseCase<'a> {
-    LeaseCase {
-        peer,
-        meta: m,
-        owner: o,
-    }
+fn facts(state: Wire, allowed: &[&AccessKind]) -> EntryFacts {
+    EntryFacts::new(
+        EntryKind::parse("api-key").unwrap(),
+        state,
+        allowed.iter().filter_map(|d| d.name().cloned()).collect(),
+    )
 }
 
 #[test]
-fn known_program_alone() {
-    let (m, o) = (meta(EntryState::Active, me()), me());
-    assert_eq!(KnownProgram.check(&case(&runner(), &m, &o)), Ok(()));
-    assert_eq!(
-        KnownProgram.check(&case(&Peer::unknown(), &m, &o)),
-        Err(Refusal::UnknownProgram)
-    );
-}
-
-#[test]
-fn in_allowed_alone() {
-    let (m, o) = (meta(EntryState::Active, me()), me());
-    assert_eq!(InAllowed.check(&case(&runner(), &m, &o)), Ok(()));
-    assert_eq!(
-        InAllowed.check(&case(&stranger(), &m, &o)),
-        Err(Refusal::NotAllowed)
-    );
-    assert_eq!(
-        InAllowed.check(&case(&Peer::unknown(), &m, &o)),
-        Err(Refusal::NotAllowed)
-    );
-}
-
-#[test]
-fn state_active_alone() {
-    let o = me();
-    let p = runner();
-    for (s, want) in [
-        (EntryState::Active, Ok(())),
-        (EntryState::Disabled, Err(Refusal::Disabled)),
-        (EntryState::Rotating, Err(Refusal::Rotating)),
-        (EntryState::Forgotten, Err(Refusal::Forgotten)),
+fn kind_may_alone() {
+    let f = facts(Wire::Active, &[]);
+    assert_eq!(KindMay.check(&VaultAsk::new(Lease, &f, &runner())), Ok(()));
+    for (door, action) in [
+        (runner(), Meta),
+        (plain_field(), Lease),
+        (plain_field(), Meta),
+        (plain_field(), Allow),
+        (fs_vault::no_door(), Lease),
+        (fs_vault::no_door(), Meta),
     ] {
         assert_eq!(
-            StateActive.check(&case(&p, &meta(s, me()), &o)),
-            want,
-            "{s:?}"
+            KindMay.check(&VaultAsk::new(action, &f, &door)),
+            Err(Refusal::NotAllowed),
+            "{} {action:?}",
+            door.key()
+        );
+    }
+    assert_eq!(KindMay.check(&VaultAsk::new(Allow, &f, &door())), Ok(()));
+}
+
+#[test]
+fn runs_with_alone() {
+    let f = facts(Wire::Active, &[]);
+    let nothing = kinds().parse_spec("runner", "fs-module-x", "").unwrap();
+    assert_eq!(
+        RunsWithKind.check(&VaultAsk::new(Lease, &f, &runner())),
+        Ok(())
+    );
+    assert_eq!(
+        RunsWithKind.check(&VaultAsk::new(Lease, &f, &nothing)),
+        Err(Refusal::NotAllowed),
+        "a runner the catalog has not resolved runs with nothing"
+    );
+}
+
+#[test]
+fn person_agreed_alone_says_not_yet_and_nothing_else() {
+    let (r, s) = (runner(), stranger());
+    let f = facts(Wire::Active, &[&r]);
+    assert_eq!(PersonAgreed.check(&VaultAsk::new(Lease, &f, &r)), Ok(()));
+    assert_eq!(
+        PersonAgreed.check(&VaultAsk::new(Lease, &f, &s)),
+        Err(Refusal::NotYet)
+    );
+    assert_eq!(
+        PersonAgreed.check(&VaultAsk::new(Lease, &f, &fs_vault::no_door())),
+        Err(Refusal::NotYet),
+        "a door without a name is never agreed to"
+    );
+}
+
+#[test]
+fn entry_live_alone() {
+    let r = runner();
+    for (s, want) in [
+        (Wire::Active, Ok(())),
+        (Wire::Disabled, Err(Refusal::NotAllowed)),
+        (Wire::Rotating, Err(Refusal::NotAllowed)),
+        (Wire::Forgotten, Err(Refusal::NotAllowed)),
+    ] {
+        assert_eq!(
+            EntryLive.check(&VaultAsk::new(Lease, &facts(s, &[]), &r)),
+            want
         );
     }
 }
@@ -74,101 +105,68 @@ fn state_active_alone() {
 #[test]
 fn owner_is_me_alone() {
     let o = me();
-    let p = runner();
-    assert_eq!(
-        OwnerIsMe.check(&case(&p, &meta(EntryState::Active, me()), &o)),
-        Ok(())
-    );
-    assert_eq!(
-        OwnerIsMe.check(&case(&p, &meta(EntryState::Active, other()), &o)),
-        Err(Refusal::NotOwner)
-    );
+    let d = door();
+    let c = |m| EntryCase {
+        door: &d,
+        meta: m,
+        owner: &o,
+    };
+    let mine = meta(EntryState::Active, me(), &[]);
+    let theirs = meta(EntryState::Active, other(), &[]);
+    assert_eq!(OwnerIsMe.check(&c(&mine)), Ok(()));
+    assert_eq!(OwnerIsMe.check(&c(&theirs)), Err(Refusal::NotOwner));
 }
 
 #[test]
-fn person_door_alone() {
-    let (m, o) = (meta(EntryState::Active, me()), me());
-    assert_eq!(IsPersonDoor.check(&case(&door(), &m, &o)), Ok(()));
-    assert_eq!(
-        IsPersonDoor.check(&case(&runner(), &m, &o)),
-        Err(Refusal::NotPersonDoor)
-    );
-    assert_eq!(
-        IsPersonDoor.check(&case(&Peer::unknown(), &m, &o)),
-        Err(Refusal::NotPersonDoor)
-    );
-}
-
-#[test]
-fn may_lease_combination() {
+fn rule_on_combination() {
     let o = me();
-    let ok = meta(EntryState::Active, me());
-    assert_eq!(may_lease(&case(&runner(), &ok, &o)), Ok(()));
-    assert_eq!(
-        may_lease(&case(&Peer::unknown(), &ok, &o)),
-        Err(Refusal::UnknownProgram)
-    );
-    assert_eq!(
-        may_lease(&case(&stranger(), &ok, &o)),
-        Err(Refusal::NotAllowed)
-    );
-    assert_eq!(
-        may_lease(&case(&runner(), &meta(EntryState::Disabled, me()), &o)),
-        Err(Refusal::Disabled)
-    );
-    assert_eq!(
-        may_lease(&case(&runner(), &meta(EntryState::Rotating, me()), &o)),
-        Err(Refusal::Rotating)
-    );
-    assert_eq!(
-        may_lease(&case(&runner(), &meta(EntryState::Active, other()), &o)),
-        Err(Refusal::NotOwner)
-    );
-}
-
-#[test]
-fn may_manage_and_read_combination() {
-    let o = me();
-    let ok = meta(EntryState::Active, me());
-    assert_eq!(may_manage(&case(&door(), &ok, &o)), Ok(()));
-    assert_eq!(
-        may_manage(&case(&runner(), &ok, &o)),
-        Err(Refusal::NotPersonDoor)
-    );
-    assert_eq!(
-        may_manage(&case(&Peer::unknown(), &ok, &o)),
-        Err(Refusal::UnknownProgram)
-    );
-    assert_eq!(may_read(&case(&runner(), &ok, &o)), Ok(()));
-    assert_eq!(
-        may_read(&case(&stranger(), &ok, &o)),
-        Ok(()),
-        "reading the meta needs no allow-list entry"
-    );
-    assert_eq!(
-        may_read(&case(&Peer::unknown(), &ok, &o)),
-        Err(Refusal::UnknownProgram)
-    );
-    assert_eq!(
-        may_read(&case(&runner(), &meta(EntryState::Active, other()), &o)),
-        Err(Refusal::NotOwner)
-    );
+    let (r, s) = (runner(), stranger());
+    let ok = meta(EntryState::Active, me(), &[&r]);
+    let case = |d, m| EntryCase {
+        door: d,
+        meta: m,
+        owner: &o,
+    };
+    let (r, s, ok) = (&r, &s, &ok);
+    assert_eq!(rule_on(Lease, &case(r, ok)), Ok(()));
+    assert_eq!(rule_on(Lease, &case(s, ok)), Err(Refusal::NotYet));
+    let gone = meta(EntryState::Disabled, me(), &[r]);
+    assert_eq!(rule_on(Lease, &case(r, &gone)), Err(Refusal::NotAllowed));
+    let alien = meta(EntryState::Active, other(), &[r]);
+    assert_eq!(rule_on(Lease, &case(r, &alien)), Err(Refusal::NotOwner));
 }
 
 #[test]
 fn all_takes_the_first_refusal_in_order() {
-    let o = me();
-    let m = meta(EntryState::Disabled, me());
-    let p = stranger();
-    let c = case(&p, &m, &o);
+    let s = stranger();
+    let f = facts(Wire::Disabled, &[]);
+    let ask = VaultAsk::new(Lease, &f, &s);
     assert_eq!(
-        All(vec![&StateActive, &InAllowed]).check(&c),
-        Err(Refusal::Disabled)
-    );
-    assert_eq!(
-        All(vec![&InAllowed, &StateActive]).check(&c),
+        All(vec![&EntryLive, &PersonAgreed]).check(&ask),
         Err(Refusal::NotAllowed)
     );
+    assert_eq!(
+        All(vec![&PersonAgreed, &EntryLive]).check(&ask),
+        Err(Refusal::NotYet)
+    );
+}
+
+#[test]
+fn consent_names_are_doors_never_programs() {
+    for ok in ["runner:fs-module-broadcast", "field:fs-vaults/secret"] {
+        assert!(consent_name(ok).is_ok(), "{ok}");
+    }
+    for bad in [
+        "program:python3",
+        "module:broadcast",
+        "program:fs-starter",
+        "/usr/bin/python3",
+        "runner:",
+        "runner:Bad Name",
+        "",
+    ] {
+        assert_eq!(consent_name(bad).err(), Some(Refusal::BadInput), "{bad}");
+    }
 }
 
 #[test]

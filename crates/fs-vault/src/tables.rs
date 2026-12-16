@@ -35,8 +35,20 @@ pub const ENTRY: Table = Table {
     indexes: &[],
 };
 
-/// The programs an entry is allowed for.
+/// The doors the person agreed to for an entry (`runner:<module>`, `field:<package>/<field>`).
 pub const ALLOWED: Table = Table {
+    name: "vault_allowed",
+    cols: &[Col::req("entry", Ref), Col::req("door", Text)],
+    constraints: &[
+        "PRIMARY KEY (entry, door)",
+        "FOREIGN KEY (entry) REFERENCES vault_entry(id) ON DELETE CASCADE",
+    ],
+    indexes: &[],
+};
+
+/// Step 1 shape of the allowed table (program names). Frozen: the fingerprint of step 1 is made from it. A program name is
+/// no door, so step 4 drops these rows: every consent is asked again.
+pub const ALLOWED_V1: Table = Table {
     name: "vault_allowed",
     cols: &[Col::req("entry", Ref), Col::req("program", Text)],
     constraints: &[
@@ -106,6 +118,22 @@ pub const AUDIT: Table = Table {
         Col::req("at", Utc),
         Col::req("action", Text),
         Col::opt("entry", Ref),
+        Col::opt("door", Text),
+        Col::opt("purpose", Text),
+        Col::opt("outcome", Text),
+    ],
+    constraints: &["PRIMARY KEY (id)"],
+    indexes: &[],
+};
+
+/// Step 1 shape of the audit table (the column was `peer`). Frozen like [`ALLOWED_V1`]; step 4 renames the column.
+pub const AUDIT_V1: Table = Table {
+    name: "vault_audit",
+    cols: &[
+        Col::req("id", Ref),
+        Col::req("at", Utc),
+        Col::req("action", Text),
+        Col::opt("entry", Ref),
         Col::opt("peer", Text),
         Col::opt("purpose", Text),
         Col::opt("outcome", Text),
@@ -114,7 +142,7 @@ pub const AUDIT: Table = Table {
     indexes: &[],
 };
 
-static TABLES_V1: [Table; 4] = [ENTRY, ALLOWED, VALUE_V1, AUDIT];
+static TABLES_V1: [Table; 4] = [ENTRY, ALLOWED_V1, VALUE_V1, AUDIT_V1];
 static TABLES: [Table; 5] = [ENTRY, ALLOWED, VALUE, AUDIT, IDENTITY];
 
 /// Step 2: the value table is made again with `sealed` and `version`, and the identity table is made. The plain `value`
@@ -137,16 +165,28 @@ fn seal_identity<'a>(c: &'a Conn<'_>) -> StepFuture<'a> {
     })
 }
 
-static STEPS: [Step; 3] = [
+/// Step 4 (V5): doors instead of programs. The consent rows made for program names are dropped (a program name is no door;
+/// the person agrees again), and the audit column `peer` becomes `door` (the lines stay).
+fn doors_not_programs<'a>(c: &'a Conn<'_>) -> StepFuture<'a> {
+    Box::pin(async move {
+        c.run("DROP TABLE vault_allowed").await?;
+        c.run(&ALLOWED.ddl()).await?;
+        c.run("ALTER TABLE vault_audit RENAME COLUMN peer TO door")
+            .await
+    })
+}
+
+static STEPS: [Step; 4] = [
     Step::Create(&TABLES_V1),
     Step::Code("vault-value-sealed", seal_values),
     Step::Code("vault-identity-sealed", seal_identity),
+    Step::Code("vault-doors", doors_not_programs),
 ];
 
 /// The domain the vault registers in its file.
 pub const DOMAIN: Domain = Domain::new(
     "vault",
-    "FreeSynergy vault: entries, allowed programs, sealed values with version (unlogged), sealed identity, audit",
+    "FreeSynergy vault: entries, allowed doors, sealed values with version (unlogged), sealed identity, audit",
     &TABLES,
     &STEPS,
 );

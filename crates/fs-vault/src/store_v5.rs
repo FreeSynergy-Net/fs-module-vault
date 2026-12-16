@@ -15,6 +15,7 @@ use fs_types::{SecretId, Utc};
 use fs_vault_envelope::{Binding, EntryVersion, Sealed};
 use turso::Value as Cell;
 
+use crate::door::AccessName;
 use crate::meta::EntryMeta;
 use crate::repository::{EntryRepository, RepoError, Value};
 use crate::seal::ValueSeal;
@@ -109,8 +110,8 @@ impl EntryRepository for V5Entries {
             .await?;
             for p in &m.allowed {
                 c.exec(
-                    "INSERT INTO vault_allowed (entry, program) VALUES (?,?)",
-                    vec![text(&id), text(p.as_str())],
+                    "INSERT INTO vault_allowed (entry, door) VALUES (?,?)",
+                    vec![text(&id), text(&p.to_string())],
                 )
                 .await?;
             }
@@ -154,6 +155,15 @@ impl EntryRepository for V5Entries {
         };
         let bind = Binding::new(id, version_of(r.get(1))?);
         self.seal.open(bind, &sealed).map(Some)
+    }
+
+    async fn allow(&self, id: SecretId, name: &AccessName) -> Result<(), RepoError> {
+        let (e, n) = (id_text(id.object_id()), name.to_string());
+        self.tx(vec![(
+            "INSERT INTO vault_allowed (entry, door) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM vault_allowed WHERE entry = ? AND door = ?)",
+            vec![text(&e), text(&n), text(&e), text(&n)],
+        )])
+        .await
     }
 
     async fn set_state(&self, id: SecretId, state: EntryState) -> Result<(), RepoError> {

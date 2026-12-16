@@ -1,34 +1,36 @@
 //! The reading side of the core: lease, material, meta, list, lock.
 //!
-//! Pattern: Command (each method is one audited action; `lease` and `material` both run the whole policy).
+//! Pattern: Command (each method is one audited action; `lease` and `material` both run the whole rules of the door).
 
+use fs_kernel_interfaces::vault::VaultAction;
 use fs_types::{BasicValue, PersonRef, SecretId};
 
 use crate::audit::Action;
 use crate::core::VaultCore;
+use crate::door::AccessKind;
 use crate::meta::{EntryMeta, Purpose};
-use crate::policy::{Peer, may_lease, may_read};
 use crate::refusal::Refusal;
 use crate::repository::Value;
 use crate::types::{Lease, VaultError};
 
 impl VaultCore {
-    /// Ask for a lease: known program, allowed, `Active`, mine. The value comes only with [`VaultCore::material`].
+    /// Ask for a lease: a door whose kind may lease, whose catalog runs with the entry kind, that the person agreed to, `Active`, mine.
+    /// A door the person has not agreed to yet gets `not-yet` and nothing else (no label, no entry name). The value comes only with [`VaultCore::material`].
     ///
     /// # Errors
     /// [`VaultError`].
     pub async fn lease(
         &self,
-        peer: &Peer,
+        door: &AccessKind,
         id: SecretId,
         purpose: Purpose,
     ) -> Result<Lease, VaultError> {
         let _turn = self.turn().await;
-        self.guarded(Action::Lease, peer, id, Some(&purpose), may_lease)
+        self.guarded(Action::Lease, door, id, Some(&purpose), |_| Ok(()))
             .await?;
         Ok(Lease {
             id,
-            peer: peer.clone(),
+            door: door.clone(),
             purpose,
         })
     }
@@ -42,10 +44,10 @@ impl VaultCore {
         let _turn = self.turn().await;
         self.guarded(
             Action::Material,
-            &lease.peer,
+            &lease.door,
             lease.id,
             Some(&lease.purpose),
-            may_lease,
+            |_| Ok(()),
         )
         .await?;
         self.repo
@@ -54,29 +56,33 @@ impl VaultCore {
             .ok_or(VaultError::Refused(Refusal::NotFound))
     }
 
-    /// The metadata of one entry.
+    /// The metadata of one entry (only a door of a management field: labels are data too).
     ///
     /// # Errors
     /// [`VaultError`].
-    pub async fn meta(&self, peer: &Peer, id: SecretId) -> Result<EntryMeta, VaultError> {
+    pub async fn meta(&self, door: &AccessKind, id: SecretId) -> Result<EntryMeta, VaultError> {
         let _turn = self.turn().await;
-        self.guarded(Action::Meta, peer, id, None, may_read).await
+        self.guarded(Action::Meta, door, id, None, |_| Ok(())).await
     }
 
     /// All entries of `owner`, who must be "me" (the owner never comes from the caller's say-so).
     ///
     /// # Errors
     /// [`VaultError`].
-    pub async fn list(&self, peer: &Peer, owner: &PersonRef) -> Result<Vec<EntryMeta>, VaultError> {
+    pub async fn list(
+        &self,
+        door: &AccessKind,
+        owner: &PersonRef,
+    ) -> Result<Vec<EntryMeta>, VaultError> {
         let _turn = self.turn().await;
-        let d = if peer.program.is_none() {
-            Err(Refusal::UnknownProgram)
+        let d = if !door.may(VaultAction::List) {
+            Err(Refusal::NotAllowed)
         } else if owner.id.canonical() != self.me.id.canonical() {
             Err(Refusal::NotOwner)
         } else {
             Ok(())
         };
-        self.gate(Action::List, peer, None, None, d).await?;
+        self.gate(Action::List, door, None, None, d).await?;
         Ok(self.repo.list().await?)
     }
 
@@ -84,9 +90,9 @@ impl VaultCore {
     ///
     /// # Errors
     /// `Audit` when the line cannot be written (the lock still does not run).
-    pub async fn lock(&self, peer: &Peer) -> Result<(), VaultError> {
+    pub async fn lock(&self, door: &AccessKind) -> Result<(), VaultError> {
         let _turn = self.turn().await;
-        self.gate(Action::Lock, peer, None, None, Ok(())).await?;
+        self.gate(Action::Lock, door, None, None, Ok(())).await?;
         self.locked.set(true);
         Ok(())
     }

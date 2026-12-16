@@ -9,7 +9,8 @@ use fs_objects::v5::codec::{
 use fs_types::{SecretId, Utc};
 use turso::Value as Cell;
 
-use crate::meta::{EntryMeta, Kind, Label, ProgramId};
+use crate::door::{AccessName, consent_name};
+use crate::meta::{EntryMeta, Kind, Label};
 use crate::repository::RepoError;
 use crate::state::EntryState;
 use crate::store_v5::{V5Entries, err};
@@ -17,7 +18,7 @@ use crate::store_v5::{V5Entries, err};
 pub(crate) const COLS: &str =
     "id, kind, label, owner_id, owner_art, owner_abzug, state, created, rotated, shown";
 
-fn meta_of(r: &Row, allowed: Vec<ProgramId>) -> Result<EntryMeta, RepoError> {
+fn meta_of(r: &Row, allowed: Vec<AccessName>) -> Result<EntryMeta, RepoError> {
     let bad = |_| RepoError::Store("damaged row".into());
     let state = EntryState::from_word(&get_text(r, 6).map_err(|e| err(&e))?)
         .ok_or_else(|| RepoError::Store("damaged row".into()))?;
@@ -37,10 +38,10 @@ fn meta_of(r: &Row, allowed: Vec<ProgramId>) -> Result<EntryMeta, RepoError> {
 }
 
 impl V5Entries {
-    async fn allowed(c: &Conn<'_>, id: &str) -> Result<Vec<ProgramId>, RepoError> {
+    async fn allowed(c: &Conn<'_>, id: &str) -> Result<Vec<AccessName>, RepoError> {
         let rows = c
             .query(
-                "SELECT program FROM vault_allowed WHERE entry = ? ORDER BY program",
+                "SELECT door FROM vault_allowed WHERE entry = ? ORDER BY door",
                 vec![text(id)],
             )
             .await
@@ -48,7 +49,7 @@ impl V5Entries {
         rows.iter()
             .map(|r| {
                 let t = get_text(r, 0).map_err(|e| err(&e))?;
-                ProgramId::new(&t).map_err(|_| RepoError::Store("damaged row".into()))
+                consent_name(&t).map_err(|_| RepoError::Store("damaged row".into()))
             })
             .collect()
     }

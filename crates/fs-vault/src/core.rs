@@ -10,9 +10,10 @@ use fs_types::{PersonRef, SecretId, Utc};
 
 use crate::audit::{Action, AuditEvent, AuditLog};
 use crate::audit_store::StoreAudit;
+use crate::door::AccessKind;
 use crate::meta::{EntryMeta, Purpose};
 use crate::open::Opened;
-use crate::policy::{LeaseCase, Peer, may_manage};
+use crate::policy::{EntryCase, rule_on};
 use crate::refusal::Refusal;
 use crate::repository::{EntryRepository, RepoError, Value};
 use crate::start_lock::StartLock;
@@ -109,7 +110,7 @@ impl VaultCore {
     pub(crate) async fn gate(
         &self,
         action: Action,
-        peer: &Peer,
+        door: &AccessKind,
         entry: Option<SecretId>,
         purpose: Option<&Purpose>,
         decision: Result<(), Refusal>,
@@ -123,7 +124,7 @@ impl VaultCore {
             at: self.now(),
             action,
             entry,
-            peer: peer.program.clone(),
+            door: door.name().cloned(),
             purpose: purpose.cloned(),
             outcome_hint: decision.err(),
         };
@@ -131,31 +132,42 @@ impl VaultCore {
         decision.map_err(VaultError::Refused)
     }
 
-    /// Load the entry, check `rule`, audit, and give back the meta.
+    /// Load the entry, ask the door's rules, then `step` (the state table of a person's act), audit, and give back the meta.
+    /// A door without the power for the action is refused before the entry is looked at: it learns nothing about it.
     pub(crate) async fn guarded(
         &self,
         action: Action,
-        peer: &Peer,
+        door: &AccessKind,
         id: SecretId,
         purpose: Option<&Purpose>,
-        rule: impl FnOnce(&LeaseCase<'_>) -> Result<(), Refusal>,
+        step: impl FnOnce(&EntryMeta) -> Result<(), Refusal>,
     ) -> Result<EntryMeta, VaultError> {
+        let power = action.power();
         let meta = self.repo.meta(id).await?;
-        let decision = meta.as_ref().map_or(Err(Refusal::NotFound), |m| {
-            rule(&LeaseCase {
-                peer,
-                meta: m,
-                owner: &self.me,
-            })
-        });
-        self.gate(action, peer, Some(id), purpose, decision).await?;
+        let decision = match (&meta, power) {
+            (_, Some(p)) if !door.may(p) => Err(Refusal::NotAllowed),
+            (None, _) => Err(Refusal::NotFound),
+            (Some(m), p) => p
+                .map_or(Ok(()), |p| {
+                    rule_on(
+                        p,
+                        &EntryCase {
+                            door,
+                            meta: m,
+                            owner: &self.me,
+                        },
+                    )
+                })
+                .and_then(|()| step(m)),
+        };
+        self.gate(action, door, Some(id), purpose, decision).await?;
         meta.ok_or(VaultError::Refused(Refusal::NotFound))
     }
 
     async fn create(
         &self,
         action: Action,
-        peer: &Peer,
+        door: &AccessKind,
         new: NewEntry,
         value: Value,
     ) -> Result<SecretId, VaultError> {
@@ -168,18 +180,23 @@ impl VaultCore {
             kind: new.kind,
             label: new.label,
             owner: self.me.clone(),
-            allowed: new.allowed,
+            allowed: Vec::new(),
             state: EntryState::Active,
             created: self.now(),
             rotated: None,
             shown: false,
         };
-        let door = may_manage(&LeaseCase {
-            peer,
-            meta: &meta,
-            owner: &self.me,
+        let decision = action.power().map_or(Err(Refusal::NotAllowed), |p| {
+            rule_on(
+                p,
+                &EntryCase {
+                    door,
+                    meta: &meta,
+                    owner: &self.me,
+                },
+            )
         });
-        self.gate(action, peer, Some(id), None, door).await?;
+        self.gate(action, door, Some(id), None, decision).await?;
         self.repo.insert(&meta, value).await?;
         Ok(id)
     }
@@ -188,12 +205,12 @@ impl VaultCore {
     ///
     /// # Errors
     /// [`VaultError`].
-    pub async fn generate(&self, peer: &Peer, new: NewEntry) -> Result<SecretId, VaultError> {
+    pub async fn generate(&self, door: &AccessKind, new: NewEntry) -> Result<SecretId, VaultError> {
         let _turn = self.turn().await;
         let mut b = vec![0_u8; 32];
         getrandom::fill(&mut b)
             .map_err(|_| VaultError::Repo(RepoError::Store("no OS randomness".into())))?;
-        self.create(Action::Generate, peer, new, Value::new(b))
+        self.create(Action::Generate, door, new, Value::new(b))
             .await
     }
 
@@ -203,11 +220,11 @@ impl VaultCore {
     /// [`VaultError`].
     pub async fn input(
         &self,
-        peer: &Peer,
+        door: &AccessKind,
         new: NewEntry,
         value: Value,
     ) -> Result<SecretId, VaultError> {
         let _turn = self.turn().await;
-        self.create(Action::Input, peer, new, value).await
+        self.create(Action::Input, door, new, value).await
     }
 }

@@ -4,6 +4,7 @@
 
 use fs_types::{PersonRef, SecretId, Utc};
 
+use crate::door::AccessName;
 use crate::refusal::Refusal;
 use crate::state::EntryState;
 
@@ -14,7 +15,8 @@ fn word(s: &str, max: usize, ok: impl Fn(char) -> bool) -> Result<String, Refusa
     Ok(s.to_owned())
 }
 
-/// Pattern: Value object – the open kind of an entry: `[a-z0-9-]`, at most 32 chars (`password`, `api-key` …).
+/// Pattern: Value object – the open kind of an entry: a lower-case letter first, then `[a-z0-9-]`, at most 32 chars (`password`,
+/// `api-key` …); the shape the interface contract names (a door's `runs_with` is a list of these).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kind(String);
 
@@ -22,6 +24,9 @@ impl Kind {
     /// # Errors
     /// `BadInput` for an empty, long or other text.
     pub fn new(s: &str) -> Result<Self, Refusal> {
+        if !s.starts_with(|c: char| c.is_ascii_lowercase()) {
+            return Err(Refusal::BadInput);
+        }
         word(s, 32, |c| {
             c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'
         })
@@ -54,30 +59,6 @@ impl Label {
 impl std::fmt::Debug for Label {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Label(..)")
-    }
-}
-
-/// Pattern: Value object – a program identity of the trusted path: `module:<name>` or `program:<stem>`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ProgramId(String);
-
-impl ProgramId {
-    /// # Errors
-    /// `BadInput` when the text is not `module:<name>` or `program:<stem>` with `[a-z0-9-]` names.
-    pub fn new(s: &str) -> Result<Self, Refusal> {
-        let name = s
-            .strip_prefix("module:")
-            .or_else(|| s.strip_prefix("program:"))
-            .ok_or(Refusal::BadInput)?;
-        word(name, 64, |c| {
-            c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'
-        })?;
-        Ok(Self(s.to_owned()))
-    }
-    /// The text.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
     }
 }
 
@@ -134,8 +115,8 @@ pub struct EntryMeta {
     pub label: Label,
     /// The owner (always "me" in this stage).
     pub owner: PersonRef,
-    /// The programs that may lease it.
-    pub allowed: Vec<ProgramId>,
+    /// The doors the person agreed to (`runner:<module>`, `field:<package>/<field>`); never a program file.
+    pub allowed: Vec<AccessName>,
     /// The state.
     pub state: EntryState,
     /// Made at.

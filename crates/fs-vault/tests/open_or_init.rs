@@ -72,6 +72,7 @@ async fn file_with_wrong_key_is_refused() {
 async fn file_with_right_key_opens_and_keeps_data() {
     let e = env().await;
     let id = e.core.generate(&door(), new_entry()).await.unwrap();
+    agree(&e.core, id).await;
     let (path, keys) = (e.path.clone(), e.keys);
     drop(e.core);
     drop(e.store);
