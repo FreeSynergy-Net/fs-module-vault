@@ -9,9 +9,9 @@
 
 use std::path::Path;
 
-use crate::program_file::{ProgramFile, exe_of_pid, program_of_exe, runs_from};
+use crate::program_file::{ProgramFile, ProgramLayout, exe_of_pid, runs_from};
 use fs_rpc::Caller;
-use fs_trusted_path::SystemPlaces;
+use fs_trusted_path::{ImagePath, SystemPlaces};
 
 /// Pattern: Strategy – how the program file behind a connection is looked at (the system in production, a script in tests).
 pub trait HygieneSource {
@@ -36,9 +36,14 @@ pub trait HygieneSource {
 /// - A time gap between the checks (the file could be replaced between `readlink` and `stat`); small, not zero.
 ///
 /// A peer that is not dumpable for us is `None` (its `exe` link cannot be read).
+///
+/// An identity NEVER grants (V5/D8): it only keeps a program from being a stranger; the door decides what it may do and
+/// [`screen`] can only narrow that. Where the program of a peer cannot be found or proven (no `/proc`, a process that is not
+/// proven to be the peer), there is no identity, and that is never more permissive than having one.
 #[derive(Clone, Debug)]
 pub struct SystemHygiene {
     places: SystemPlaces,
+    layout: ProgramLayout,
 }
 
 impl SystemHygiene {
@@ -48,17 +53,33 @@ impl SystemHygiene {
         Self::with(SystemPlaces::standard())
     }
 
-    /// Other places (the tests make their own).
+    /// Other places for the check (the tests make their own); the layout of the program files stays the system's.
     #[must_use]
     pub fn with(places: SystemPlaces) -> Self {
-        Self { places }
+        Self {
+            places,
+            layout: ProgramLayout::standard(),
+        }
+    }
+
+    /// The same, with another layout of the program files (the tests run the Windows form under Linux, too).
+    #[must_use]
+    pub fn with_layout(mut self, layout: ProgramLayout) -> Self {
+        self.layout = layout;
+        self
     }
 
     /// The identity of the program file `exe`: the shape of the path, then the check of the places.
     #[must_use]
     pub fn identify(&self, exe: &Path) -> Option<ProgramFile> {
-        let id = program_of_exe(exe)?;
-        self.places.check(exe).ok()?;
+        self.identify_image(&ImagePath::from_path(exe).ok()?)
+    }
+
+    /// The identity of a program file the system named (the image of a process): the shape, then the check of the places.
+    #[must_use]
+    pub fn identify_image(&self, image: &ImagePath) -> Option<ProgramFile> {
+        let id = self.layout.identify(image)?;
+        self.places.check(image.as_path()).ok()?;
         Some(id)
     }
 

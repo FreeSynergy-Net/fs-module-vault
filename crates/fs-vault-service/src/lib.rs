@@ -16,6 +16,8 @@ pub mod harden;
 pub mod hygiene;
 pub mod lease_source;
 pub mod life;
+#[cfg(windows)]
+mod peer_pipe;
 pub mod program_file;
 pub mod root;
 pub mod served;
@@ -29,7 +31,7 @@ pub use harden::{HardenError, harden_process, is_hardened};
 pub use hygiene::ScriptedHygiene;
 pub use hygiene::{HygieneSource, SystemHygiene, screen};
 pub use life::{DataLife, LeaseLife, LifeProblem, PermitLife};
-pub use program_file::ProgramFile;
+pub use program_file::{ProgramFile, ProgramLayout};
 pub use root::{ServedRoot, SpecEdge, WireSpec};
 pub use served::ServedAccess;
 pub use wire::{Connections, WireRoot, Wiring, serve_until};

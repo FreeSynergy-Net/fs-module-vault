@@ -3,11 +3,21 @@
 //! Pattern: Specification (a pure test over a path; no file is read here) – the shape of the path only. It is HYGIENE, not a door:
 //! it can say "this is a stranger" (refuse early), never "this may use a secret". Whether the file is the system's (owner, rights,
 //! no link) is the second test, [`crate::SystemHygiene`] asks it of `fs-trusted-path`.
+//!
+//! The shape is ONE object, [`ProgramLayout`], for every system: where the module folder and the program folder are, and how a
+//! program file is called there (`service` / `<stem>` on Unix, `service.exe` / `<stem>.exe` on Windows). How the program file of
+//! a peer is FOUND is the transport's part (Linux: the pid, `/proc`; Windows: the process behind the pipe, see `peer_pipe`);
+//! both end in [`ProgramLayout::identify`].
 
-use std::path::{Component, Path};
+use std::path::{Path, PathBuf};
+
+use fs_trusted_path::{EXE_SUFFIX, ImagePath, SERVICE_STEM, has_suffix, system_modules_dir};
 
 /// Pattern: Value object – the shape of a program file of the trusted path: `module:<name>` or `program:<stem>` with `[a-z0-9-]`
 /// names of at most 64 chars. A fact about a file for hygiene; it is no door name and the vault never stores it as consent.
+///
+/// It NEVER grants (V5/D8): an identified program is only "not a stranger"; what it may do is the door's decision, and
+/// [`crate::screen`] can only narrow that decision. Having no identity is never more permissive than having one.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProgramFile(String);
 
@@ -32,48 +42,97 @@ impl ProgramFile {
     }
 }
 
-/// The text of one normal part of a path (`/`, `.` and `..` are no name).
-#[cfg(unix)]
-fn name(c: Component<'_>) -> Option<&str> {
-    match c {
-        Component::Normal(n) => n.to_str(),
-        _ => None,
+/// Where the program files of the trusted path are, and what they are called: `<modules>/<name>/service[.exe]` is
+/// `module:<name>`, `<bin>/<stem>[.exe]` is `program:<stem>`.
+///
+/// Pattern: Specification (the shape of a path alone; nothing is read) + Parameter Object (the places and the ending are data of
+/// the object, so the Windows form is tested on every system). Compared with the system's own rule for file names
+/// ([`ImagePath::is_same_file_as`]: case-blind on Windows, exact elsewhere). A place the system does not name (`None`) holds no
+/// program: every path is then a stranger (fail closed).
+#[derive(Clone, Debug)]
+pub struct ProgramLayout {
+    modules: Option<PathBuf>,
+    bin: Option<PathBuf>,
+    suffix: String,
+}
+
+impl ProgramLayout {
+    /// The places of this system: Unix `/usr/libexec/freesynergy/modules` and `/usr/bin`, Windows `<anchor>\modules` and
+    /// `<anchor>` (the anchor is the known folder `<ProgramFiles>\FreeSynergy`, asked of the shell); the ending of this system.
+    #[must_use]
+    pub fn standard() -> Self {
+        Self::with(system_modules_dir(), standard_bin_dir(), EXE_SUFFIX)
+    }
+
+    /// Other places and another ending (the tests make their own, also the Windows form under Linux).
+    #[must_use]
+    pub fn with(modules: Option<PathBuf>, bin: Option<PathBuf>, suffix: &str) -> Self {
+        Self {
+            modules,
+            bin,
+            suffix: suffix.to_owned(),
+        }
+    }
+
+    /// The identity a program file has by the shape of its path alone; every other path, a deeper or shorter rest, a name that is
+    /// no [`ProgramFile`] and a file that was deleted after the start is `None`. The last one needs no own check: the system
+    /// writes `<path> (deleted)` into `/proc/<pid>/exe`, and a name with a space is no `ProgramFile`.
+    #[must_use]
+    pub fn identify(&self, image: &ImagePath) -> Option<ProgramFile> {
+        // The parts of the path alone: `.` in the middle goes, `..` stays (and is no name).
+        let file: PathBuf = image.as_path().components().collect();
+        self.module_of(&file).or_else(|| self.program_of(&file))
+    }
+
+    fn module_of(&self, file: &Path) -> Option<ProgramFile> {
+        let folder = file.parent()?;
+        let service = format!("{SERVICE_STEM}{}", self.suffix);
+        let ok = same_path(folder.parent()?, self.modules.as_deref()?)
+            && same_path(Path::new(file.file_name()?), Path::new(&service));
+        let name = folder.file_name()?.to_str()?;
+        ok.then(|| ProgramFile::new(&format!("module:{name}")))
+            .flatten()
+    }
+
+    fn program_of(&self, file: &Path) -> Option<ProgramFile> {
+        same_path(file.parent()?, self.bin.as_deref()?).then_some(())?;
+        let name = file.file_name()?.to_str()?;
+        let stem = if self.suffix.is_empty() {
+            name
+        } else if has_suffix(name, &self.suffix) {
+            &name[..name.len() - self.suffix.len()]
+        } else {
+            return None;
+        };
+        ProgramFile::new(&format!("program:{stem}"))
     }
 }
 
-/// The identity a program file would have, by the shape of its path alone:
-/// `<modules dir>/<name>/service` is `module:<name>`, `<bin dir>/<stem>` is `program:<stem>`; every other path, a path with a
-/// deeper or shorter rest, a name that is no `ProgramFile` and a file that was deleted after the start is `None`. The last one needs no own check: the
-/// system writes `<path> (deleted)` into `/proc/<pid>/exe`, and a name with a space is no `ProgramFile`; the test `a_deleted_file_has_none` pins it.
-#[cfg(unix)]
-#[must_use]
-pub fn program_of_exe(exe: &Path) -> Option<ProgramFile> {
-    use fs_trusted_path::{EXE_SUFFIX, MODULES_DIR, SERVICE_STEM, STARTER_DIR};
-    if let Ok(rest) = exe.strip_prefix(MODULES_DIR) {
-        let mut parts = rest.components();
-        let module = name(parts.next()?)?;
-        let file = name(parts.next()?)?;
-        let service = format!("{SERVICE_STEM}{EXE_SUFFIX}");
-        return (parts.next().is_none() && file == service)
-            .then(|| ProgramFile::new(&format!("module:{module}")))
-            .flatten();
+/// The folder of the program files of the starter (`/usr/bin`; Windows: the anchor itself).
+#[allow(clippy::unnecessary_wraps)] // one signature on every system: Unix always has the folder, Windows only if the shell tells
+fn standard_bin_dir() -> Option<PathBuf> {
+    #[cfg(unix)]
+    {
+        Some(PathBuf::from(fs_trusted_path::STARTER_DIR))
     }
-    let rest = exe.strip_prefix(STARTER_DIR).ok()?;
-    let mut parts = rest.components();
-    let stem = name(parts.next()?)?;
-    parts
-        .next()
-        .is_none()
-        .then(|| ProgramFile::new(&format!("program:{stem}")))
-        .flatten()
+    #[cfg(not(unix))]
+    {
+        fs_trusted_path::system_share_dir()
+    }
 }
 
-/// Windows has no `/usr` places here and no pid yet (WIN-HOST): no path is an identity (fail closed).
-#[cfg(not(unix))]
+/// Are the two paths the same place by the rule of this system's file names?
+fn same_path(a: &Path, b: &Path) -> bool {
+    match (ImagePath::from_path(a), ImagePath::from_path(b)) {
+        (Ok(a), Ok(b)) => a.is_same_file_as(&b),
+        _ => false,
+    }
+}
+
+/// The identity a program file would have on this system, by the shape of its path alone (see [`ProgramLayout::identify`]).
 #[must_use]
 pub fn program_of_exe(exe: &Path) -> Option<ProgramFile> {
-    let _ = (exe, Component::CurDir);
-    None
+    ProgramLayout::standard().identify(&ImagePath::from_path(exe).ok()?)
 }
 
 /// The program file of process `pid`, as the system says it now (`readlink /proc/<pid>/exe`); `None` when it cannot be read

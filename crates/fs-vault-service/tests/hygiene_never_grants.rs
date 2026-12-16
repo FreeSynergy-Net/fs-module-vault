@@ -64,3 +64,46 @@ fn the_real_screen_passes_every_row() {
 fn a_screen_that_grants_on_a_clean_file_is_caught() {
     assert_ne!(rows(grants_on_a_clean_file), Vec::<&str>::new());
 }
+
+/// What an answer is worth: 0 refused, 1 not yet, 2 yes.
+fn rank(r: Result<(), Refusal>) -> u8 {
+    match r {
+        Ok(()) => 2,
+        Err(Refusal::NotYet) => 1,
+        Err(_) => 0,
+    }
+}
+
+fn identified_by_shape() -> ScriptedHygiene {
+    let layout =
+        fs_vault_service::ProgramLayout::with(Some("/m".into()), Some("/b".into()), ".exe");
+    let image =
+        fs_trusted_path::ImagePath::from_path(std::path::Path::new("/m/echo/service.exe")).unwrap();
+    ScriptedHygiene::new([layout.identify(&image)])
+}
+
+/// V5/D8: a program that IS identified (here by the Windows form of the shape) but whose door says no is still refused, and having
+/// no identity is never more permissive than having one, for every answer the door can give.
+#[test]
+fn an_identity_never_grants_and_no_identity_is_never_more_permissive() {
+    let decisions = [
+        Ok(()),
+        Err(Refusal::NotYet),
+        Err(Refusal::NotAllowed),
+        Err(Refusal::NotOwner),
+        Err(Refusal::Locked),
+    ];
+    for d in decisions {
+        let with = screen(&identified_by_shape(), &caller(), d);
+        let without = screen(&stranger(), &caller(), d);
+        assert!(rank(without) <= rank(with), "{d:?}");
+        assert_eq!(with, d, "an identity changes nothing: {d:?}");
+        if d != Ok(()) {
+            assert_ne!(
+                with,
+                Ok(()),
+                "an identified program without the right is refused: {d:?}"
+            );
+        }
+    }
+}
