@@ -11,6 +11,8 @@ use std::path::Path;
 
 use fs_rpc::{ServerIdentity, bind_socket, run_until_signal_callers, serve_callers};
 
+use crate::harden::{HardenError, harden_process};
+
 use super::connection::Connections;
 
 /// Serve on `socket` until `shutdown` resolves. Must run on a `LocalSet`. The socket is removed on return.
@@ -29,12 +31,38 @@ pub async fn serve_until(
 /// The program's main loop: serve on `socket` until a stop signal (SIGINT, SIGTERM) or a stop request; `open` builds the
 /// connection factory (it may open the vault file, which can take time; a stop meanwhile ends the run without an error).
 ///
+/// The process is hardened FIRST (before the socket is bound and before any key is fetched by `open`); when the system refuses, nothing
+/// is served (B7, S4: a same-user `ptrace` into the service would defeat every proof).
+///
 /// # Errors
-/// As [`serve_until`], or `open` failed.
+/// As [`serve_until`], or `open` failed, or the process could not be hardened.
 pub fn run_service<F, Fut>(socket: &Path, identity: ServerIdentity, open: F) -> io::Result<()>
 where
     F: FnOnce() -> Fut,
     Fut: Future<Output = io::Result<Connections>>,
 {
+    harden_first(harden_process)?;
     run_until_signal_callers(socket, identity, open)
+}
+
+/// Run the hardening step and turn a refusal into an error that stops the service; `Ok(false)` (nothing to do on this system) goes on.
+fn harden_first(harden: impl FnOnce() -> Result<bool, HardenError>) -> io::Result<()> {
+    harden().map(|_done| ()).map_err(io::Error::other)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_hardening_stops_the_service() {
+        let refused = harden_first(|| Err(HardenError::refused("prctl")));
+        assert!(refused.is_err());
+    }
+
+    #[test]
+    fn a_done_or_not_needed_hardening_goes_on() {
+        assert!(harden_first(|| Ok(true)).is_ok());
+        assert!(harden_first(|| Ok(false)).is_ok());
+    }
 }

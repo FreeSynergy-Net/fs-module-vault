@@ -12,6 +12,14 @@ use std::fmt;
 #[derive(Debug)]
 pub struct HardenError(String);
 
+impl HardenError {
+    /// A refusal with the system's word (tests and the platform variants).
+    #[must_use]
+    pub fn refused(why: &str) -> Self {
+        Self(why.to_string())
+    }
+}
+
 impl fmt::Display for HardenError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "harden: {}", self.0)
