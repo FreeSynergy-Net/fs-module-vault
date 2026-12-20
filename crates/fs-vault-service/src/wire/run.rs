@@ -47,7 +47,17 @@ where
 
 /// Run the hardening step and turn a refusal into an error that stops the service; `Ok(false)` (nothing to do on this system) goes on.
 fn harden_first(harden: impl FnOnce() -> Result<bool, HardenError>) -> io::Result<()> {
-    harden().map(|_done| ()).map_err(io::Error::other)
+    let done = harden().map_err(io::Error::other)?;
+    // Said out loud, never silent: on a system without hardening the proofs of B1 do not stop a same-user memory read.
+    eprintln!(
+        "fs-vault-service: {}",
+        if done {
+            "process hardened (not dumpable)"
+        } else {
+            "nothing to harden on this system (no protection against a same-user memory read)"
+        }
+    );
+    Ok(())
 }
 
 #[cfg(test)]

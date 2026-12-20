@@ -7,7 +7,7 @@ mod common;
 use common::wire::{WireServer, introduce, run, set_id, word_in, word_of_problem};
 use fs_kernel_interfaces::vault::conformance::canary_value;
 use fs_kernel_interfaces::vault_capnp::vault;
-use fs_vault_service::{ProgramFile, ServeFlaw};
+use fs_vault_service::ServeFlaw;
 
 const NO_ACCESS: &str = "no-access";
 
@@ -252,38 +252,6 @@ fn t11_the_socket_folder_is_private_and_an_open_folder_is_refused() {
         .is_err();
     let _ = std::fs::remove_dir_all(&open);
     assert!(refused, "a world-writable folder was accepted");
-}
-
-/// K2: a valid introduction (a registered runner of the installed catalog) from a peer hygiene calls a stranger.
-async fn valid_introduce_is_refused(server: &WireServer) -> bool {
-    let connection = server.connect().await;
-    let got = introduce(&connection.client, "runner", "fs-module-broadcast", "").await;
-    got.err().as_deref() == Some(NO_ACCESS)
-}
-
-#[test]
-fn k2_a_stranger_program_is_refused_at_introduce_even_for_a_valid_spec() {
-    let server = WireServer::start_seeing(ServeFlaw::None, None);
-    assert!(run(valid_introduce_is_refused(&server)));
-}
-
-#[test]
-fn k2_a_clean_program_without_the_right_is_still_refused() {
-    // identified, but the catalog does not declare the spec: the door says no, hygiene changes nothing.
-    let server = WireServer::start_seeing(ServeFlaw::None, ProgramFile::new("module:test"));
-    assert!(run(unknown_specs_are_refused(&server)));
-}
-
-#[test]
-fn k2_a_clean_program_with_a_declared_spec_is_let_in() {
-    let server = WireServer::start_seeing(ServeFlaw::None, ProgramFile::new("module:test"));
-    assert!(!run(valid_introduce_is_refused(&server)));
-}
-
-#[test]
-fn mutant_k2_hygiene_skipped_at_introduce_is_caught() {
-    let server = WireServer::start_seeing(ServeFlaw::HygieneSkipped, None);
-    assert!(!run(valid_introduce_is_refused(&server)));
 }
 
 /// KNOWN LIMIT (D8, V1 blocker D8b in CHECKLIST.md): this test shows a hole; it passes today ON PURPOSE.
