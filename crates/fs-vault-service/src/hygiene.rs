@@ -151,8 +151,34 @@ pub fn screen(
     caller: &Caller,
     decision: Result<(), fs_vault::Refusal>,
 ) -> Result<(), fs_vault::Refusal> {
-    match source.look(caller) {
+    screen_seen(&source.look(caller), decision)
+}
+
+/// The same screen over the look that was taken ONCE when the connection came (K2): the root of a connection keeps the look and
+/// screens every door decision of that connection with it. Still only narrows: a stranger is refused, a clean file changes nothing.
+///
+/// # Errors
+/// `NotAllowed` for a stranger (no identity); otherwise whatever `decision` was.
+pub fn screen_seen(
+    seen: &Option<ProgramFile>,
+    decision: Result<(), fs_vault::Refusal>,
+) -> Result<(), fs_vault::Refusal> {
+    match seen {
         Some(_clean) => decision,
         None => Err(fs_vault::Refusal::NotAllowed),
+    }
+}
+
+/// The same answer for every connection (the wire tests: one test process is "the program").
+///
+/// Pattern: Strategy (test variant) – never compiled into the service binary.
+#[cfg(any(test, feature = "testing"))]
+#[derive(Clone, Debug)]
+pub struct FixedHygiene(pub Option<ProgramFile>);
+
+#[cfg(any(test, feature = "testing"))]
+impl HygieneSource for FixedHygiene {
+    fn look(&self, _caller: &Caller) -> Option<ProgramFile> {
+        self.0.clone()
     }
 }

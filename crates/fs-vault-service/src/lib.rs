@@ -26,8 +26,8 @@ pub use errors::RpcCode;
 pub use flaw::{Flaws, ServeFlaw};
 pub use harden::{HardenError, harden_process, is_hardened};
 #[cfg(any(test, feature = "testing"))]
-pub use hygiene::ScriptedHygiene;
-pub use hygiene::{HygieneSource, SystemHygiene, screen};
+pub use hygiene::{FixedHygiene, ScriptedHygiene};
+pub use hygiene::{HygieneSource, SystemHygiene, screen, screen_seen};
 pub use life::{DataLife, LeaseLife, LifeProblem, PermitLife};
 pub use program_file::{ProgramFile, ProgramLayout};
 pub use root::{ServedRoot, SpecEdge, WireSpec};

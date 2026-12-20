@@ -18,6 +18,7 @@ use super::root::WireRoot;
 use super::stamp::ServiceStamp;
 use crate::catalog::CatalogLook;
 use crate::flaw::Flaws;
+use crate::hygiene::HygieneSource;
 use crate::life::PermitLife;
 use crate::root::ServedRoot;
 
@@ -34,6 +35,8 @@ pub struct Wiring {
     pub clock: Rc<dyn StampClock>,
     /// The person the stamp of a connection names (the vault's own person, as the contract knows it).
     pub person: PersonRef,
+    /// How the program file behind a connection is looked at (once per connection, K2).
+    pub hygiene: Rc<dyn HygieneSource>,
     /// The switch of the flaws (empty in a service build).
     pub flaws: Flaws,
 }
@@ -60,6 +63,7 @@ impl PerConnection for Connections {
             w.life.clone(),
             w.clock.clone(),
             VaultSettings::standard(),
+            w.hygiene.look(caller),
             w.flaws,
         );
         let stamp = ServiceStamp::of_connection(

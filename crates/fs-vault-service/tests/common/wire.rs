@@ -19,7 +19,9 @@ use fs_kernel_interfaces::vault_capnp::{secret_id, vault, vault_access};
 use fs_types::{BasicValue, CheckedName, PersonArt, PersonRef, Reference};
 use fs_vault_service::fakes::{FakeSource, FixedLife};
 use fs_vault_service::wire::problem::word_of;
-use fs_vault_service::{Connections, Flaws, ReaderLook, ServeFlaw, Wiring, serve_until};
+use fs_vault_service::{
+    Connections, FixedHygiene, Flaws, ProgramFile, ReaderLook, ServeFlaw, Wiring, serve_until,
+};
 use serde_json::json;
 use tokio::sync::oneshot;
 
@@ -97,8 +99,17 @@ impl WireServer {
         Self::start_in(private_dir(), flaw)
     }
 
+    /// The same where hygiene sees `program` on the other end of every connection (`None` = a stranger).
+    pub fn start_seeing(flaw: ServeFlaw, program: Option<ProgramFile>) -> Self {
+        Self::start_with(private_dir(), flaw, program)
+    }
+
     /// The same in a folder of the caller's.
     pub fn start_in(dir: PathBuf, flaw: ServeFlaw) -> Self {
+        Self::start_with(dir, flaw, Some(ProgramFile::new("module:test").unwrap()))
+    }
+
+    fn start_with(dir: PathBuf, flaw: ServeFlaw, program: Option<ProgramFile>) -> Self {
         let socket = socket_in(&dir);
         let (stop, stopped) = oneshot::channel::<()>();
         let path = socket.clone();
@@ -120,6 +131,7 @@ impl WireServer {
                     life: Rc::new(FixedLife(super::LIFE_SECONDS)),
                     clock: Rc::new(served.clock.clone()),
                     person: contract_person(),
+                    hygiene: Rc::new(FixedHygiene(program)),
                     flaws: Flaws::with(flaw),
                 };
                 serve_until(&path, Connections::new(wiring), async move {

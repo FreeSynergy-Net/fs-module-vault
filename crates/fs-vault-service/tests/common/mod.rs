@@ -14,7 +14,7 @@ use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret, SecretId, Ut
 use fs_vault::testing::RecordingAudit;
 use fs_vault::{DoorRules, EntryMeta, EntryRepository, EntryState, Kind, Label, VaultCore};
 use fs_vault_service::fakes::{FakeCatalog, FixedLife, HandClock, MemoryEntries};
-use fs_vault_service::{Flaws, ServeFlaw, ServedRoot};
+use fs_vault_service::{Flaws, ProgramFile, ServeFlaw, ServedRoot};
 
 pub const START: i64 = 1_800_000_000_000;
 pub const LIFE_SECONDS: u64 = 30;
@@ -45,6 +45,7 @@ impl Served {
             Rc::new(FixedLife(LIFE_SECONDS)),
             Rc::new(self.clock.clone()),
             VaultSettings::standard(),
+            Some(ProgramFile::new("module:broadcast").unwrap()),
             self.flaws,
         ))
     }

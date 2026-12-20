@@ -22,6 +22,8 @@ pub enum ServeFlaw {
     CallerRunsWithKept,
     /// The root of a connection serves a value method itself (`list` answers an empty list instead of `no-access`).
     ValueMethodOnRoot,
+    /// The hygiene screen of `introduce` removed: a stranger program file is not refused early (K2).
+    HygieneSkipped,
 }
 
 /// Pattern: Null Object - the switch the service asks; `ServeFlaw::None` in every service build.

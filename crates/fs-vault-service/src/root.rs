@@ -19,7 +19,9 @@ use fs_vault::{Refusal, VaultCore};
 
 use crate::catalog::CatalogLook;
 use crate::flaw::{Flaws, ServeFlaw};
+use crate::hygiene::screen_seen;
 use crate::life::PermitLife;
+use crate::program_file::ProgramFile;
 use crate::served::{ServedAccess, Shared};
 
 /// Pattern: Parameter Object - the spec of an introduction as the wire carries it (text at the outer edge, parsed once).
@@ -62,12 +64,14 @@ pub struct ServedRoot {
     shared: Shared,
     catalog: Rc<dyn CatalogLook>,
     edge: SpecEdge,
+    /// What hygiene saw of the program file on the other end, looked at ONCE when the connection came (K2); `None` = a stranger.
+    seen: Option<ProgramFile>,
     /// The one door of this connection is spent as soon as `introduce` is called, whatever it answers.
     spent: Cell<bool>,
 }
 
 impl ServedRoot {
-    /// A new connection over the vault.
+    /// A new connection over the vault; `seen` is what hygiene saw of the peer's program file (`None` = a stranger, refused).
     #[must_use]
     pub fn new(
         core: Rc<VaultCore>,
@@ -75,8 +79,9 @@ impl ServedRoot {
         life: Rc<dyn PermitLife>,
         clock: Rc<dyn StampClock>,
         settings: &VaultSettings,
+        seen: Option<ProgramFile>,
     ) -> Self {
-        Self::with_flaws(core, catalog, life, clock, settings, Flaws::default())
+        Self::with_flaws(core, catalog, life, clock, settings, seen, Flaws::default())
     }
 
     /// The same with the switch of the flaws (tests).
@@ -87,6 +92,7 @@ impl ServedRoot {
         life: Rc<dyn PermitLife>,
         clock: Rc<dyn StampClock>,
         settings: &VaultSettings,
+        seen: Option<ProgramFile>,
         flaws: Flaws,
     ) -> Self {
         Self {
@@ -98,6 +104,7 @@ impl ServedRoot {
             },
             catalog,
             edge: SpecEdge::standard(settings),
+            seen,
             spent: Cell::new(false),
         }
     }
@@ -136,7 +143,13 @@ impl VaultRoot for ServedRoot {
         let resolved = if again {
             Err(Refusal::NotAllowed)
         } else {
-            self.resolve(access.clone())
+            let found = self.resolve(access.clone());
+            if self.shared.flaws.has(ServeFlaw::HygieneSkipped) {
+                found
+            } else {
+                // K2: a stranger program file is refused early; a clean one changes nothing (hygiene never grants).
+                screen_seen(&self.seen, found.as_ref().map(|_| ()).map_err(|r| *r)).and(found)
+            }
         };
         let noted = resolved.as_ref().map(|_| ()).map_err(|r| *r);
         // The line is written for the access the caller NAMED (its door name), granted or refused.
