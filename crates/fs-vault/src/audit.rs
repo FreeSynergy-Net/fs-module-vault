@@ -53,6 +53,12 @@ pub enum Action {
     ProofOsPresence,
     /// How the vault itself is opened was changed (a new password).
     ChangeWay,
+    /// The receiving module's door took a typed secret (pending -> usable).
+    ClaimInput,
+    /// The dialog gave a typed secret up before it was claimed (wiped).
+    CancelInput,
+    /// A typed secret nobody claimed in time was wiped.
+    ExpireInput,
 }
 
 impl Action {
@@ -80,6 +86,9 @@ impl Action {
             Self::ProofPassphrase => "proof-passphrase",
             Self::ProofOsPresence => "proof-os-presence",
             Self::ChangeWay => "change-way",
+            Self::ClaimInput => "claim-input",
+            Self::CancelInput => "cancel-input",
+            Self::ExpireInput => "expire-input",
         }
     }
 }

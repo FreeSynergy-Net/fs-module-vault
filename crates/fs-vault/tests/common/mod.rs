@@ -97,6 +97,18 @@ pub fn clock() -> Clock {
     Clock::system()
 }
 
+impl Env {
+    /// The stored state of one entry, read from the file (not through the core).
+    pub async fn store_meta(&self, id: fs_types::SecretId) -> Option<fs_vault::EntryState> {
+        use fs_vault::EntryRepository as _;
+        V5Entries::new(self.store.clone(), self.seal.clone())
+            .meta(id)
+            .await
+            .unwrap()
+            .map(|m| m.state)
+    }
+}
+
 pub struct Env {
     pub core: VaultCore,
     pub audit: RecordingAudit,

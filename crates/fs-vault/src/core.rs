@@ -41,6 +41,10 @@ pub struct VaultCore {
     _start_lock: Option<StartLock>,
     /// The one act "change how the vault is opened"; `None` = that verb is not offered (refused as unsupported).
     pub(crate) way: Option<std::sync::Arc<dyn crate::WayChanger>>,
+    /// The typed secrets that wait for the door of their module: IN MEMORY ONLY (never in the file), so a restart loses them.
+    pub(crate) waiting: crate::core_input::WaitingTable,
+    /// How long such a secret waits before it is wiped, in milliseconds (never more than the ceiling in code).
+    pub(crate) pending_life: Cell<i64>,
 }
 
 impl VaultCore {
@@ -103,6 +107,8 @@ impl VaultCore {
             serial: tokio::sync::Mutex::new(()),
             _start_lock: start_lock,
             way: None,
+            waiting: crate::core_input::WaitingTable::default(),
+            pending_life: Cell::new(crate::core_input::PENDING_LIFE_CEILING_MILLIS),
         }
     }
 
@@ -193,18 +199,13 @@ impl VaultCore {
         }
     }
 
-    async fn create(
-        &self,
-        action: Action,
-        door: &AccessKind,
-        new: NewEntry,
-        value: Value,
-    ) -> Result<SecretId, VaultError> {
+    /// The metadata of a new entry: a new id, mine, active, no consent yet.
+    pub(crate) fn fresh_meta(&self, new: NewEntry) -> Result<EntryMeta, VaultError> {
         let id = SecretId::new(
             new_id(self.clock.now())
                 .map_err(|e| VaultError::Repo(RepoError::Store(e.to_string())))?,
         );
-        let meta = EntryMeta {
+        Ok(EntryMeta {
             id,
             kind: new.kind,
             label: new.label,
@@ -214,7 +215,18 @@ impl VaultCore {
             created: self.now(),
             rotated: None,
             shown: false,
-        };
+        })
+    }
+
+    async fn create(
+        &self,
+        action: Action,
+        door: &AccessKind,
+        new: NewEntry,
+        value: Value,
+    ) -> Result<SecretId, VaultError> {
+        let meta = self.fresh_meta(new)?;
+        let id = meta.id;
         let decision = action.power().map_or(Err(Refusal::NotAllowed), |p| {
             rule_on(
                 p,
