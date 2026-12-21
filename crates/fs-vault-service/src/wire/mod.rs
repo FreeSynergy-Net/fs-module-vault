@@ -19,6 +19,6 @@ pub mod root;
 pub mod run;
 pub mod stamp;
 
-pub use connection::{Connections, Wiring};
+pub use connection::{Connections, Wiring, keep_inputs_fresh};
 pub use root::WireRoot;
 pub use run::{run_service, serve_until};

@@ -45,6 +45,8 @@ pub struct VaultCore {
     pub(crate) waiting: crate::core_input::WaitingTable,
     /// How long such a secret waits before it is wiped, in milliseconds (never more than the ceiling in code).
     pub(crate) pending_life: Cell<i64>,
+    /// How many typed secrets one typing door may have waiting.
+    pub(crate) pending_cap: Cell<usize>,
 }
 
 impl VaultCore {
@@ -109,6 +111,7 @@ impl VaultCore {
             way: None,
             waiting: crate::core_input::WaitingTable::default(),
             pending_life: Cell::new(crate::core_input::PENDING_LIFE_CEILING_MILLIS),
+            pending_cap: Cell::new(8),
         }
     }
 

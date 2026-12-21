@@ -154,3 +154,24 @@ async fn a_waiting_secret_is_never_in_the_file_so_a_restart_loses_it() {
         Some(Refusal::NotFound)
     );
 }
+
+#[tokio::test]
+async fn one_typing_door_may_not_pile_up_waiting_secrets() {
+    let mut e = env().await;
+    let core = std::mem::replace(&mut e.core, env().await.core);
+    e.core = core.with_pending_cap(2);
+    typed(&e).await;
+    typed(&e).await;
+    let third = e
+        .core
+        .input_for(&plain_field(), new_entry(), secret(b"x"), target())
+        .await;
+    assert_eq!(why(&third), Some(Refusal::NotAllowed));
+    // another typing door has its own room, and a claim frees a place
+    assert!(
+        e.core
+            .input_for(&door(), new_entry(), secret(b"y"), target())
+            .await
+            .is_ok()
+    );
+}

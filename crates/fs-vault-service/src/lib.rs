@@ -57,4 +57,4 @@ pub use program_file::{ProgramFile, ProgramLayout};
 pub use root::{ServedRoot, SpecEdge, WireSpec};
 pub use served::ServedAccess;
 pub use start::{Composition, ManagementKit, VaultFile, open_connections};
-pub use wire::{Connections, WireRoot, Wiring, serve_until};
+pub use wire::{Connections, WireRoot, Wiring, keep_inputs_fresh, serve_until};
