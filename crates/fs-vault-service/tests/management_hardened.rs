@@ -57,6 +57,16 @@ async fn management_exists_over_a_way_that_proves_knowledge_and_not_over_one_tha
     .unwrap();
     // Where the system can harden the process (Linux today) the passphrase way has management; where it cannot (Windows until its
     // hardening exists) management is ABSENT, never open.
+    #[cfg(target_os = "linux")]
+    assert!(
+        is_hardened(),
+        "Linux hardening works, so management must be PRESENT here"
+    );
+    #[cfg(windows)]
+    assert!(
+        !made.has_management(),
+        "Windows has no hardening yet: management is ABSENT"
+    );
     assert_eq!(
         made.has_management(),
         is_hardened(),
