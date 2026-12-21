@@ -1,5 +1,7 @@
 #![allow(dead_code)]
+use fs_vault::Verb;
 use fs_vault::testing::TestUnsealer;
+use fs_vault::testing::spent;
 use fs_vault_envelope::NoPerson;
 use std::sync::Arc;
 
@@ -68,9 +70,19 @@ pub fn kinds() -> AccessKinds {
 }
 /// The person agrees to the runner (what the person's own surface does with the management field).
 pub async fn agree(core: &VaultCore, id: fs_types::SecretId) {
-    core.allow(&door(), id, &runner().name().unwrap().clone())
-        .await
-        .unwrap();
+    core.allow(
+        &door(),
+        id,
+        &runner().name().unwrap().clone(),
+        spent(
+            Verb::Allow,
+            id,
+            &door(),
+            Some(&runner().name().unwrap().clone()),
+        ),
+    )
+    .await
+    .unwrap();
 }
 pub fn new_entry() -> NewEntry {
     NewEntry {

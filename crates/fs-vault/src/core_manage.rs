@@ -8,6 +8,7 @@ use crate::audit::Action;
 use crate::core::VaultCore;
 use crate::door::{AccessKind, AccessName};
 use crate::meta::EntryMeta;
+use crate::proof::{Spent, Verb};
 use crate::refusal::Refusal;
 use crate::repository::Value;
 use crate::state::{EntryState, Step};
@@ -24,20 +25,78 @@ impl VaultCore {
         door: &AccessKind,
         id: SecretId,
         step: Step,
+        proof: Option<(&Spent, Verb)>,
     ) -> Result<(), VaultError> {
-        self.guarded(a, door, id, None, |m| then(m, step))
-            .await
-            .map(|_| ())
+        // The proof is checked inside the decision, so a wrong or missing proof is told in the audit line like any refusal.
+        let rule = |m: &EntryMeta| {
+            if let Some((spent, verb)) = proof {
+                spent.check(verb, id, door.name())?;
+            }
+            then(m, step)
+        };
+        self.guarded(a, door, id, None, rule).await.map(|_| ())
+    }
+
+    /// The door's and the entry's answer for `verb` WITHOUT any line and any change: what a prompt is worth asking about. The meta
+    /// comes back (the label the person is shown) only when the verb would be accepted by the rules of the door.
+    ///
+    /// # Errors
+    /// [`VaultError`] with the same refusal the verb itself would give for the door and the entry (before a proof is looked at).
+    pub async fn preview(
+        &self,
+        verb: Verb,
+        door: &AccessKind,
+        id: SecretId,
+    ) -> Result<EntryMeta, VaultError> {
+        let action = match verb {
+            Verb::Allow => Action::Allow,
+            Verb::Forget => Action::Forget,
+            Verb::Rotate => Action::Rotate,
+            Verb::Disable => Action::Disable,
+            Verb::Enable => Action::Enable,
+            Verb::ChangeWay | Verb::ShowOnce => {
+                return Err(VaultError::Refused(Refusal::Unsupported));
+            }
+        };
+        let meta = self.repo.meta(id).await?;
+        let step = |m: &EntryMeta| match verb {
+            Verb::Allow => match m.state {
+                EntryState::Forgotten => Err(Refusal::Forgotten),
+                _ => Ok(()),
+            },
+            Verb::Forget => then(m, Step::Forget),
+            Verb::Rotate => then(m, Step::Rotate),
+            Verb::Disable => then(m, Step::Disable),
+            _ => then(m, Step::Enable),
+        };
+        let decision = if self.locked.get() {
+            Err(Refusal::Locked)
+        } else {
+            self.decide(action, door, meta.as_ref(), step)
+        };
+        decision.map_err(VaultError::Refused)?;
+        meta.ok_or(VaultError::Refused(Refusal::NotFound))
     }
 
     /// Switch off.
     ///
     /// # Errors
     /// [`VaultError`].
-    pub async fn disable(&self, door: &AccessKind, id: SecretId) -> Result<(), VaultError> {
+    pub async fn disable(
+        &self,
+        door: &AccessKind,
+        id: SecretId,
+        proof: Spent,
+    ) -> Result<(), VaultError> {
         let _turn = self.turn().await;
-        self.simple(Action::Disable, door, id, Step::Disable)
-            .await?;
+        self.simple(
+            Action::Disable,
+            door,
+            id,
+            Step::Disable,
+            Some((&proof, Verb::Disable)),
+        )
+        .await?;
         Ok(self.repo.set_state(id, EntryState::Disabled).await?)
     }
 
@@ -45,9 +104,21 @@ impl VaultCore {
     ///
     /// # Errors
     /// [`VaultError`].
-    pub async fn enable(&self, door: &AccessKind, id: SecretId) -> Result<(), VaultError> {
+    pub async fn enable(
+        &self,
+        door: &AccessKind,
+        id: SecretId,
+        proof: Spent,
+    ) -> Result<(), VaultError> {
         let _turn = self.turn().await;
-        self.simple(Action::Enable, door, id, Step::Enable).await?;
+        self.simple(
+            Action::Enable,
+            door,
+            id,
+            Step::Enable,
+            Some((&proof, Verb::Enable)),
+        )
+        .await?;
         Ok(self.repo.set_state(id, EntryState::Active).await?)
     }
 
@@ -55,9 +126,21 @@ impl VaultCore {
     ///
     /// # Errors
     /// [`VaultError`].
-    pub async fn rotate(&self, door: &AccessKind, id: SecretId) -> Result<(), VaultError> {
+    pub async fn rotate(
+        &self,
+        door: &AccessKind,
+        id: SecretId,
+        proof: Spent,
+    ) -> Result<(), VaultError> {
         let _turn = self.turn().await;
-        self.simple(Action::Rotate, door, id, Step::Rotate).await?;
+        self.simple(
+            Action::Rotate,
+            door,
+            id,
+            Step::Rotate,
+            Some((&proof, Verb::Rotate)),
+        )
+        .await?;
         Ok(self.repo.set_state(id, EntryState::Rotating).await?)
     }
 
@@ -99,7 +182,7 @@ impl VaultCore {
     /// [`VaultError`].
     pub async fn cancel_rotate(&self, door: &AccessKind, id: SecretId) -> Result<(), VaultError> {
         let _turn = self.turn().await;
-        self.simple(Action::CancelRotate, door, id, Step::CancelRotate)
+        self.simple(Action::CancelRotate, door, id, Step::CancelRotate, None)
             .await?;
         Ok(self.repo.drop_pending(id).await?)
     }
@@ -108,11 +191,18 @@ impl VaultCore {
     ///
     /// # Errors
     /// [`VaultError`].
-    pub async fn forget(&self, door: &AccessKind, id: SecretId) -> Result<(), VaultError> {
+    pub async fn forget(
+        &self,
+        door: &AccessKind,
+        id: SecretId,
+        proof: Spent,
+    ) -> Result<(), VaultError> {
         let _turn = self.turn().await;
-        let meta = self
-            .guarded(Action::Forget, door, id, None, |m| then(m, Step::Forget))
-            .await?;
+        let rule = |m: &EntryMeta| {
+            proof.check(Verb::Forget, id, door.name())?;
+            then(m, Step::Forget)
+        };
+        let meta = self.guarded(Action::Forget, door, id, None, rule).await?;
         if meta.state == EntryState::Forgotten {
             return Ok(());
         }
@@ -131,14 +221,18 @@ impl VaultCore {
         door: &AccessKind,
         id: SecretId,
         name: &AccessName,
+        proof: Spent,
     ) -> Result<(), VaultError> {
         let _turn = self.turn().await;
-        let meta = self
-            .guarded(Action::Allow, door, id, None, |m| match m.state {
+        // The proof names the door that is GIVEN consent: a yes for door X is no yes for door Y.
+        let rule = |m: &EntryMeta| {
+            proof.check(Verb::Allow, id, Some(name))?;
+            match m.state {
                 EntryState::Forgotten => Err(Refusal::Forgotten),
                 _ => Ok(()),
-            })
-            .await?;
+            }
+        };
+        let meta = self.guarded(Action::Allow, door, id, None, rule).await?;
         if meta.allowed.contains(name) {
             return Ok(());
         }

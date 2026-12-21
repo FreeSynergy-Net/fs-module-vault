@@ -1,6 +1,8 @@
 mod common;
 use common::*;
+use fs_vault::Verb;
 use fs_vault::store_v5::V5Entries;
+use fs_vault::testing::spent;
 use fs_vault::{Action, EntryRepository, Purpose, Refusal, VaultError};
 
 #[tokio::test]
@@ -23,11 +25,15 @@ async fn audit_down_means_the_action_did_not_happen() {
     agree(&e.core, id).await;
     *e.audit.fail.borrow_mut() = true;
     assert!(matches!(
-        e.core.disable(&door(), id).await,
+        e.core
+            .disable(&door(), id, spent(Verb::Disable, id, &door(), None))
+            .await,
         Err(VaultError::Audit(_))
     ));
     assert!(matches!(
-        e.core.forget(&door(), id).await,
+        e.core
+            .forget(&door(), id, spent(Verb::Forget, id, &door(), None))
+            .await,
         Err(VaultError::Audit(_))
     ));
     assert!(matches!(

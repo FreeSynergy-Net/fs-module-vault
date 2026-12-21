@@ -1,6 +1,8 @@
 mod common;
 use common::*;
+use fs_vault::Verb;
 use fs_vault::store_v5::V5Entries;
+use fs_vault::testing::spent;
 use fs_vault::{EntryRepository, EntryState, Purpose, Refusal, VaultError};
 
 fn p(s: &str) -> Purpose {
@@ -24,7 +26,10 @@ async fn generate_value_rotate_submit_confirm_forget() {
     agree(&e.core, id).await;
     let first = read(&e, id).await;
     assert_eq!(first.len(), 32);
-    e.core.rotate(&door(), id).await.unwrap();
+    e.core
+        .rotate(&door(), id, spent(Verb::Rotate, id, &door(), None))
+        .await
+        .unwrap();
     assert_eq!(
         refused(e.core.lease(&runner(), id, p("test.read")).await),
         Refusal::NotAllowed
@@ -43,7 +48,10 @@ async fn generate_value_rotate_submit_confirm_forget() {
     let m = e.core.meta(&door(), id).await.unwrap();
     assert_eq!(m.state, EntryState::Active);
     assert!(m.rotated.is_some());
-    e.core.forget(&door(), id).await.unwrap();
+    e.core
+        .forget(&door(), id, spent(Verb::Forget, id, &door(), None))
+        .await
+        .unwrap();
     assert_eq!(
         refused(e.core.lease(&runner(), id, p("test.read")).await),
         Refusal::NotAllowed,
@@ -53,7 +61,10 @@ async fn generate_value_rotate_submit_confirm_forget() {
         e.core.meta(&door(), id).await.unwrap().state,
         EntryState::Forgotten
     );
-    e.core.forget(&door(), id).await.unwrap();
+    e.core
+        .forget(&door(), id, spent(Verb::Forget, id, &door(), None))
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -65,7 +76,10 @@ async fn cancel_rotate_wipes_the_new_value_and_keeps_the_old() {
         .await
         .unwrap();
     agree(&e.core, id).await;
-    e.core.rotate(&door(), id).await.unwrap();
+    e.core
+        .rotate(&door(), id, spent(Verb::Rotate, id, &door(), None))
+        .await
+        .unwrap();
     e.core
         .submit(&door(), id, secret(b"new-value"))
         .await
@@ -90,9 +104,15 @@ async fn wipe_leaves_neither_value_nor_pending() {
         .await
         .unwrap();
     agree(&e.core, id).await;
-    e.core.rotate(&door(), id).await.unwrap();
+    e.core
+        .rotate(&door(), id, spent(Verb::Rotate, id, &door(), None))
+        .await
+        .unwrap();
     e.core.submit(&door(), id, secret(b"v2")).await.unwrap();
-    e.core.forget(&door(), id).await.unwrap();
+    e.core
+        .forget(&door(), id, spent(Verb::Forget, id, &door(), None))
+        .await
+        .unwrap();
     let repo = V5Entries::new(e.store.clone(), e.seal.clone());
     assert!(repo.value(id).await.unwrap().is_none());
     assert!(!repo.has_pending(id).await.unwrap());
@@ -112,13 +132,19 @@ async fn disable_between_lease_and_material_gives_nothing() {
         .unwrap();
     agree(&e.core, id).await;
     let l = e.core.lease(&runner(), id, p("test.read")).await.unwrap();
-    e.core.disable(&door(), id).await.unwrap();
+    e.core
+        .disable(&door(), id, spent(Verb::Disable, id, &door(), None))
+        .await
+        .unwrap();
     assert_eq!(
         refused(e.core.material(&l).await),
         Refusal::NotAllowed,
         "a disabled entry is hidden from the door"
     );
-    e.core.enable(&door(), id).await.unwrap();
+    e.core
+        .enable(&door(), id, spent(Verb::Enable, id, &door(), None))
+        .await
+        .unwrap();
     assert!(e.core.material(&l).await.is_ok());
 }
 
@@ -136,7 +162,11 @@ async fn who_may_what() {
         Refusal::NotYet
     );
     assert_eq!(
-        refused(e.core.disable(&runner(), id).await),
+        refused(
+            e.core
+                .disable(&runner(), id, spent(Verb::Disable, id, &runner(), None))
+                .await
+        ),
         Refusal::NotAllowed
     );
     assert_eq!(

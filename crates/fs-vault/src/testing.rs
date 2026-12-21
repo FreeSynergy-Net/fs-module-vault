@@ -138,3 +138,24 @@ impl fs_vault_envelope::Unsealer for TestUnsealer {
             .ok_or(fs_vault_envelope::UnsealRefusal::Refused)
     }
 }
+
+/// A proof that counted for `verb` on `id`: for `target` (the door given consent) when there is one, else for the asking `door`. Only for
+/// tests of the core, which do not ask a person.
+///
+/// A door without a name gets a made-up name here (it is refused before any proof matters).
+///
+/// # Panics
+/// Never: the made-up name is a valid door name.
+#[must_use]
+pub fn spent(
+    verb: crate::Verb,
+    id: fs_types::SecretId,
+    door: &crate::AccessKind,
+    target: Option<&crate::AccessName>,
+) -> crate::Spent {
+    let name = target
+        .or_else(|| door.name())
+        .cloned()
+        .unwrap_or_else(|| crate::consent_name("runner:no-door").expect("a valid door name"));
+    crate::Spent::for_tests(verb, id, name)
+}

@@ -6,8 +6,12 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use super::challenge::{At, Challenge, ChallengeId};
+use fs_types::SecretId;
+
+use super::challenge::{At, Challenge, ChallengeId, Verb};
 use super::kind::{PresenceProof, ProofKind};
+use crate::door::AccessName;
+use crate::refusal::Refusal;
 
 /// Why a proof did not count; a stable word, never a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +84,47 @@ pub fn ask(proof: &dyn PresenceProof, challenge: &Challenge) -> Option<Proved> {
     })
 }
 
+/// A proof that counted and is used up: the capability of ONE action (this verb on this entry for this door). Its fields are private and
+/// only [`Ledger::consume`] makes one, so no code can make a proof up; the vault's own verbs take it by value, so it is spent by the
+/// action it was given for and cannot be used twice.
+///
+/// ```compile_fail
+/// use fs_vault::Spent;
+/// fn forge() -> Spent { Spent { verb: fs_vault::Verb::Allow } }
+/// ```
+#[derive(Debug, PartialEq, Eq)]
+pub struct Spent {
+    verb: Verb,
+    entry: SecretId,
+    door: AccessName,
+}
+
+impl Spent {
+    /// Whether this proof was given for exactly `verb` on `entry` for `door`.
+    ///
+    /// # Errors
+    /// `NotYet`: the person has not proved presence for this action.
+    pub(crate) fn check(
+        &self,
+        verb: Verb,
+        entry: SecretId,
+        door: Option<&AccessName>,
+    ) -> Result<(), Refusal> {
+        if self.verb == verb && self.entry == entry && door == Some(&self.door) {
+            Ok(())
+        } else {
+            Err(Refusal::NotYet)
+        }
+    }
+
+    /// A proof for tests of the core (never in a service build).
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn for_tests(verb: Verb, entry: SecretId, door: AccessName) -> Self {
+        Self { verb, entry, door }
+    }
+}
+
 /// The one rule a ledger under test breaks on purpose (a mutant every row of the kit must catch); only the feature `testing` can switch
 /// one on, so it is `None` in every service build.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -147,7 +192,7 @@ impl Ledger {
         }
     }
 
-    /// Does `proved` count for `asked` at `now`? If yes, it is used up.
+    /// Does `proved` count for `asked` at `now`? If yes, it is used up and the [`Spent`] of the action comes back.
     ///
     /// # Errors
     /// [`ProofRefusal`].
@@ -156,9 +201,14 @@ impl Ledger {
         asked: &Challenge,
         proved: Option<&Proved>,
         now: At,
-    ) -> Result<(), ProofRefusal> {
+    ) -> Result<Spent, ProofRefusal> {
+        let spent = || Spent {
+            verb: asked.verb,
+            entry: asked.entry,
+            door: asked.door.clone(),
+        };
         if self.flawed(LedgerFlaw::GrantsWithoutProof) {
-            return Ok(());
+            return Ok(spent());
         }
         let given = &proved.ok_or(ProofRefusal::NoProof)?.challenge;
         if given.id != asked.id {
@@ -190,6 +240,6 @@ impl Ledger {
         {
             return Err(ProofRefusal::Replayed);
         }
-        Ok(())
+        Ok(spent())
     }
 }

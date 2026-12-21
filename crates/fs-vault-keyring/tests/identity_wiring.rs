@@ -10,7 +10,9 @@ use std::sync::Mutex;
 
 use fs_objects::v5::{Clock, Store};
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
+use fs_vault::Verb;
 use fs_vault::rules_kit::{manager, runner};
+use fs_vault::testing::spent;
 use fs_vault::testing::{MemoryKeySource, TestUnsealer};
 use fs_vault::{
     KeyAccount, Kind, Label, NewEntry, OpenError, Purpose, ValueSeal, VaultCore, open_or_init,
@@ -82,7 +84,14 @@ async fn put(
         .await
         .unwrap();
     let name = runner("fs-module-broadcast").name().unwrap().clone();
-    core.allow(&manager(), id, &name).await.unwrap();
+    core.allow(
+        &manager(),
+        id,
+        &name,
+        spent(Verb::Allow, id, &manager(), Some(&name)),
+    )
+    .await
+    .unwrap();
     id
 }
 

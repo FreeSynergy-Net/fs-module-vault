@@ -11,6 +11,6 @@ mod words;
 
 pub use challenge::{At, Challenge, ChallengeId, ConnectionId, Verb};
 pub use kind::{PresenceProof, ProofKind};
-pub use ledger::{Ledger, LedgerFlaw, ProofRefusal, Proved, ask};
+pub use ledger::{Ledger, LedgerFlaw, ProofRefusal, Proved, Spent, ask};
 pub use passphrase::{NoPasswordProof, PassphraseProof};
 pub use words::{ChallengeWords, TemplateWords};

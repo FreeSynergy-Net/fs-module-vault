@@ -209,3 +209,44 @@ impl fs_vault::PresenceProof for ScriptedProof {
         self.0
     }
 }
+
+/// Pattern: Fake - a proof of presence that takes `delay` to answer and counts how often the person was asked.
+#[derive(Debug)]
+pub struct SlowProof {
+    /// What the person answers.
+    pub answer: bool,
+    /// How long the person takes.
+    pub delay: std::time::Duration,
+    /// How many times the person was asked.
+    pub asked: std::sync::atomic::AtomicUsize,
+}
+
+impl SlowProof {
+    /// A person who answers `answer` after `delay`.
+    #[must_use]
+    pub fn new(answer: bool, delay: std::time::Duration) -> Self {
+        Self {
+            answer,
+            delay,
+            asked: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+
+    /// How many times the person was asked so far.
+    #[must_use]
+    pub fn times_asked(&self) -> usize {
+        self.asked.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl fs_vault::PresenceProof for SlowProof {
+    fn kind(&self) -> fs_vault::ProofKind {
+        fs_vault::ProofKind::Passphrase
+    }
+
+    fn prove(&self, _challenge: &fs_vault::Challenge) -> bool {
+        self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        std::thread::sleep(self.delay);
+        self.answer
+    }
+}

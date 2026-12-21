@@ -1,5 +1,7 @@
 mod common;
 use common::*;
+use fs_vault::Verb;
+use fs_vault::testing::spent;
 use fs_vault::{Purpose, VaultError};
 
 fn hex_of(b: &[u8]) -> String {
@@ -36,7 +38,10 @@ async fn the_canary_is_nowhere_but_in_the_value_row() {
         .await
         .unwrap();
     agree(&e.core, id).await;
-    e.core.rotate(&door(), id).await.unwrap();
+    e.core
+        .rotate(&door(), id, spent(Verb::Rotate, id, &door(), None))
+        .await
+        .unwrap();
     e.core.submit(&door(), id, secret(CANARY)).await.unwrap();
     e.core.confirm(&door(), id).await.unwrap();
     let l = e

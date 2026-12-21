@@ -6,9 +6,11 @@ use std::rc::Rc;
 use async_trait::async_trait;
 use common::*;
 use fs_types::{SecretId, Utc};
+use fs_vault::Verb;
 use fs_vault::repository::{RepoError, Value};
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::RecordingAudit;
+use fs_vault::testing::spent;
 use fs_vault::{
     AccessName, EntryMeta, EntryRepository, EntryState, Purpose, Refusal, VaultCore, VaultError,
 };
@@ -110,9 +112,19 @@ async fn forget_and_disable_overlapping_always_end_forgotten() {
         agree(&r.core, id).await;
         let peer = door();
         let (a, b) = if forget_first {
-            tokio::join!(r.core.forget(&peer, id), r.core.disable(&peer, id))
+            tokio::join!(
+                r.core
+                    .forget(&peer, id, spent(Verb::Forget, id, &peer, None)),
+                r.core
+                    .disable(&peer, id, spent(Verb::Disable, id, &peer, None))
+            )
         } else {
-            let (b, a) = tokio::join!(r.core.disable(&peer, id), r.core.forget(&peer, id));
+            let (b, a) = tokio::join!(
+                r.core
+                    .disable(&peer, id, spent(Verb::Disable, id, &peer, None)),
+                r.core
+                    .forget(&peer, id, spent(Verb::Forget, id, &peer, None))
+            );
             (a, b)
         };
         assert!(a.is_ok(), "forget: {a:?}");
@@ -145,7 +157,11 @@ async fn disable_between_check_and_value_cannot_slip_in() {
         .await
         .unwrap();
     let peer = door();
-    let (m, d) = tokio::join!(r.core.material(&lease), r.core.disable(&peer, id));
+    let (m, d) = tokio::join!(
+        r.core.material(&lease),
+        r.core
+            .disable(&peer, id, spent(Verb::Disable, id, &peer, None))
+    );
     d.unwrap();
     // the value is handed out only while the entry is still Active ...
     assert!(m.is_ok());

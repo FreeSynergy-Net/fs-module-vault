@@ -5,6 +5,7 @@
 //! Pattern: Abstract Factory (`ServiceFixture` is the `VaultFixture` of the service under test).
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use fs_kernel_interfaces::vault::conformance::{OpenVault, VaultFixture, VaultWorld};
 use fs_kernel_interfaces::vault::{VaultRoot, VaultSettings};
@@ -16,7 +17,9 @@ use fs_vault::{
     ConnectionId, DoorRules, EntryMeta, EntryRepository, EntryState, Kind, Label, VaultCore,
 };
 use fs_vault_service::fakes::{FakeCatalog, FixedLife, HandClock, MemoryEntries, ScriptedProof};
-use fs_vault_service::{Flaws, FreshProof, ProgramFile, ServeFlaw, ServedRoot};
+use fs_vault_service::{
+    ConsentLimits, Flaws, FreshProof, Hardened, ProgramFile, ServeFlaw, ServedRoot,
+};
 
 pub const START: i64 = 1_800_000_000_000;
 pub const LIFE_SECONDS: u64 = 30;
@@ -45,12 +48,11 @@ impl Served {
         // wire_serve.rs and in the keyring crate).
         let consent = FreshProof::new(
             self.core.clone(),
-            Box::new(ScriptedProof(true)),
-            60_000,
+            Arc::new(ScriptedProof(true)),
+            ConsentLimits::standard(),
             Rc::new(self.clock.clone()),
-            true,
-        )
-        .unwrap();
+            Hardened::for_tests(),
+        );
         Rc::new(
             ServedRoot::with_flaws(
                 self.core.clone(),

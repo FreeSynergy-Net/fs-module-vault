@@ -18,7 +18,7 @@ use fs_kernel_interfaces::vault::{
     Purpose, SecretField, StampClock, VaultAccess, VaultAction, VaultDenied,
 };
 use fs_types::{Secret as WireSecret, SecretId as WireId};
-use fs_vault::{ConnectionId, VaultCore, Verb};
+use fs_vault::{ConnectionId, Spent, VaultCore, Verb};
 
 use crate::bridge;
 use crate::consent::{Consent, Wanted};
@@ -73,17 +73,18 @@ impl ServedAccess {
     }
 
     /// A fresh proof of presence for `verb` on the entry `id`: the person sees the verb, the entry label and `door` (the door that is
-    /// given consent for `allow`, else the door that asks). Nothing is asked of a door the vault would refuse anyway (`meta` first).
+    /// given consent for `allow`, else the door that asks). The door's own right for the verb is checked FIRST (a dry run, no line, no
+    /// change), so a door the vault would refuse never makes the person type the password.
     async fn confirmed(
         &self,
         verb: Verb,
         id: &WireId,
         door: Option<&AccessName>,
-    ) -> Result<(), VaultDenied> {
+    ) -> Result<Spent, VaultDenied> {
         let meta = self
             .shared
             .core
-            .meta(&self.access, bridge::id_in(id))
+            .preview(verb, &self.access, bridge::id_in(id))
             .await
             .map_err(|e| bridge::denied(&e))?;
         let door = door
@@ -179,9 +180,9 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn rotate(&self, id: &WireId, _: &Stamped) -> Result<SecretField, VaultDenied> {
-        self.confirmed(Verb::Rotate, id, None).await?;
+        let proof = self.confirmed(Verb::Rotate, id, None).await?;
         let core = &self.shared.core;
-        core.rotate(&self.access, bridge::id_in(id))
+        core.rotate(&self.access, bridge::id_in(id), proof)
             .await
             .map_err(|e| bridge::denied(&e))?;
         Ok(SecretField::from_sink(Box::new(RotateSink::new(
@@ -202,31 +203,31 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn disable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
-        self.confirmed(Verb::Disable, id, None).await?;
+        let proof = self.confirmed(Verb::Disable, id, None).await?;
         let done = self
             .shared
             .core
-            .disable(&self.access, bridge::id_in(id))
+            .disable(&self.access, bridge::id_in(id), proof)
             .await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn enable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
-        self.confirmed(Verb::Enable, id, None).await?;
+        let proof = self.confirmed(Verb::Enable, id, None).await?;
         let done = self
             .shared
             .core
-            .enable(&self.access, bridge::id_in(id))
+            .enable(&self.access, bridge::id_in(id), proof)
             .await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn forget(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
-        self.confirmed(Verb::Forget, id, None).await?;
+        let proof = self.confirmed(Verb::Forget, id, None).await?;
         let done = self
             .shared
             .core
-            .forget(&self.access, bridge::id_in(id))
+            .forget(&self.access, bridge::id_in(id), proof)
             .await;
         done.map_err(|e| bridge::denied(&e))
     }
@@ -257,11 +258,11 @@ impl VaultAccess for ServedAccess {
         access: &AccessName,
         _: &Stamped,
     ) -> Result<(), VaultDenied> {
-        self.confirmed(Verb::Allow, id, Some(access)).await?;
+        let proof = self.confirmed(Verb::Allow, id, Some(access)).await?;
         let done = self
             .shared
             .core
-            .allow(&self.access, bridge::id_in(id), access)
+            .allow(&self.access, bridge::id_in(id), access, proof)
             .await;
         done.map_err(|e| bridge::denied(&e))
     }

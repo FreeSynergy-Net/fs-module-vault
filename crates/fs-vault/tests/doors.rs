@@ -1,6 +1,8 @@
 //! Doors at the core: a door is given, consent is the person's own, and a not-yet shows nothing to the asker.
 mod common;
 use common::*;
+use fs_vault::Verb;
+use fs_vault::testing::spent;
 use fs_vault::{Kind, Label, NewEntry, Purpose, Refusal, VaultError, consent_name, no_door};
 
 fn refused<T: std::fmt::Debug>(r: Result<T, VaultError>) -> Refusal {
@@ -30,10 +32,21 @@ async fn no_door_does_nothing_at_all() {
         refused(e.core.generate(&n, new_entry()).await),
         Refusal::NotAllowed
     );
-    assert_eq!(refused(e.core.disable(&n, id).await), Refusal::NotAllowed);
+    assert_eq!(
+        refused(
+            e.core
+                .disable(&n, id, spent(Verb::Disable, id, &n, None))
+                .await
+        ),
+        Refusal::NotAllowed
+    );
     let name = consent_name("runner:fs-module-broadcast").unwrap();
     assert_eq!(
-        refused(e.core.allow(&n, id, &name).await),
+        refused(
+            e.core
+                .allow(&n, id, &name, spent(Verb::Allow, id, &n, Some(&name)))
+                .await
+        ),
         Refusal::NotAllowed
     );
     // only the lock is open to everyone: it only closes
@@ -49,7 +62,17 @@ async fn the_first_lease_through_a_new_door_is_not_yet_then_the_person_agrees() 
         Refusal::NotYet
     );
     e.core
-        .allow(&door(), id, &runner().name().unwrap().clone())
+        .allow(
+            &door(),
+            id,
+            &runner().name().unwrap().clone(),
+            spent(
+                Verb::Allow,
+                id,
+                &door(),
+                Some(&runner().name().unwrap().clone()),
+            ),
+        )
         .await
         .unwrap();
     assert!(e.core.lease(&runner(), id, p()).await.is_ok());
@@ -67,7 +90,17 @@ async fn the_first_lease_through_a_new_door_is_not_yet_then_the_person_agrees() 
     );
     // agreeing twice changes nothing
     e.core
-        .allow(&door(), id, &runner().name().unwrap().clone())
+        .allow(
+            &door(),
+            id,
+            &runner().name().unwrap().clone(),
+            spent(
+                Verb::Allow,
+                id,
+                &door(),
+                Some(&runner().name().unwrap().clone()),
+            ),
+        )
         .await
         .unwrap();
     assert_eq!(e.core.meta(&door(), id).await.unwrap().allowed.len(), 1);
@@ -110,11 +143,29 @@ async fn nobody_agrees_for_themselves() {
     let id = e.core.generate(&door(), new_entry()).await.unwrap();
     let own = runner().name().unwrap().clone();
     assert_eq!(
-        refused(e.core.allow(&runner(), id, &own).await),
+        refused(
+            e.core
+                .allow(
+                    &runner(),
+                    id,
+                    &own,
+                    spent(Verb::Allow, id, &runner(), Some(&own))
+                )
+                .await
+        ),
         Refusal::NotAllowed
     );
     assert_eq!(
-        refused(e.core.allow(&plain_field(), id, &own).await),
+        refused(
+            e.core
+                .allow(
+                    &plain_field(),
+                    id,
+                    &own,
+                    spent(Verb::Allow, id, &plain_field(), Some(&own))
+                )
+                .await
+        ),
         Refusal::NotAllowed
     );
     assert_eq!(
@@ -128,7 +179,15 @@ async fn a_field_and_the_manager_never_lease_and_a_runner_never_reads_labels() {
     let e = env().await;
     let id = e.core.generate(&door(), new_entry()).await.unwrap();
     let boss = door().name().unwrap().clone();
-    e.core.allow(&door(), id, &boss).await.unwrap();
+    e.core
+        .allow(
+            &door(),
+            id,
+            &boss,
+            spent(Verb::Allow, id, &door(), Some(&boss)),
+        )
+        .await
+        .unwrap();
     for d in [plain_field(), door()] {
         assert_eq!(
             refused(e.core.lease(&d, id, p()).await),
@@ -164,7 +223,17 @@ async fn consent_for_a_kind_the_catalog_does_not_run_is_still_no() {
         .await
         .unwrap();
     e.core
-        .allow(&door(), id, &runner().name().unwrap().clone())
+        .allow(
+            &door(),
+            id,
+            &runner().name().unwrap().clone(),
+            spent(
+                Verb::Allow,
+                id,
+                &door(),
+                Some(&runner().name().unwrap().clone()),
+            ),
+        )
         .await
         .unwrap();
     assert_eq!(

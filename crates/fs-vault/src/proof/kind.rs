@@ -15,7 +15,7 @@ pub enum ProofKind {
 }
 
 /// One way to make a person prove presence for exactly one [`Challenge`].
-pub trait PresenceProof {
+pub trait PresenceProof: Send + Sync {
     /// The kind this object gives.
     fn kind(&self) -> ProofKind;
 

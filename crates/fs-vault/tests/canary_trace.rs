@@ -6,6 +6,8 @@
 mod common;
 use common::*;
 use fs_vault::Purpose;
+use fs_vault::Verb;
+use fs_vault::testing::spent;
 use std::io;
 use std::sync::{Arc, Mutex};
 use tracing_subscriber::fmt::MakeWriter;
@@ -101,7 +103,10 @@ async fn no_log_line_at_trace_carries_the_value() {
         .await
         .unwrap();
     agree(&e.core, id).await;
-    e.core.rotate(&door(), id).await.unwrap();
+    e.core
+        .rotate(&door(), id, spent(Verb::Rotate, id, &door(), None))
+        .await
+        .unwrap();
     e.core.submit(&door(), id, secret(CANARY)).await.unwrap();
     e.core.confirm(&door(), id).await.unwrap();
     let lease = e
@@ -119,7 +124,10 @@ async fn no_log_line_at_trace_carries_the_value() {
         .lease(&stranger(), id, Purpose::new("deploy.x").unwrap())
         .await;
     let _ = e.core.list(&door(), &me()).await.unwrap();
-    e.core.forget(&door(), id).await.unwrap();
+    e.core
+        .forget(&door(), id, spent(Verb::Forget, id, &door(), None))
+        .await
+        .unwrap();
 
     let log = keep.0.lock().unwrap().clone();
     assert!(

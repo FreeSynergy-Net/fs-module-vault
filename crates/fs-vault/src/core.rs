@@ -176,9 +176,23 @@ impl VaultCore {
         purpose: Option<&Purpose>,
         step: impl FnOnce(&EntryMeta) -> Result<(), Refusal>,
     ) -> Result<EntryMeta, VaultError> {
-        let power = action.power();
         let meta = self.repo.meta(id).await?;
-        let decision = match (&meta, power) {
+        let decision = self.decide(action, door, meta.as_ref(), step);
+        self.gate(action, door, Some(id), purpose, decision).await?;
+        meta.ok_or(VaultError::Refused(Refusal::NotFound))
+    }
+
+    /// The decision of `guarded` without any side effect: power of the door first (it learns nothing of the entry otherwise), then the
+    /// entry and the door's rules, then `step`.
+    pub(crate) fn decide(
+        &self,
+        action: Action,
+        door: &AccessKind,
+        meta: Option<&EntryMeta>,
+        step: impl FnOnce(&EntryMeta) -> Result<(), Refusal>,
+    ) -> Result<(), Refusal> {
+        let power = action.power();
+        match (meta, power) {
             (_, Some(p)) if !door.may(p) => Err(Refusal::NotAllowed),
             (None, _) => Err(Refusal::NotFound),
             (Some(m), p) => p
@@ -193,9 +207,7 @@ impl VaultCore {
                     )
                 })
                 .and_then(|()| step(m)),
-        };
-        self.gate(action, door, Some(id), purpose, decision).await?;
-        meta.ok_or(VaultError::Refused(Refusal::NotFound))
+        }
     }
 
     async fn create(

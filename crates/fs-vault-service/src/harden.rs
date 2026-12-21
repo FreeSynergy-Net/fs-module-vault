@@ -63,3 +63,24 @@ pub fn is_hardened() -> bool {
         false
     }
 }
+
+/// Proof that the process is hardened: only [`Hardened::observe`] makes one (it asks the system itself), so a caller cannot say "hardened".
+///
+/// Pattern: Capability (parse, don't validate) - management is built from this value, never from a bare `bool`.
+#[derive(Clone, Copy, Debug)]
+pub struct Hardened(());
+
+impl Hardened {
+    /// `Some` only when the system says this process is not dumpable right now.
+    #[must_use]
+    pub fn observe() -> Option<Self> {
+        is_hardened().then_some(Self(()))
+    }
+
+    /// For tests of management on a system where the test process is dumpable (never in a service build).
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn for_tests() -> Self {
+        Self(())
+    }
+}

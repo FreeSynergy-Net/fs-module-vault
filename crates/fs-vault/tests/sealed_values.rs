@@ -3,7 +3,9 @@
 //! shape with plain values is refused, an empty one is migrated (the migration tests are in `sealed_migration.rs`).
 //! (A whole row put back is NOT detected: CUT-vault-door VA-M7, D9b. No test claims it.)
 mod common;
+use fs_vault::Verb;
 use fs_vault::testing::TestUnsealer;
+use fs_vault::testing::spent;
 use fs_vault_envelope::NoPerson;
 use std::sync::Arc;
 
@@ -98,7 +100,10 @@ async fn an_old_version_under_a_newer_row_is_a_mismatch() {
     agree(&e.core, id).await;
     assert_eq!(version_of(&e, id).await, 1);
     let old = sealed_of(&e, id).await;
-    e.core.rotate(&door(), id).await.unwrap();
+    e.core
+        .rotate(&door(), id, spent(Verb::Rotate, id, &door(), None))
+        .await
+        .unwrap();
     e.core.submit(&door(), id, secret(b"second")).await.unwrap();
     assert_eq!(
         version_of(&e, id).await,
@@ -186,7 +191,9 @@ async fn the_canary_is_not_in_the_file_bytes_with_the_outer_encryption_off() {
         .await
         .unwrap();
     agree(&core, id).await;
-    core.rotate(&door(), id).await.unwrap();
+    core.rotate(&door(), id, spent(Verb::Rotate, id, &door(), None))
+        .await
+        .unwrap();
     core.submit(&door(), id, secret(CANARY)).await.unwrap();
     core.confirm(&door(), id).await.unwrap();
     drop(core);

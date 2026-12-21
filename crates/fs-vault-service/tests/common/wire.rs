@@ -9,6 +9,7 @@ use std::future::Future;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -20,8 +21,8 @@ use fs_types::{BasicValue, CheckedName, PersonArt, PersonRef, Reference};
 use fs_vault_service::fakes::{FakeSource, FixedLife, ScriptedProof};
 use fs_vault_service::wire::problem::word_of;
 use fs_vault_service::{
-    Connections, Consent, FixedHygiene, Flaws, FreshProof, NoManagement, ProgramFile, ReaderLook,
-    ServeFlaw, Wiring, serve_until,
+    Connections, Consent, ConsentLimits, FixedHygiene, Flaws, FreshProof, Hardened, NoManagement,
+    ProgramFile, ReaderLook, ServeFlaw, Wiring, serve_until,
 };
 use serde_json::json;
 use tokio::sync::oneshot;
@@ -143,16 +144,13 @@ impl WireServer {
                 let world = standard_world();
                 let served = super::serve(&world, flaw);
                 let consent: Rc<dyn Consent> = match proves {
-                    Some(yes) => Rc::new(
-                        FreshProof::new(
-                            served.core.clone(),
-                            Box::new(ScriptedProof(yes)),
-                            60_000,
-                            Rc::new(served.clock.clone()),
-                            true,
-                        )
-                        .unwrap(),
-                    ),
+                    Some(yes) => Rc::new(FreshProof::new(
+                        served.core.clone(),
+                        Arc::new(ScriptedProof(yes)),
+                        ConsentLimits::standard(),
+                        Rc::new(served.clock.clone()),
+                        Hardened::for_tests(),
+                    )),
                     None => Rc::new(NoManagement),
                 };
                 let wiring = Wiring {

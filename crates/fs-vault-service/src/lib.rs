@@ -26,10 +26,12 @@ pub mod start;
 pub mod wire;
 
 pub use catalog::{CatalogLook, CatalogSource, Declared, NoCatalogs, ReaderLook};
-pub use consent::{Consent, FreshProof, Issuer, ManagementAbsent, NoManagement, Wanted};
+pub use consent::{
+    Consent, ConsentLimits, FreshProof, Issuer, ManagementAbsent, NoManagement, Wanted,
+};
 pub use errors::RpcCode;
 pub use flaw::{Flaws, ServeFlaw};
-pub use harden::{HardenError, harden_process, is_hardened};
+pub use harden::{HardenError, Hardened, harden_process, is_hardened};
 #[cfg(any(test, feature = "testing"))]
 pub use hygiene::{FixedHygiene, ScriptedHygiene};
 pub use hygiene::{HygieneSource, SystemHygiene, screen, screen_seen};
