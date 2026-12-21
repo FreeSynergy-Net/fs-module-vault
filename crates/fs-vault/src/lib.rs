@@ -15,6 +15,7 @@ pub mod meta;
 mod old_shapes;
 pub mod open;
 pub mod policy;
+pub mod proof;
 pub mod refusal;
 pub mod repository;
 pub mod resolve;
@@ -40,6 +41,10 @@ pub use door::{AccessKind, AccessName, consent_name, no_door};
 pub use meta::{EntryMeta, Kind, Label, Purpose};
 pub use open::{OpenError, Opened, open_or_init, open_or_init_within, open_within};
 pub use policy::DoorRules;
+pub use proof::{
+    At, Challenge, ChallengeId, ConnectionId, Ledger, LedgerFlaw, PresenceProof, ProofKind,
+    ProofRefusal, Proved, Verb,
+};
 pub use refusal::Refusal;
 pub use repository::EntryRepository;
 pub use root_key::{KeyAccount, RootKey, RootKeySource, SourceError, VaultFileKey};
