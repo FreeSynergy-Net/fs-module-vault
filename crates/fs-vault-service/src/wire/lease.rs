@@ -11,8 +11,10 @@
 use std::cell::RefCell;
 
 use capnp::capability::Rc as CapRc;
-use fs_kernel_interfaces::vault::{Lease, SecretField, VaultDenied, VaultReason};
-use fs_kernel_interfaces::vault_capnp::{lease as wire_lease, secret_input as wire_input};
+use fs_kernel_interfaces::vault::{Lease, PendingInput, SecretField, VaultDenied, VaultReason};
+use fs_kernel_interfaces::vault_capnp::{
+    lease as wire_lease, pending_input as wire_pending, secret_input as wire_input,
+};
 use fs_types::Secret;
 
 use super::convert::id_out;
@@ -84,8 +86,44 @@ impl wire_input::Server for WireInput {
         let Some(field) = taken else {
             return Err(refused(VaultDenied::because(VaultReason::BadInput)));
         };
-        let id = field.submit(value).await.map_err(refused)?;
-        id_out(&id, results.get().init_id());
+        let (id, pending) = field.submit_pending(value).await.map_err(refused)?;
+        let mut out = results.get();
+        id_out(&id, out.reborrow().init_id());
+        out.set_pending(capnp_rpc::new_client(WirePending::new(pending)));
+        Ok(())
+    }
+}
+
+/// Pattern: Adapter - the cancel of one waiting typed secret, served: held only by the dialog that made it.
+pub struct WirePending {
+    pending: RefCell<Option<PendingInput>>,
+}
+
+impl WirePending {
+    /// The capability of `pending`.
+    #[must_use]
+    pub fn new(pending: PendingInput) -> Self {
+        Self {
+            pending: RefCell::new(Some(pending)),
+        }
+    }
+}
+
+impl wire_pending::Server for WirePending {
+    async fn cancel(
+        self: CapRc<Self>,
+        _: wire_pending::CancelParams,
+        mut results: wire_pending::CancelResults,
+    ) -> Result<(), capnp::Error> {
+        // One use: a second cancel finds nothing and answers the same refusal as a cancel that came too late.
+        let taken = self.pending.borrow_mut().take();
+        let done = match taken {
+            Some(pending) => pending.cancel().await,
+            None => Err(VaultDenied::no_access()),
+        };
+        if let Err(why) = done {
+            super::problem::problem_out(why, results.get().init_problem());
+        }
         Ok(())
     }
 }

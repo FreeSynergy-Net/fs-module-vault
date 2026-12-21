@@ -33,6 +33,9 @@ use crate::wire::run_service;
 /// The module that carries what the packages declare (its socket is `default_socket`).
 const CATALOG_MODULE: &str = "catalog";
 
+/// How often the service drops typed secrets nobody claimed in time (the life itself is the core's, at most ten minutes).
+const INPUT_EXPIRY_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// The environment variable in which the starter names the person (interim, see the module doc).
 pub const PERSON_VARIABLE: &str = "FS_PERSON_IRI";
 
@@ -129,6 +132,7 @@ pub fn serve() -> Result<(), NotStarted> {
             },
         )
         .await
+        .inspect(|connections| connections.spawn_input_expiry(INPUT_EXPIRY_EVERY))
     })
     .map_err(|e| NotStarted::Failed(known_code(&e.to_string())))
 }
