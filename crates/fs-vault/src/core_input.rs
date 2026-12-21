@@ -19,6 +19,9 @@ use crate::refusal::Refusal;
 use crate::repository::Value;
 use crate::types::{NewEntry, VaultError};
 
+/// The most typed secrets one typing door may have waiting: a ceiling in code (the number is data, never more).
+pub const PENDING_CAP_CEILING: usize = 32;
+
 /// The longest a typed secret may wait for its module: a security floor in code (the life is data, never longer).
 pub const PENDING_LIFE_CEILING_MILLIS: i64 = 600_000;
 
@@ -57,6 +60,13 @@ impl VaultCore {
         self
     }
 
+    /// How many typed secrets one typing door may have waiting at once; never more than [`PENDING_CAP_CEILING`], never none.
+    #[must_use]
+    pub fn with_pending_cap(self, per_door: usize) -> Self {
+        self.pending_cap.set(per_door.clamp(1, PENDING_CAP_CEILING));
+        self
+    }
+
     /// A typed secret FOR a module: kept in memory, unusable until the door of `target` claims it with that command.
     ///
     /// # Errors
@@ -72,10 +82,18 @@ impl VaultCore {
         self.sweep().await?;
         let meta = self.fresh_meta(new)?;
         let id = meta.id;
-        let decision = if door.may(VaultAction::Input) {
-            Ok(())
-        } else {
+        // A door may not pile up waiting secrets (memory and prompts stay bounded): the cap counts per typing door.
+        let waiting_here = self
+            .waiting
+            .entries
+            .borrow()
+            .values()
+            .filter(|w| w.made_by.name() == door.name())
+            .count();
+        let decision = if !door.may(VaultAction::Input) || waiting_here >= self.pending_cap.get() {
             Err(Refusal::NotAllowed)
+        } else {
+            Ok(())
         };
         self.gate(Action::Input, door, Some(id), None, decision)
             .await?;

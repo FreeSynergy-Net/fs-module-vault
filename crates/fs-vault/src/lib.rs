@@ -37,7 +37,7 @@ pub mod types;
 pub mod way_change;
 
 pub use crate::core::{GENERATED_CEILING, GENERATED_DEFAULT, GENERATED_FLOOR, VaultCore};
-pub use crate::core_input::{PENDING_LIFE_CEILING_MILLIS, PendingTarget};
+pub use crate::core_input::{PENDING_CAP_CEILING, PENDING_LIFE_CEILING_MILLIS, PendingTarget};
 pub use crate::types::{Lease, NewEntry, VaultError};
 pub use audit::{Action, AuditEvent, AuditLog};
 pub use create::Create;

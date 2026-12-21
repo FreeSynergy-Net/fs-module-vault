@@ -51,20 +51,22 @@ pub struct Connections {
     accepted: u64,
 }
 
+/// Drop the typed secrets nobody claimed in time, every `every`, for as long as it is polled (a task of the service's `LocalSet`).
+pub async fn keep_inputs_fresh(core: Rc<fs_vault::VaultCore>, every: std::time::Duration) {
+    let mut tick = tokio::time::interval(every);
+    loop {
+        tick.tick().await;
+        if let Err(e) = core.expire_inputs().await {
+            eprintln!("fs-vault-service: expiry of typed secrets: {e}");
+        }
+    }
+}
+
 impl Connections {
     /// Drop the typed secrets nobody claimed in time, every `every`, even when no call comes (they are zeroized when dropped; every call
     /// also does it first). Must run on the service's `LocalSet`.
     pub fn spawn_input_expiry(&self, every: std::time::Duration) {
-        let core = Rc::clone(&self.wiring.core);
-        tokio::task::spawn_local(async move {
-            let mut tick = tokio::time::interval(every);
-            loop {
-                tick.tick().await;
-                if let Err(e) = core.expire_inputs().await {
-                    eprintln!("fs-vault-service: expiry of typed secrets: {e}");
-                }
-            }
-        });
+        tokio::task::spawn_local(keep_inputs_fresh(Rc::clone(&self.wiring.core), every));
     }
 
     /// The factory over `wiring`.
