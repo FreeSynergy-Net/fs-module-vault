@@ -33,7 +33,7 @@ mod unsealer;
 pub mod kit;
 
 pub use age_envelope::AgeEnvelope;
-pub use ask::{Ask, NoPerson, Passphrase, Purpose};
+pub use ask::{Ask, ConfirmLine, NoPerson, Passphrase, Purpose};
 pub use binding::{Binding, EntryVersion};
 pub use fs_kernel_registry::Keyed;
 pub use keys::{Recipient, VaultIdentity};

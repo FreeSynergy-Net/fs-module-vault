@@ -26,6 +26,10 @@ impl Ask for ScriptedAsk {
     fn passphrase(&self, _purpose: Purpose) -> Option<Passphrase> {
         Passphrase::new(self.0.clone())
     }
+
+    fn confirm(&self, _what: &fs_vault_envelope::ConfirmLine) -> Option<Passphrase> {
+        Passphrase::new(self.0.clone())
+    }
 }
 
 fn find(haystack: &[u8], needle: &[u8]) -> bool {

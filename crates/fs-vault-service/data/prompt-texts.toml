@@ -6,3 +6,13 @@ seal_prompt = "New vault password"
 seal_description = "Choose the password that protects your vault."
 seal_repeat = "Repeat the password"
 seal_mismatch = "The two passwords differ."
+confirm_prompt = "Confirm with your vault password"
+
+# What a consent or a change says it does. {entry} is the label of the entry, {door} the program that asks. A line without both is refused.
+confirm_allow = "Allow {door} to use \"{entry}\"."
+confirm_forget = "Forget \"{entry}\" (asked by {door})."
+confirm_rotate = "Replace the value of \"{entry}\" (asked by {door})."
+confirm_disable = "Switch off \"{entry}\" (asked by {door})."
+confirm_enable = "Switch on \"{entry}\" (asked by {door})."
+confirm_change-way = "Change the way the vault is opened (\"{entry}\", asked by {door})."
+confirm_show-once = "Show the value of \"{entry}\" once (asked by {door})."

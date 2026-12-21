@@ -2,7 +2,7 @@
 //!
 //! Pattern: Adapter – see the crate doc.
 
-use fs_vault_envelope::{Ask, Passphrase, Purpose};
+use fs_vault_envelope::{Ask, ConfirmLine, Passphrase, Purpose};
 use pinentry::PassphraseInput;
 use secrecy::ExposeSecret;
 
@@ -38,6 +38,15 @@ impl Ask for PinentryAsk {
         if purpose == Purpose::Seal {
             input.with_confirmation(t.seal_repeat.as_str(), t.seal_mismatch.as_str());
         }
+        let typed = input.interact().ok()?;
+        Passphrase::new(typed.expose_secret().to_string())
+    }
+
+    fn confirm(&self, what: &ConfirmLine) -> Option<Passphrase> {
+        let mut input = PassphraseInput::with_binary(self.program.as_path())?;
+        input
+            .with_description(what.as_str())
+            .with_prompt(self.texts.confirm_prompt.as_str());
         let typed = input.interact().ok()?;
         Passphrase::new(typed.expose_secret().to_string())
     }

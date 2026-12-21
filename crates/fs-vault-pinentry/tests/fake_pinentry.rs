@@ -6,7 +6,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use fs_vault_envelope::{Ask, Purpose};
+use fs_vault_envelope::{Ask, ConfirmLine, Purpose};
 use fs_vault_pinentry::{PinentryAsk, PinentryPath, test_texts};
 
 /// A pinentry that answers every command with OK and, at GETPIN, either gives `reply` or says the person cancelled.
@@ -47,4 +47,30 @@ fn an_empty_text_is_no_passphrase() {
     let dir = tempfile::tempdir().unwrap();
     let ask = PinentryAsk::new(fake(dir.path(), "echo 'D '; echo OK"), test_texts());
     assert!(ask.passphrase(Purpose::Unseal).is_none());
+}
+
+#[test]
+fn a_confirm_shows_the_sentence_that_names_the_action() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("seen.log");
+    let getpin = format!(
+        "grep -h SETDESC {0}.cmds >> {0}; echo 'D vault-pass-1'; echo OK",
+        log.display()
+    );
+    // Every command line is kept so the test can read what the prompt was told.
+    let script = format!(
+        "#!/bin/sh\necho 'OK Pleased to meet you'\nwhile read -r line; do\n  echo \"$line\" >> {0}.cmds\n  case \"$line\" in\n    GETPIN*) {getpin} ;;\n    BYE*) echo OK; exit 0 ;;\n    *) echo OK ;;\n  esac\ndone\n",
+        log.display()
+    );
+    let path = dir.path().join("pinentry-log");
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let ask = PinentryAsk::new(PinentryPath::new(path).unwrap(), test_texts());
+    let sentence =
+        ConfirmLine::new("Allow door runner:fs-module-broadcast to read Mail login").unwrap();
+    let got = ask.confirm(&sentence).expect("a passphrase");
+    assert_eq!(got.expose(), "vault-pass-1");
+    let seen = std::fs::read_to_string(&log).unwrap();
+    assert!(seen.contains("runner:fs-module-broadcast"), "{seen}");
+    assert!(seen.contains("Mail"), "{seen}");
 }

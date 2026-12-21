@@ -43,10 +43,37 @@ impl fmt::Debug for Passphrase {
     }
 }
 
+/// One sentence that says WHAT the person confirms (verb, entry, door): not empty, no control character (the prompt protocol is line
+/// based). Parse, don't validate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConfirmLine(String);
+
+impl ConfirmLine {
+    /// The sentence, or `None` when it is empty or holds a control character.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Option<Self> {
+        let text = text.into();
+        (!text.is_empty() && !text.chars().any(char::is_control)).then_some(Self(text))
+    }
+
+    /// The sentence.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// Pattern: Capability – the way to the person. `None` = the person is not there or declined.
 pub trait Ask: Send + Sync {
     /// Asks the person for the passphrase.
     fn passphrase(&self, purpose: Purpose) -> Option<Passphrase>;
+
+    /// Asks the person for the passphrase as the proof of presence for ONE action, and shows `what` so the person sees what they
+    /// approve. The default is `None`: an `Ask` that cannot show the sentence gives no consent (fail closed).
+    fn confirm(&self, what: &ConfirmLine) -> Option<Passphrase> {
+        let _ = what;
+        None
+    }
 }
 
 /// Pattern: Null Object – nobody is asked; every answer is `None`.

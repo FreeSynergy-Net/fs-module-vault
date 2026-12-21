@@ -9,7 +9,7 @@ use fs_types::SecretId;
 use fs_vault::testing::{MemoryKeySource, TestUnsealer};
 use fs_vault::{
     At, Challenge, ChallengeId, ConnectionId, KeyAccount, NoPasswordProof, PassphraseProof,
-    PresenceProof, ProofKind, Verb, ask, open_or_init,
+    PresenceProof, ProofKind, TemplateWords, Verb, ask, open_or_init,
 };
 use fs_vault_envelope::NoPerson;
 use fs_vault_keyring::kit::ScriptedAsk;
@@ -24,10 +24,19 @@ fn challenge() -> Challenge {
         id: ChallengeId::new(1),
         verb: Verb::Allow,
         entry: SecretId::new(fs_types::ObjectId([1; 16])),
+        label: fs_vault::Label::new("Mail login").unwrap(),
         door: fs_vault::consent_name("runner:fs-module-broadcast").unwrap(),
         connection: ConnectionId::new(1),
         asked_at: At::from_millis(1_000),
     }
+}
+
+/// The shipped shape of the words: every verb says the entry and the door.
+fn words() -> Arc<TemplateWords> {
+    Arc::new(
+        TemplateWords::new(|verb| Some(format!("{}: {{entry}} for {{door}}", verb.word())))
+            .unwrap(),
+    )
 }
 
 fn way() -> PassphraseUnsealer {
@@ -58,6 +67,7 @@ async fn the_right_password_is_a_proof_and_a_wrong_one_is_not() {
         opened.store(),
         Arc::new(way()),
         Arc::new(ScriptedAsk::new("right-pass")),
+        words(),
     )
     .await
     .unwrap();
@@ -67,6 +77,7 @@ async fn the_right_password_is_a_proof_and_a_wrong_one_is_not() {
         opened.store(),
         Arc::new(way()),
         Arc::new(ScriptedAsk::new("wrong-pass")),
+        words(),
     )
     .await
     .unwrap();
@@ -76,9 +87,10 @@ async fn the_right_password_is_a_proof_and_a_wrong_one_is_not() {
 #[tokio::test]
 async fn nobody_at_the_prompt_is_no_proof() {
     let (_dir, opened) = vault().await;
-    let nobody = PassphraseProof::of_store(opened.store(), Arc::new(way()), Arc::new(NoPerson))
-        .await
-        .unwrap();
+    let nobody =
+        PassphraseProof::of_store(opened.store(), Arc::new(way()), Arc::new(NoPerson), words())
+            .await
+            .unwrap();
     assert!(!nobody.prove(&challenge()));
 }
 
@@ -89,7 +101,71 @@ async fn a_way_that_proves_nothing_offers_no_password_proof() {
         opened.store(),
         Arc::new(TestUnsealer),
         Arc::new(ScriptedAsk::new("right-pass")),
+        words(),
     )
     .await;
     assert_eq!(got.err(), Some(NoPasswordProof::ProvesNothing));
+}
+
+/// An `Ask` that keeps the sentence it was shown.
+struct Seen(std::sync::Mutex<Vec<String>>);
+
+impl fs_vault_envelope::Ask for Seen {
+    fn passphrase(&self, _: fs_vault_envelope::Purpose) -> Option<fs_vault_envelope::Passphrase> {
+        None
+    }
+    fn confirm(
+        &self,
+        what: &fs_vault_envelope::ConfirmLine,
+    ) -> Option<fs_vault_envelope::Passphrase> {
+        self.0.lock().unwrap().push(what.as_str().to_owned());
+        fs_vault_envelope::Passphrase::new("right-pass".to_owned())
+    }
+}
+
+#[tokio::test]
+async fn the_prompt_names_the_verb_the_entry_and_the_door() {
+    let (_dir, opened) = vault().await;
+    let seen = Arc::new(Seen(std::sync::Mutex::new(Vec::new())));
+    let proof = PassphraseProof::of_store(opened.store(), Arc::new(way()), seen.clone(), words())
+        .await
+        .unwrap();
+    assert!(proof.prove(&challenge()));
+    let lines = seen.0.lock().unwrap();
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0].contains("allow"), "{}", lines[0]);
+    assert!(lines[0].contains("Mail login"), "{}", lines[0]);
+    assert!(
+        lines[0].contains("runner:fs-module-broadcast"),
+        "{}",
+        lines[0]
+    );
+}
+
+/// An `Ask` that only knows the plain password question (no `confirm`): it is never asked in a consent.
+struct Plain;
+
+impl fs_vault_envelope::Ask for Plain {
+    fn passphrase(&self, _: fs_vault_envelope::Purpose) -> Option<fs_vault_envelope::Passphrase> {
+        fs_vault_envelope::Passphrase::new("right-pass".to_owned())
+    }
+}
+
+#[tokio::test]
+async fn a_prompt_that_cannot_show_the_action_gives_no_proof() {
+    let (_dir, opened) = vault().await;
+    let proof =
+        PassphraseProof::of_store(opened.store(), Arc::new(way()), Arc::new(Plain), words())
+            .await
+            .unwrap();
+    assert!(!proof.prove(&challenge()));
+}
+
+#[test]
+fn words_that_would_hide_the_door_or_the_entry_are_no_words() {
+    assert!(TemplateWords::new(|_| Some("Allow {entry}".to_owned())).is_none());
+    assert!(TemplateWords::new(|_| Some("Allow for {door}".to_owned())).is_none());
+    assert!(
+        TemplateWords::new(|v| (v != Verb::Forget).then(|| "{entry} {door}".to_owned())).is_none()
+    );
 }

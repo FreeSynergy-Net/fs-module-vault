@@ -6,6 +6,7 @@
 use fs_types::SecretId;
 
 use crate::door::AccessName;
+use crate::meta::Label;
 
 /// The actions that always need a fresh proof (a closed set: the floor of B1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -24,6 +25,33 @@ pub enum Verb {
     ChangeWay,
     /// Show a value once.
     ShowOnce,
+}
+
+impl Verb {
+    /// Every verb (the words of the prompt must exist for each one).
+    pub const ALL: [Self; 7] = [
+        Self::Allow,
+        Self::Forget,
+        Self::Rotate,
+        Self::Disable,
+        Self::Enable,
+        Self::ChangeWay,
+        Self::ShowOnce,
+    ];
+
+    /// The stable word (the key of its prompt text).
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Allow => "allow",
+            Self::Forget => "forget",
+            Self::Rotate => "rotate",
+            Self::Disable => "disable",
+            Self::Enable => "enable",
+            Self::ChangeWay => "change-way",
+            Self::ShowOnce => "show-once",
+        }
+    }
 }
 
 /// One connection to the service (made by the transport, never said by a client).
@@ -77,6 +105,8 @@ pub struct Challenge {
     pub verb: Verb,
     /// The entry it is about.
     pub entry: SecretId,
+    /// The label of that entry, as the person knows it (shown in the prompt; the id above is what the ledger matches).
+    pub label: Label,
     /// The door that asks (consent is for one door: a yes for door X is no yes for door Y).
     pub door: AccessName,
     /// The connection it was asked on.

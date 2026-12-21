@@ -22,6 +22,7 @@ fn asked(id: u64) -> Challenge {
         id: ChallengeId::new(id),
         verb: Verb::Allow,
         entry: entry(1),
+        label: fs_vault::Label::new("Mail login").unwrap(),
         door: runner().name().unwrap().clone(),
         connection: ConnectionId::new(7),
         asked_at: At::from_millis(1_000),

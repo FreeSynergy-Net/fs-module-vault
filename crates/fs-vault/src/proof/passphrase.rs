@@ -12,10 +12,11 @@
 use std::sync::Arc;
 
 use fs_objects::v5::Store;
-use fs_vault_envelope::{Ask, Proof, SealedIdentity, Unsealer};
+use fs_vault_envelope::{Ask, ConfirmLine, Passphrase, Proof, Purpose, SealedIdentity, Unsealer};
 
 use super::challenge::Challenge;
 use super::kind::{PresenceProof, ProofKind};
+use super::words::ChallengeWords;
 use crate::open::OpenError;
 use crate::seal::ValueSeal;
 
@@ -50,6 +51,19 @@ pub struct PassphraseProof {
     sealed: SealedIdentity,
     unsealer: Arc<dyn Unsealer>,
     ask: Arc<dyn Ask>,
+    words: Arc<dyn ChallengeWords>,
+}
+
+/// The prompt of ONE proof: whatever the unsealer asks, the person is shown the sentence of the challenge.
+struct Confirming<'a> {
+    ask: &'a dyn Ask,
+    line: ConfirmLine,
+}
+
+impl Ask for Confirming<'_> {
+    fn passphrase(&self, _purpose: Purpose) -> Option<Passphrase> {
+        self.ask.confirm(&self.line)
+    }
 }
 
 impl PassphraseProof {
@@ -61,6 +75,7 @@ impl PassphraseProof {
         store: &Store,
         unsealer: Arc<dyn Unsealer>,
         ask: Arc<dyn Ask>,
+        words: Arc<dyn ChallengeWords>,
     ) -> Result<Self, NoPasswordProof> {
         if unsealer.proves() < Proof::Knowledge {
             return Err(NoPasswordProof::ProvesNothing);
@@ -76,6 +91,7 @@ impl PassphraseProof {
             sealed,
             unsealer,
             ask,
+            words,
         })
     }
 }
@@ -87,15 +103,20 @@ impl PresenceProof for PassphraseProof {
 
     /// Asks the person (the prompt blocks and the work factor is high, so it runs on its own thread, never on the caller's runtime);
     /// true only when the typed password opens the sealed identity.
-    fn prove(&self, _challenge: &Challenge) -> bool {
+    ///
+    /// The prompt names the challenge (verb, entry, door). A challenge that cannot be put into words is not asked (false).
+    fn prove(&self, challenge: &Challenge) -> bool {
+        let Some(line) = self.words.say(challenge) else {
+            return false;
+        };
+        let confirming = Confirming {
+            ask: self.ask.as_ref(),
+            line,
+        };
         std::thread::scope(|s| {
-            s.spawn(|| {
-                self.unsealer
-                    .unseal(&self.sealed, self.ask.as_ref())
-                    .is_ok()
-            })
-            .join()
-            .unwrap_or(false)
+            s.spawn(|| self.unsealer.unseal(&self.sealed, &confirming).is_ok())
+                .join()
+                .unwrap_or(false)
         })
     }
 }

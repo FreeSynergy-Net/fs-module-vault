@@ -39,6 +39,8 @@ pub struct PromptTexts {
     pub seal_repeat: PromptLine,
     /// What is said when the two typed passwords differ.
     pub seal_mismatch: PromptLine,
+    /// Title of the prompt that asks for a consent or a change (the description is the sentence naming the action).
+    pub confirm_prompt: PromptLine,
 }
 
 /// Words for the tests of this workspace (never shipped): the real ones come from the text objects.
@@ -56,6 +58,7 @@ pub fn test_texts() -> PromptTexts {
         seal_description: line("test.seal.description"),
         seal_repeat: line("test.seal.repeat"),
         seal_mismatch: line("test.seal.mismatch"),
+        confirm_prompt: line("test.confirm.prompt"),
     }
 }
 
