@@ -1,0 +1,15 @@
+//! `PinentryAsk`: the passphrase is asked by the SERVICE, through the pinentry program, never relayed by a caller.
+//!
+//! Pattern: Adapter – the `Ask` capability of the envelope crate over the `pinentry` crate (the Assuan protocol of the `GnuPG` standard
+//! passphrase prompt). The program is a fixed path given as DATA ([`PinentryPath`]), started by the service itself over its own
+//! pipe, so the service draws no screen and a passphrase typed anywhere else is never accepted (B1, user yes 21.12.2026).
+//!
+//! Honest limit: the prompt is as trustworthy as the pinentry binary at that path and the display it opens on; a program of the
+//! same OS user could still read the typed text from a compromised display server. This is the proof kind that exists on
+//! Linux and macOS today; the OS presence check follows before V1.
+
+mod ask;
+mod path;
+
+pub use ask::PinentryAsk;
+pub use path::{DEFAULT_PINENTRY, PinentryPath};

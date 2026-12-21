@@ -1,0 +1,19 @@
+[package]
+name = "fs-vault-pinentry"
+description = "FreeSynergy module vault: PinentryAsk, the Ask that the vault service itself starts (the pinentry program of GnuPG, a fixed path) to get the passphrase from the person"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+fs-vault-envelope = { path = "../fs-vault-envelope" }
+# The standard prompt of GnuPG over the Assuan protocol (str4d/pinentry-rs, same author as age): no own protocol code.
+pinentry = "0.8"
+secrecy = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
