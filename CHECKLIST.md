@@ -42,3 +42,96 @@ These are the open items for this repo.
 - [x] 21.12.2026 S5 (review, CLAUDE.md section 0) Language: README German block and stale status removed, the 'Auf Deutsch' CHANGELOG lines removed, the German doc lines of the three keyring files translated.
 - [ ] S6 (review) the in-person / run rules are proven nowhere in this bundle: `crates/fs-vault-service/tests/serve_kit.rs` runs the kit against `ServedAccess`, which ignores the stamp (K4/K5/K13 prove only the interfaces' `HostVaultAccess`); T10 (Windows pipe) and T11 (another OS user) not run (Windows job must run `wire_serve`); the real signed `CatalogSource` is absent (`NoCatalogs`/`FakeSource` only), so "signature-checked" (VA-M5) is a promise.
 - [ ] S7 (review) `crates/fs-vault-service/src/root.rs:169-175`, `crates/fs-vault/src/core_read.rs:360-368`: connections are unlimited and every `introduce` writes an audit line, so a same-user loop can grow the audit log without end; add a rate or size floor as data.
+- [ ] 21.12. A lease can be used again and again and can be cloned · one use and a short life from the profile; the two words "lease used" and "lease expired" exist but nothing implements them
+- [ ] 21.12. AI and bot helpers never run as the person's OS user · Helper processes run as a separate user or in a sandbox; until built, no text may say the vault hides secrets from an AI on the same account
+- [ ] 21.12. Apple keychain store object for iOS · needs a signed build with a provisioning profile; only with the iOS stage 3
+- [ ] 21.12. Audit log not chained; whole-file rollback possible · a counter outside the file would make a rollback visible
+- [ ] 21.12. Caller class cannot be checked on the service side · The stamp of a caller is made in the host process and never on the wire; the host decorator checks caller-bound rules, the service gets a closed caller class
+- [ ] 21.12. Caller identity handed out by the starter, not read from the process path · the starter gives each started thing its own vault connection as a fixed capability; the docs state plainly that programs of one OS user have no border between them
+- [ ] 21.12. Canary test: logs, engine errors, debug output, temp files, dump setting · suspected leaks are not traced yet; the planned canary test does not exist
+- [ ] 21.12. Consent for a new door · The first lease through a new door answers not-yet; the person's own window asks; the asking program sees no label or entry name
+- [ ] 21.12. Consent write only on person fields · Only a person-field access with an in-person check may write the allowed list; a runner cannot write its own name
+- [ ] 21.12. Default forgetting periods at first start · Connection data and places 7 days, history 30 days; messages and contents off; contracts, bookings and emergency data never automatic; birthdays and contacts never automatic
+- [ ] 21.12. Doors as objects replace the fixed program list · The fixed list of known programs and person doors goes; the allowed list holds door names; the peer check is renamed hygiene and never grants access
+- [ ] 21.12. Emergency records never deleted automatically · Emergency records have no deadline and no automatic trash; only an explicit deletion removes them (exception for legal reasons)
+- [ ] 21.12. Entry state mirror · entry states active, disabled, rotating, forgotten also listed in the tables file
+- [ ] 21.12. Entry state submit rule sits outside the transition table · small clean-up of the state pattern in vault core_manage.rs:72
+- [ ] 21.12. Enum match candidates to objects · 2 kind-A; audit actions, entry states
+- [ ] 21.12. Every read writes an audit row · the log grows without end and reads cause page writes; decide the retention and whether reads need a row
+- [ ] 21.12. File source of installed catalogs for secret fields · Build the file source that tells which secret fields a package declares
+- [ ] 21.12. Follow the database engine in small steps, with a canary test each step · pinned at 0.8.3; 0.8.4 is stable, 0.9 in pre-release
+- [ ] 21.12. Forgetting by destroying keys per time slice · Keys of each period are destroyed so all derived data is forgotten; no duress password; forgetting is built last, after the rebuild (open point in ADR 0102)
+- [ ] 21.12. Forgetting is switchable and explained once · Users can switch it off or keep backups; the person must understand what it means, so it is explained once with help, not forced
+- [ ] 21.12. Forgetting only reaches own devices and servers · The documentation says plainly that copies held by others are not forgotten
+- [ ] 21.12. Generic commands bypass the change log by design · values use plain SQL, so there is no history; re-prove this when metadata move into the ActivityStreams envelope (card)
+- [ ] 21.12. Headless key source for CI runners (profile of the key sources) · A non-interactive unlock from the runner's environment secret, as a key-source profile
+- [ ] 21.12. Interop doubt on age post-quantum recipients · age::pq recipients were chosen because x25519 sits behind legacy-decrypt in age 0.13, so interop is lower; to be checked in the next bundle review (decision needed)
+- [ ] 21.12. Keyring onto main with two must-fix guards · blocking call outside the runtime (M1) and one instance per person and device with create-new (M2, data-loss risk; test hostile)
+- [ ] 21.12. Later unlock and key options · security-key unlock, TPM anchor and a key tree are candidate objects for later
+- [ ] 21.12. Level-3 trait review and full security review of the sign package · Required before any code
+- [ ] 21.12. Management methods must be listed now · Decide whether generate, rotate, confirm, cancel rotate, disable, enable, forget, meta, list and allow are in the first contract or come later as default methods that refuse; reviewer leans to listing them now (decision needed)
+- [ ] 21.12. Master passphrase is the default key source; system keyring stays as "convenient, no lock" · the command is shown as "close", never "lock"
+- [ ] 21.12. Metadata readable by every known program; interpreters accepted in an allow list · doors become objects in a registry; an allowed name must be a registered runner; metadata only to the person's door and the entry's runners
+- [ ] 21.12. Named pipe test on Windows · Run test test 10 over the named pipe on Windows
+- [ ] 21.12. Next vault step TS-2c-b not started · the step TS-2c-b, starting with K-A1, is listed as next; no later merge of it is recorded in this log
+- [ ] 21.12. No backup or export; a lost keyring means a lost vault · a recovery or export path is an open idea
+- [ ] 21.12. No key rotation for the vault file and no physical delete · the engine cannot rekey; forget removes the row only, bytes stay in free pages and the log until a key run that is not built
+- [ ] 21.12. Notice before deletion · Before data is deleted by forgetting, a toast says when, and offers to change the deadline or make a backup
+- [ ] 21.12. Pattern check for the password-manager format · a separate card for the password-manager format check; keyring core and existing objects checked first
+- [ ] 21.12. Provider API keys stored in the vault only · An account holds a reference; the vault hold M1 to M6 applies
+- [ ] 21.12. Replay of a kept stamp · A stamp older than the permit window is refused; no stamp may be stored in module state; a new kit row checks this
+- [ ] 21.12. Repository stores sealed text and a version column · canary absent from file bytes with the outer encryption switched off; an old row put back is refused
+- [ ] 21.12. Reword the protection claims in README, contract, mark file and the fs-vaults branch · claims "only allowed programs", "only a person writes", "no agent may reach them" and "kept safe" are not true against programs of the same user; "forget" is only logical until a key run exists
+- [ ] 21.12. Screen wiring before any vault tag · the vault's screen wiring must be in place before any vault tag; the checklist CHANGELOG fold and one more item stay open
+- [ ] 21.12. Seal each value with age, bound to entry id and version · a row put back or swapped is refused; the hex-text value column goes; the database encryption stays as the outer layer for metadata
+- [ ] 21.12. Secret kind signing-key and one audit line per signature · Part of the vault signing package
+- [ ] 21.12. Security card before V1: secret text never in view state · a form or view state must never hold the typed text of a secret field before the check (forms and vault)
+- [ ] 21.12. Serve command with doors handed over, one-use leases and a life from the profile · harden the process first; a connect-then-exec script gets no door; a second material read gives lease-used
+- [ ] 21.12. Serve: one introduction per connection · Introduce once per connection, value methods only on the access object, one use per lease, life from the permit profile
+- [ ] 21.12. Spec resolved by the vault from its own catalog · Unknown package or part, or an undeclared kind, refuses introduction; a runner leases only the kinds its module declares
+- [ ] 21.12. Split of rules and access · Rules are a pure decision in the vault service; access is an asynchronous capability the host hands over that asks the rules on the service side
+- [ ] 21.12. Unsealer registry with the passphrase object · the profile says which is active and whether "lock" may be offered; open without the person is refused
+- [ ] 21.12. Value envelope crate with the age adapter · wrong entry gives mismatch; old version gives mismatch; wrong identity gives a refusal without detail
+- [ ] 21.12. Vault adopts the PeerProcess judging variants (G3/G4) · vault must pin the rpc version that has of_client_to_judge_since and use it; judging callers in fs-rpc must switch to the _to_judge variants (card)
+- [ ] 21.12. Vault as a core foundation, first small stage before real access · The vault is one source for all secrets and belongs to the core; a first small stage (store a secret, use it by reference, one keyring adapter) must come before any program that shows real access
+- [ ] 21.12. Vault as the one source of secrets · The vault is one of the most important parts; modules hold only references
+- [ ] 21.12. Vault capability named Door clashes with the rights check · Rename the vault capability to VaultAccess; keep the word door only for the one rights check (decision needed)
+- [ ] 21.12. Vault cards V1 to V4: policy text (same user id does not keep out), attack test in CI or marked not-run, TS-7 full test, fixed 1 s wait in a test · open
+- [ ] 21.12. Vault command sign(purpose) · Vault signs inside the service with the org signing key; caller passes purpose and digest, gets a detached signature; no export of the key
+- [ ] 21.12. Vault core fixes from review S1 to S4 · compare-and-set for the state change, purpose check, existence check without a blanket key-wrong, docs
+- [ ] 21.12. Vault design card not built · The vault repository and its key tree, hardware anchor and timed plan are planned by a card but not built
+- [ ] 21.12. Vault hold: no vault tag or consumer before the full vault bundle review · Signing release artefacts through a vault not yet reviewed is not allowed; switch from sign-files to the vault signer only after the full review says yes (decision needed)
+- [ ] 21.12. Vault K2 card still open · after the G3 peer-identity work, the K2 card remains open; no tag
+- [ ] 21.12. Vault leftover branches to classify · branches and worktrees of TS-2b and TS-2c must be classified (pushed, reviewed, done) before work
+- [ ] 21.12. Vault module has no release path · no tag, no release workflow, publishing disabled, and its catalog holds only a settings file (no commands or forms file)
+- [ ] 21.12. Vault not releasable yet · three blockers (the service opens the vault, the installed-catalog file source, a Windows test) and then one level-3 security review; the December vault branches must not be landed
+- [ ] 21.12. Vault open items named in advice · Open cards in the vault module: management needs a proof the service checks, and in-person rules are proven nowhere
+- [ ] 21.12. Vault peer identity on Windows later · Vault peer program identity is hygiene and never grants; do it when the vault ships on Windows, not before
+- [ ] 21.12. Vault purpose copy must be removed · the purpose type still exists as a copy in the vault's metadata file; delete the copy and re-export the one from the interfaces crate when the vault module moves to this release (section 7a.8)
+- [ ] 21.12. Vault sealing format · Values are sealed with age, KDBX is the exchange format; probe the age crate first; fallback is OpenPGP through rPGP behind the same trait
+- [ ] 21.12. Vault service does not open the vault yet · The service binary starts without a vault and only prints why; it needs the active unsealer from the profile, a passphrase prompt through the door, and opening or creating the store, then the wire service
+- [ ] 21.12. Vault service is a placeholder · The vault service binary is a placeholder that exits with code 2; the repository is the module repository, not the old name
+- [ ] 21.12. Vault service over the contract · serves the vault contract over fs-rpc with peer identity; catalog types for secret, retention and audit; form rows show metadata only, never values; create-secret command as handler objects; cards K1 to K3
+- [ ] 21.12. Vault stays on hold until after the 0.7.0 chain · Vault cuts and one more package are held; no vault tag before the listed packages; a platform lease card has landed
+- [ ] 21.12. Vault step TS-2c-b2 (serve hardening: harden process first, facade, error logging, owner "me", lock held until process end) · open: waits
+- [ ] 21.12. Vault step V-1 not started; M1 to M6 must be done before any tag · open
+- [ ] 21.12. Windows named pipe and Unix socket permissions · Socket in a 0700 runtime directory; Windows pipe with a DACL for the current user only, remote clients rejected; test that another OS user cannot connect
+- [ ] 21.12. Blocker: fs-vault does not serve yet (S-2) · Signing via the vault: fs-vault does not serve yet (S-2 blocker for release signer)
+- [ ] 21.12. Check existing retention and vault crates first · Check the esuiss-retention 0.7.4 and pvlt 0.3.0 crates for fit before wave VG-1 and VG-2; both Apache-2.0 per the license check on 30.11.; pvlt-core gives a key ring, Shamir and shred
+- [ ] 21.12. Encrypted folders later · Encrypted folders (fs-vault), later; costs: no search, preview or export on the server; losing the key means losing data; if the web frontend comes from the server itself, the operator can swap it and take the key; real protection only with a locally installed, signed program (FILES-N2)
+- [ ] 21.12. Forgetting, deniability and evidence after V1 · Parent plan for forgetting, deniability and evidence for victims, with waves VG-0 to VG-7, belongs to the vault and must be switchable and visible
+- [ ] 21.12. Forgetting: new vault repo · New repo for the key ring, hardware anchor, deadline plan and quick lock
+- [ ] 21.12. Module vault: windows-targets x86_64 with its next tag, after WIN-FINALIZE and the MSI proof; release note states the real state
+- [ ] 21.12. Vault AS2 metadata envelope before the first tag · Metadata of the entries and the allowed list must go into the AS2 envelope and a change log, not own tables; an open-cut decision first; values never in the history
+- [ ] 21.12. Vault host run: the sample host does not know the secret, retention and audit types, so the views only prove structure; masking not proven; only the first view of a folder drawn · proposed repo: fs-vault
+- [ ] 21.12. Vault module needs its tag and a real service (the service is built by the planning side after review) · proposed repo: fs-module-vault (new)
+- [ ] 21.12. Vault module repository creation and layout · Create the module with core, keyring and server parts (facade on the rpc trusted path, peer policy, audit log, lock with zeroize); Linux first, Windows service after the Windows host step
+- [ ] 21.12. Vault program check red: the data mode is missing from tag v0.0.18, so format, clippy and tests run on a package without Cargo.toml · proposed repo: fs-vault
+- [ ] 21.12. Vault program windows.yml workflow file issue (generated by the blueprint tool version 0.0.18 for data packages; the job uses a dead org address and an unreadable run) · proposed repo: fs-vault
+- [ ] 21.12. Vault review cards for the access-control list · Restrict the lease type name in the mcp block list to the schema (not global), make owner of the list come from the connection, add the missing contract parts (set allowed, cancel rotation, lease during rotation, unlock, program id format), and show the id in the 8-4-4-4-12 display from the object types
+- [ ] 21.12. Vault review cards K5 to K7 · Doc fixes for Unix only and the lock file scope on Windows, a doc sentence about wait time with maximum duration, and naming the public lock path in the changelog
+- [ ] 21.12. Vault service minimum 1: start with peer identity, serve the socket and answer the host · Contract vault version 0.1 to below 0.2 through fs-rpc
+- [ ] 21.12. Vault service minimum 2: deliver catalog types with Secret, Retention and AuditEntry · Secret has label, state and created; so the host knows the types
+- [ ] 21.12. Vault service minimum 3: read rows for Secret (metadata only, never the value), local storage and command secret.create
+- [ ] 21.12. Vault stage 2 items · Vault as key provider for all module files (passphrase with argon2, FIDO hmac-secret), signer and deriver in the vault (first OpenPGP of the messenger mail), KeePass import and export, check the key ring crate
+- [ ] 21.12. Vault stage 2: own root key · Long term the vault itself is the secret store with a passphrase or FIDO and its own root key, not depending on a foreign key ring; foreign programs are fine for now
