@@ -54,6 +54,9 @@ impl Action {
             Self::List => VaultAction::List,
             Self::Allow => VaultAction::Allow,
             Self::ChangeWay => VaultAction::ChangeWay,
+            Self::ClaimInput => VaultAction::ClaimInput,
+            // Cancel and expiry are the dialog's own capability and the vault's own clock, never a door's power.
+            Self::CancelInput | Self::ExpireInput => VaultAction::Input,
             Self::Lock | Self::Introduce | Self::ProofPassphrase | Self::ProofOsPresence => {
                 return None;
             }
