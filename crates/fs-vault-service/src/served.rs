@@ -99,7 +99,7 @@ impl ServedAccess {
             .consent
             .require(Wanted {
                 verb,
-                entry: bridge::id_in(id),
+                entry: Some(bridge::id_in(id)),
                 label: meta.label,
                 door,
                 connection: self.shared.connection,

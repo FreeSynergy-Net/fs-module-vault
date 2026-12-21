@@ -90,14 +90,14 @@ pub fn ask(proof: &dyn PresenceProof, challenge: &Challenge) -> Option<Proved> {
 ///
 /// ```compile_fail
 /// use fs_vault::{AccessName, Spent, Verb};
-/// fn forge(entry: fs_types::SecretId, door: AccessName) -> Spent {
+/// fn forge(entry: Option<fs_types::SecretId>, door: AccessName) -> Spent {
 ///     Spent { verb: Verb::Allow, entry, door }
 /// }
 /// ```
 #[derive(Debug, PartialEq, Eq)]
 pub struct Spent {
     verb: Verb,
-    entry: SecretId,
+    entry: Option<SecretId>,
     door: AccessName,
 }
 
@@ -109,7 +109,7 @@ impl Spent {
     pub(crate) fn check(
         &self,
         verb: Verb,
-        entry: SecretId,
+        entry: Option<SecretId>,
         door: Option<&AccessName>,
     ) -> Result<(), Refusal> {
         if self.verb == verb && self.entry == entry && door == Some(&self.door) {
@@ -122,7 +122,7 @@ impl Spent {
     /// A proof for tests of the core (never in a service build).
     #[cfg(any(test, feature = "testing"))]
     #[must_use]
-    pub fn for_tests(verb: Verb, entry: SecretId, door: AccessName) -> Self {
+    pub fn for_tests(verb: Verb, entry: Option<SecretId>, door: AccessName) -> Self {
         Self { verb, entry, door }
     }
 }
@@ -243,5 +243,38 @@ impl Ledger {
             return Err(ProofRefusal::Replayed);
         }
         Ok(spent())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn door() -> AccessName {
+        crate::consent_name("runner:fs-test").expect("a door name")
+    }
+
+    #[test]
+    fn a_proof_without_an_entry_never_opens_an_entry_verb_and_back() {
+        let id = SecretId::new(fs_types::ObjectId([1; 16]));
+        let about_the_vault = Spent::for_tests(Verb::ChangeWay, None, door());
+        assert!(
+            about_the_vault
+                .check(Verb::ChangeWay, None, Some(&door()))
+                .is_ok()
+        );
+        for verb in [Verb::Allow, Verb::Forget, Verb::Rotate, Verb::ShowOnce] {
+            assert!(
+                about_the_vault
+                    .check(verb, Some(id), Some(&door()))
+                    .is_err()
+            );
+        }
+        let about_an_entry = Spent::for_tests(Verb::Forget, Some(id), door());
+        assert!(
+            about_an_entry
+                .check(Verb::ChangeWay, None, Some(&door()))
+                .is_err()
+        );
     }
 }

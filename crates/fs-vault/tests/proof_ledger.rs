@@ -21,7 +21,7 @@ fn asked(id: u64) -> Challenge {
     Challenge {
         id: ChallengeId::new(id),
         verb: Verb::Allow,
-        entry: entry(1),
+        entry: Some(entry(1)),
         label: fs_vault::Label::new("Mail login").unwrap(),
         door: runner().name().unwrap().clone(),
         connection: ConnectionId::new(7),
@@ -71,7 +71,7 @@ fn rows(flaw: LedgerFlaw) -> Vec<&'static str> {
         bad.push("a proof for another action does not count");
     }
     let mut other = c.clone();
-    other.entry = entry(2);
+    other.entry = Some(entry(2));
     if ledger(()).consume(&c, Some(&proved(&other)), now) != Err(ProofRefusal::WrongEntry) {
         bad.push("a proof for another entry does not count");
     }
@@ -139,4 +139,32 @@ fn the_codes_are_stable_words() {
 #[test]
 fn a_proof_that_did_not_run_does_not_exist() {
     assert!(ask(&Says(false), &asked(1)).is_none());
+}
+
+#[test]
+fn a_proof_given_for_an_entry_never_counts_for_the_vault_itself_and_back() {
+    let ledger = Ledger::new(LIFE);
+    let mut vault_itself = asked(30);
+    vault_itself.verb = Verb::ChangeWay;
+    vault_itself.entry = None;
+    // proved for an ENTRY, asked about the vault
+    let mut proved_for_entry = asked(30);
+    proved_for_entry.verb = Verb::ChangeWay;
+    let proof = ask(&Says(true), &proved_for_entry).expect("proved");
+    assert_eq!(
+        ledger
+            .consume(&vault_itself, Some(&proof), At::from_millis(1_100))
+            .err(),
+        Some(ProofRefusal::WrongEntry)
+    );
+    // proved for the vault, asked about an entry
+    let proof = ask(&Says(true), &vault_itself).expect("proved");
+    let mut entry_ask = vault_itself.clone();
+    entry_ask.entry = Some(entry(1));
+    assert_eq!(
+        ledger
+            .consume(&entry_ask, Some(&proof), At::from_millis(1_100))
+            .err(),
+        Some(ProofRefusal::WrongEntry)
+    );
 }

@@ -132,7 +132,7 @@ impl VaultCore {
         let e = AuditEvent {
             at: self.now(),
             action,
-            entry: Some(challenge.entry),
+            entry: challenge.entry,
             door: Some(challenge.door.clone()),
             purpose: None,
             outcome_hint: (!proved).then_some(Refusal::NotYet),

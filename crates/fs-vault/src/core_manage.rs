@@ -70,7 +70,7 @@ impl VaultCore {
         let (action, rule) = proven(verb).ok_or(VaultError::Refused(Refusal::Unsupported))?;
         let named = target.or_else(|| door.name());
         let check = |m: &EntryMeta| {
-            proof.check(verb, id, named)?;
+            proof.check(verb, Some(id), named)?;
             rule(m)
         };
         self.guarded(action, door, id, None, check).await

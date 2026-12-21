@@ -23,7 +23,7 @@ fn challenge() -> Challenge {
     Challenge {
         id: ChallengeId::new(1),
         verb: Verb::Allow,
-        entry: SecretId::new(fs_types::ObjectId([1; 16])),
+        entry: Some(SecretId::new(fs_types::ObjectId([1; 16]))),
         label: fs_vault::Label::new("Mail login").unwrap(),
         door: fs_vault::consent_name("runner:fs-module-broadcast").unwrap(),
         connection: ConnectionId::new(1),

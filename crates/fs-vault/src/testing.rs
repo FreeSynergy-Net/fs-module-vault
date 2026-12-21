@@ -157,5 +157,5 @@ pub fn spent(
         .or_else(|| door.name())
         .cloned()
         .unwrap_or_else(|| crate::consent_name("runner:no-door").expect("a valid door name"));
-    crate::Spent::for_tests(verb, id, name)
+    crate::Spent::for_tests(verb, Some(id), name)
 }

@@ -206,7 +206,7 @@ fn after_the_cool_down_a_declined_door_is_asked_again() {
 fn wanted(door: &str, peer: &str) -> fs_vault_service::Wanted {
     fs_vault_service::Wanted {
         verb: fs_vault::Verb::Disable,
-        entry: entry(1),
+        entry: Some(entry(1)),
         label: fs_vault::Label::new("Mail login").unwrap(),
         door: fs_vault::consent_name(door).unwrap(),
         connection: ConnectionId::new(1),

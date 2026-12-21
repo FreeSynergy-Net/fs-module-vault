@@ -25,8 +25,8 @@ use fs_vault::{AccessName, At, Challenge, ChallengeId, ConnectionId, Label, Spen
 pub struct Wanted {
     /// The action.
     pub verb: Verb,
-    /// The entry.
-    pub entry: SecretId,
+    /// The entry; `None` for an action on the vault itself (change the password).
+    pub entry: Option<SecretId>,
     /// Its label.
     pub label: Label,
     /// The door the sentence names (for `allow` the door that is given consent, else the door that asks).

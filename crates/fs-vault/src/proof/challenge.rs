@@ -109,8 +109,8 @@ pub struct Challenge {
     pub id: ChallengeId,
     /// The action.
     pub verb: Verb,
-    /// The entry it is about.
-    pub entry: SecretId,
+    /// The entry it is about; `None` for an action on the vault itself (change the password): such a proof never opens an entry verb.
+    pub entry: Option<SecretId>,
     /// The label of that entry, as the person knows it (shown in the prompt; the id above is what the ledger matches).
     pub label: Label,
     /// The door that asks (consent is for one door: a yes for door X is no yes for door Y).
