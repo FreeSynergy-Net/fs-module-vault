@@ -119,6 +119,7 @@ impl ServedAccess {
             access: self.access.clone(),
             id,
             new,
+            target: None,
         }
     }
 }
@@ -175,9 +176,9 @@ impl VaultAccess for ServedAccess {
     async fn input(&self, entry: &WireNew, _: &Stamped) -> Result<SecretField, VaultDenied> {
         self.power(VaultAction::Input)?;
         let new = bridge::new_entry_in(entry)?;
-        Ok(SecretField::from_sink(Box::new(InputSink::new(
-            self.sink(None, Some(new)),
-        ))))
+        let mut parts = self.sink(None, Some(new));
+        parts.target = bridge::target_in(entry);
+        Ok(SecretField::from_sink(Box::new(InputSink::new(parts))))
     }
 
     async fn generate(
@@ -247,6 +248,21 @@ impl VaultAccess for ServedAccess {
             .forget(&self.access, bridge::id_in(id), proof)
             .await;
         done.map_err(|e| bridge::denied(&e))
+    }
+
+    async fn claim_input(&self, id: &WireId, stamped: &Stamped) -> Result<(), VaultDenied> {
+        // The command the id is claimed for comes with the call (the wire carries the host's stamped command key); the person-started check
+        // was made by the host decorator before the call crossed the socket. A door without the power learns nothing.
+        self.power(VaultAction::ClaimInput)?;
+        self.shared
+            .core
+            .claim_input(
+                &self.access,
+                bridge::id_in(id),
+                &stamped.command().what.command,
+            )
+            .await
+            .map_err(|e| bridge::denied(&e))
     }
 
     async fn change_way(&self, _: &Stamped) -> Result<(), VaultDenied> {
