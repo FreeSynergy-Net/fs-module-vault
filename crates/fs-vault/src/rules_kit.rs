@@ -152,10 +152,10 @@ where
         .all(|a| is_no(&ask(*a, &active, &field))),
     );
     row(
-        "a runner may lease and nothing else: it cannot write its own consent",
+        "a runner may lease and claim a typed secret made for it, and nothing else: it cannot write its own consent",
         VaultAction::ALL
             .iter()
-            .filter(|a| **a != VaultAction::Lease)
+            .filter(|a| !matches!(**a, VaultAction::Lease | VaultAction::ClaimInput))
             .all(|a| is_no(&ask(*a, &active, &run))),
     );
     row(

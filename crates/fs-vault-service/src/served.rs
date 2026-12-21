@@ -251,18 +251,7 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn claim_input(&self, id: &WireId, stamped: &Stamped) -> Result<(), VaultDenied> {
-        // The command the id is claimed for comes with the call (the wire carries the host's stamped command key); the person-started check
-        // was made by the host decorator before the call crossed the socket. A door without the power learns nothing.
-        self.power(VaultAction::ClaimInput)?;
-        self.shared
-            .core
-            .claim_input(
-                &self.access,
-                bridge::id_in(id),
-                &stamped.command().what.command,
-            )
-            .await
-            .map_err(|e| bridge::denied(&e))
+        crate::claim::claimed(&self.shared, &self.access, id, stamped).await
     }
 
     async fn change_way(&self, _: &Stamped) -> Result<(), VaultDenied> {
