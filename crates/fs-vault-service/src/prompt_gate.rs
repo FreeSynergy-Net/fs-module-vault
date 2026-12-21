@@ -67,25 +67,63 @@ impl Drop for Release {
 pub struct GatedAsk {
     inner: Arc<dyn Ask>,
     gate: Arc<OpenPrompt>,
+    /// The number of the prompt this ask last opened (0 = none), so the end of the verb can free its place.
+    held: AtomicU64,
 }
 
 impl GatedAsk {
     /// `inner` asks only while it holds the place of `gate`.
     #[must_use]
     pub(crate) fn new(inner: Arc<dyn Ask>, gate: Arc<OpenPrompt>) -> Self {
-        Self { inner, gate }
+        Self {
+            inner,
+            gate,
+            held: AtomicU64::new(0),
+        }
+    }
+
+    /// Free the place of the prompt this ask opened last, even when its thread is still stuck (the verb ended or ran out of time). A
+    /// late end of that thread frees only its own number, so it never frees the place of a newer prompt.
+    pub(crate) fn free(&self) {
+        self.gate.release(self.held.swap(0, Ordering::SeqCst));
     }
 }
 
 impl Ask for GatedAsk {
     fn passphrase(&self, purpose: Purpose) -> Option<Passphrase> {
-        let _place = self.gate.take_numbered()?;
+        let place = self.gate.take_numbered()?;
+        self.held.store(place.number, Ordering::SeqCst);
         self.inner.passphrase(purpose)
     }
 
     fn confirm(&self, what: &ConfirmLine, within: std::time::Duration) -> Option<Passphrase> {
-        let _place = self.gate.take_numbered()?;
+        let place = self.gate.take_numbered()?;
+        self.held.store(place.number, Ordering::SeqCst);
         self.inner.confirm(what, within)
+    }
+}
+
+/// Pattern: Decorator - a `WayChanger` that frees the prompt place of its ask when the change ends or runs out of time, so a prompt that
+/// ignores its own timeout cannot hold the place (the consent prompt has the same by its grace timer).
+pub struct GatedChange {
+    inner: Arc<fs_vault::PasswordChange>,
+    ask: Arc<GatedAsk>,
+}
+
+impl GatedChange {
+    /// `inner` changes the way, asking through `ask`.
+    #[must_use]
+    pub(crate) fn new(inner: Arc<fs_vault::PasswordChange>, ask: Arc<GatedAsk>) -> Self {
+        Self { inner, ask }
+    }
+}
+
+#[async_trait::async_trait(?Send)]
+impl fs_vault::WayChanger for GatedChange {
+    async fn change(&self, open: &dyn Fn() -> bool) -> Result<(), fs_vault::ChangeRefusal> {
+        let done = self.inner.change(open).await;
+        self.ask.free();
+        done
     }
 }
 

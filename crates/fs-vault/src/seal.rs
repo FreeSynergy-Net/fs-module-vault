@@ -180,15 +180,37 @@ impl ValueSeal {
         self: Arc<Self>,
         unsealer: Arc<dyn Unsealer>,
         ask: Arc<dyn Ask>,
+        limit: std::time::Duration,
     ) -> Result<SealedIdentity, OpenError> {
-        let (tx, rx) = tokio::sync::oneshot::channel();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let timer_tx = tx.clone();
+        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let timer_done = Arc::clone(&done);
+        let deadline = std::time::Instant::now() + limit;
+        // The deadline: a prompt that ignores its own timeout cannot hold the verb for ever (the thread is left behind, its answer dropped).
+        let timer = std::thread::spawn(move || {
+            loop {
+                if timer_done.load(std::sync::atomic::Ordering::SeqCst) {
+                    return;
+                }
+                let left = deadline.saturating_duration_since(std::time::Instant::now());
+                if left.is_zero() {
+                    break;
+                }
+                std::thread::park_timeout(left);
+            }
+            let _ = timer_tx.send(Err(OpenError::Unseal(UnsealRefusal::Unavailable)));
+        });
         std::thread::spawn(move || {
-            let done = unsealer
+            let answer = unsealer
                 .seal(&self.identity, ask.as_ref())
                 .map_err(OpenError::Unseal);
-            let _ = tx.send(done);
+            let _ = tx.send(answer);
+            done.store(true, std::sync::atomic::Ordering::SeqCst);
+            timer.thread().unpark();
         });
-        rx.await
+        rx.recv()
+            .await
             .unwrap_or(Err(OpenError::Unseal(UnsealRefusal::Unavailable)))
     }
 

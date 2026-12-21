@@ -62,14 +62,18 @@ impl VaultCore {
             .way
             .as_ref()
             .ok_or(VaultError::Refused(Refusal::Unsupported))?;
-        way.change().await.map_err(|why| match why {
-            ChangeRefusal::NoNewPassword | ChangeRefusal::TooShort | ChangeRefusal::SameAsOld => {
-                VaultError::Refused(Refusal::BadInput)
-            }
-            ChangeRefusal::NotChangeable => VaultError::Refused(Refusal::Unsupported),
-            ChangeRefusal::Store => {
-                VaultError::Repo(crate::repository::RepoError::Store(why.code().to_owned()))
-            }
-        })
+        way.change(&|| !self.locked.get())
+            .await
+            .map_err(|why| match why {
+                ChangeRefusal::NoNewPassword
+                | ChangeRefusal::TooShort
+                | ChangeRefusal::SameAsOld => VaultError::Refused(Refusal::BadInput),
+                ChangeRefusal::NotChangeable => VaultError::Refused(Refusal::Unsupported),
+                ChangeRefusal::Locked => VaultError::Refused(Refusal::Locked),
+                ChangeRefusal::TimedOut => VaultError::Refused(Refusal::NotYet),
+                ChangeRefusal::Store => {
+                    VaultError::Repo(crate::repository::RepoError::Store(why.code().to_owned()))
+                }
+            })
     }
 }

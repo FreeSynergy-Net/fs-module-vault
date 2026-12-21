@@ -20,7 +20,7 @@ struct Counting {
 
 #[async_trait(?Send)]
 impl WayChanger for Counting {
-    async fn change(&self) -> Result<(), ChangeRefusal> {
+    async fn change(&self, _open: &dyn Fn() -> bool) -> Result<(), ChangeRefusal> {
         self.ran.fetch_add(1, Ordering::SeqCst);
         self.answer
     }

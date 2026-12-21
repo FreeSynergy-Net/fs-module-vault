@@ -55,9 +55,10 @@ async fn changed(
             Arc::new(way()),
             Arc::new(ScriptedAsk::new(typed)),
             NewPasswordRule::at_least(min),
+            std::time::Duration::from_secs(30),
         )
         .unwrap();
-    let done = change.change().await;
+    let done = change.change(&|| true).await;
     drop((change, opened));
     (dir, keys, done)
 }
@@ -101,9 +102,13 @@ async fn nobody_at_the_prompt_changes_nothing() {
             Arc::new(way()),
             Arc::new(NoPerson),
             NewPasswordRule::at_least(12),
+            std::time::Duration::from_secs(30),
         )
         .unwrap();
-    assert_eq!(change.change().await, Err(ChangeRefusal::NoNewPassword));
+    assert_eq!(
+        change.change(&|| true).await,
+        Err(ChangeRefusal::NoNewPassword)
+    );
     drop((change, opened));
     assert!(open(&path, &keys, "old-password-1").await.is_ok());
 }
@@ -135,6 +140,7 @@ async fn a_way_that_proves_nothing_has_no_password_to_change() {
         Arc::new(TestUnsealer),
         Arc::new(ScriptedAsk::new("a-brand-new-password")),
         NewPasswordRule::at_least(12),
+        std::time::Duration::from_secs(30),
     );
     assert_eq!(got.err(), Some(ChangeRefusal::NotChangeable));
 }
@@ -163,9 +169,10 @@ async fn the_prompt_does_not_block_the_runtime() {
             Arc::new(way()),
             Arc::new(WaitingAsk(std::sync::Mutex::new(wait))),
             NewPasswordRule::at_least(12),
+            std::time::Duration::from_secs(30),
         )
         .unwrap();
-    let pending = change.change();
+    let pending = change.change(&|| true);
     tokio::pin!(pending);
     // A blocked runtime thread would hang right here, in the first poll.
     let first = tokio::time::timeout(std::time::Duration::from_millis(300), &mut pending).await;
@@ -175,4 +182,53 @@ async fn the_prompt_does_not_block_the_runtime() {
     );
     release.send(()).unwrap();
     assert_eq!(pending.await, Ok(()));
+}
+
+/// A lock while the person types the new password stops the change: the answer is `Locked` and the old password still opens the vault.
+#[tokio::test]
+async fn a_lock_during_the_prompt_stops_the_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault.db");
+    let keys = MemoryKeySource::new();
+    let opened = open(&path, &keys, "old-password-1").await.unwrap();
+    let change = opened
+        .password_change(
+            Arc::new(way()),
+            Arc::new(ScriptedAsk::new("a-brand-new-password")),
+            NewPasswordRule::at_least(12),
+            std::time::Duration::from_secs(30),
+        )
+        .unwrap();
+    let locked = std::cell::Cell::new(false);
+    // The lock arrives after the prompt started: the check runs once the person has answered.
+    locked.set(true);
+    assert_eq!(
+        change.change(&|| !locked.get()).await,
+        Err(ChangeRefusal::Locked)
+    );
+    drop((change, opened));
+    assert!(open(&path, &keys, "old-password-1").await.is_ok());
+}
+
+/// A prompt that never answers (a pinentry that ignores its own timeout) ends at the deadline: the change is refused, nothing replaced.
+#[tokio::test]
+async fn a_prompt_that_never_answers_ends_at_the_deadline() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault.db");
+    let keys = MemoryKeySource::new();
+    let opened = open(&path, &keys, "old-password-1").await.unwrap();
+    let (_hold, wait) = std::sync::mpsc::channel::<()>();
+    let change = opened
+        .password_change(
+            Arc::new(way()),
+            Arc::new(WaitingAsk(std::sync::Mutex::new(wait))),
+            NewPasswordRule::at_least(12),
+            std::time::Duration::from_millis(300),
+        )
+        .unwrap();
+    let started = std::time::Instant::now();
+    assert_eq!(change.change(&|| true).await, Err(ChangeRefusal::TimedOut));
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    drop((change, opened));
+    assert!(open(&path, &keys, "old-password-1").await.is_ok());
 }

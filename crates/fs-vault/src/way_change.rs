@@ -10,10 +10,11 @@
 //! row can stay in free pages or the log of the file until they are reused (card S3); a leaked old password is not made harmless.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use fs_objects::v5::Store;
-use fs_vault_envelope::{Ask, Passphrase, Proof, Purpose, SealedIdentity, Unsealer};
+use fs_vault_envelope::{Ask, Passphrase, Proof, Purpose, SealedIdentity, UnsealRefusal, Unsealer};
 
 use crate::open::OpenError;
 use crate::seal::ValueSeal;
@@ -56,6 +57,10 @@ pub enum ChangeRefusal {
     Store,
     /// This way proves nothing (no password to change) or the file holds no identity yet or another way's.
     NotChangeable,
+    /// The vault was locked while the new password was asked: nothing is replaced.
+    Locked,
+    /// The prompt did not answer within its time (and the grace after it): nothing is replaced.
+    TimedOut,
 }
 
 impl ChangeRefusal {
@@ -68,6 +73,8 @@ impl ChangeRefusal {
             Self::SameAsOld => "password-same-as-old",
             Self::Store => "store",
             Self::NotChangeable => "not-changeable",
+            Self::Locked => "locked",
+            Self::TimedOut => "prompt-timed-out",
         }
     }
 }
@@ -75,11 +82,12 @@ impl ChangeRefusal {
 /// Pattern: Strategy - the one act "change how the vault is opened", done after the proof of the old way has counted.
 #[async_trait(?Send)]
 pub trait WayChanger {
-    /// Seal the identity again under the new way.
+    /// Seal the identity again under the new way. `open` says whether the vault is still open: it is asked AFTER the person answered
+    /// and before anything is written, so a lock during the prompt stops the change.
     ///
     /// # Errors
     /// [`ChangeRefusal`]; the old seal is then still in place.
-    async fn change(&self) -> Result<(), ChangeRefusal>;
+    async fn change(&self, open: &dyn Fn() -> bool) -> Result<(), ChangeRefusal>;
 }
 
 /// Pattern: Decorator - the person's `Ask` held to the new-password rule: what is asked is only the NEW password (`Purpose::Seal`).
@@ -137,6 +145,8 @@ pub struct PasswordChange {
     unsealer: Arc<dyn Unsealer>,
     ask: Arc<dyn Ask>,
     rule: NewPasswordRule,
+    /// How long the whole prompt may take (wait plus grace of the consent): then the change is refused and the thread is left behind.
+    limit: Duration,
 }
 
 impl PasswordChange {
@@ -151,6 +161,7 @@ impl PasswordChange {
         unsealer: Arc<dyn Unsealer>,
         ask: Arc<dyn Ask>,
         rule: NewPasswordRule,
+        limit: Duration,
     ) -> Result<Self, ChangeRefusal> {
         if unsealer.proves() < Proof::Knowledge {
             return Err(ChangeRefusal::NotChangeable);
@@ -161,13 +172,14 @@ impl PasswordChange {
             unsealer,
             ask,
             rule,
+            limit,
         })
     }
 }
 
 #[async_trait(?Send)]
 impl WayChanger for PasswordChange {
-    async fn change(&self) -> Result<(), ChangeRefusal> {
+    async fn change(&self, open: &dyn Fn() -> bool) -> Result<(), ChangeRefusal> {
         let (way, stored) = ValueSeal::stored(&self.store)
             .await
             .map_err(|_: OpenError| ChangeRefusal::Store)?
@@ -186,9 +198,15 @@ impl WayChanger for PasswordChange {
         // The prompt runs on a thread of its own and is AWAITED: the service's runtime keeps serving (lock, other connections) while the
         // person types (M2).
         let sealed = Arc::clone(&self.seal)
-            .seal_off_thread(Arc::clone(&self.unsealer), checked)
+            .seal_off_thread(Arc::clone(&self.unsealer), checked, self.limit)
             .await;
         let done = match sealed {
+            // "Unavailable" is what the deadline answers: the prompt gave no answer in its time (also a way that cannot be reached).
+            Err(OpenError::Unseal(UnsealRefusal::Unavailable)) => {
+                return Err(ChangeRefusal::TimedOut);
+            }
+            // A lock during the prompt stops the change: the thread held its own copy of the identity, so this check is the stop.
+            Ok(_) if !open() => return Err(ChangeRefusal::Locked),
             Ok(sealed) => {
                 self.seal
                     .replace_sealed(&self.store, self.unsealer.key(), &sealed)
@@ -232,6 +250,7 @@ impl crate::Opened {
         unsealer: Arc<dyn Unsealer>,
         ask: Arc<dyn Ask>,
         rule: crate::NewPasswordRule,
+        limit: std::time::Duration,
     ) -> Result<crate::PasswordChange, crate::ChangeRefusal> {
         crate::PasswordChange::new(
             Arc::clone(&self.store),
@@ -239,6 +258,7 @@ impl crate::Opened {
             unsealer,
             ask,
             rule,
+            limit,
         )
     }
 }
