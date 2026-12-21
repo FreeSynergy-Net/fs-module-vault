@@ -168,7 +168,9 @@ impl ValueSeal {
         ask: &dyn Ask,
     ) -> Result<(), OpenError> {
         let sealed = run_off_runtime(|| unsealer.seal(&self.identity, ask))?;
-        self.replace_sealed(store, unsealer.key(), &sealed).await
+        self.replace_sealed(store, unsealer.key(), &sealed, &|| true)
+            .await
+            .map_err(SealStop::into_open)
     }
 
     /// Seal the identity under `unsealer` on a thread of its own and AWAIT the result (the way may prompt a person for minutes: the
@@ -181,7 +183,7 @@ impl ValueSeal {
         unsealer: Arc<dyn Unsealer>,
         ask: Arc<dyn Ask>,
         limit: std::time::Duration,
-    ) -> Result<SealedIdentity, OpenError> {
+    ) -> Result<SealedIdentity, SealStop> {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let timer_tx = tx.clone();
         let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -199,19 +201,21 @@ impl ValueSeal {
                 }
                 std::thread::park_timeout(left);
             }
-            let _ = timer_tx.send(Err(OpenError::Unseal(UnsealRefusal::Unavailable)));
+            let _ = timer_tx.send(Err(SealStop::Timeout));
         });
         std::thread::spawn(move || {
             let answer = unsealer
                 .seal(&self.identity, ask.as_ref())
-                .map_err(OpenError::Unseal);
+                .map_err(|e| SealStop::Failed(OpenError::Unseal(e)));
             let _ = tx.send(answer);
             done.store(true, std::sync::atomic::Ordering::SeqCst);
             timer.thread().unpark();
         });
         rx.recv()
             .await
-            .unwrap_or(Err(OpenError::Unseal(UnsealRefusal::Unavailable)))
+            .unwrap_or(Err(SealStop::Failed(OpenError::Unseal(
+                UnsealRefusal::Unavailable,
+            ))))
     }
 
     /// Replace the stored sealed identity and its way in ONE transaction: a stop leaves the old row or the new one, never neither.
@@ -223,9 +227,15 @@ impl ValueSeal {
         store: &Store,
         way: &str,
         sealed: &SealedIdentity,
-    ) -> Result<(), OpenError> {
-        let bad = |e: &dyn fmt::Display| OpenError::Store(e.to_string());
+        open: &dyn Fn() -> bool,
+    ) -> Result<(), SealStop> {
+        let bad = |e: &dyn fmt::Display| SealStop::Failed(OpenError::Store(e.to_string()));
         let c = store.begin().await.map_err(|e| bad(&e))?;
+        // INSIDE the transaction, right before the write: a lock that came during the prompt stops the change here.
+        if !open() {
+            let _ = c.finish(Ok(())).await; // nothing was written: an empty transaction ends
+            return Err(SealStop::Locked);
+        }
         let r = c
             .exec(
                 "UPDATE vault_identity SET way = ?, sealed = ? WHERE slot = ?",
@@ -245,4 +255,25 @@ fn run_off_runtime<T: Send>(
     std::thread::scope(|s| s.spawn(f).join())
         .unwrap_or_else(|_| Err(UnsealRefusal::Unavailable))
         .map_err(OpenError::Unseal)
+}
+
+/// Why sealing off the thread, or replacing the sealed identity, did not happen.
+#[derive(Debug)]
+pub(crate) enum SealStop {
+    /// The prompt gave no answer within its time (the deadline, never the way's own refusal).
+    Timeout,
+    /// The vault was locked while the person was asked.
+    Locked,
+    /// The way or the file refused.
+    Failed(OpenError),
+}
+
+impl SealStop {
+    /// The open error this stop stands for where there is no better word (a timeout and a lock are the way's `Unavailable`).
+    pub(crate) fn into_open(self) -> OpenError {
+        match self {
+            Self::Failed(e) => e,
+            Self::Timeout | Self::Locked => OpenError::Unseal(UnsealRefusal::Unavailable),
+        }
+    }
 }

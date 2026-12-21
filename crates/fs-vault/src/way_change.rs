@@ -17,7 +17,7 @@ use fs_objects::v5::Store;
 use fs_vault_envelope::{Ask, Passphrase, Proof, Purpose, SealedIdentity, UnsealRefusal, Unsealer};
 
 use crate::open::OpenError;
-use crate::seal::ValueSeal;
+use crate::seal::{SealStop, ValueSeal};
 
 /// Security floor in code: a new password is never shorter than this many characters, whatever the data says (stricter yes, weaker never).
 pub const MIN_CHARS_FLOOR: usize = 8;
@@ -61,6 +61,8 @@ pub enum ChangeRefusal {
     Locked,
     /// The prompt did not answer within its time (and the grace after it): nothing is replaced.
     TimedOut,
+    /// The way cannot be reached right now (its own refusal, not the deadline): nothing is replaced.
+    Unreachable,
 }
 
 impl ChangeRefusal {
@@ -75,6 +77,7 @@ impl ChangeRefusal {
             Self::NotChangeable => "not-changeable",
             Self::Locked => "locked",
             Self::TimedOut => "prompt-timed-out",
+            Self::Unreachable => "way-unreachable",
         }
     }
 }
@@ -201,18 +204,23 @@ impl WayChanger for PasswordChange {
             .seal_off_thread(Arc::clone(&self.unsealer), checked, self.limit)
             .await;
         let done = match sealed {
-            // "Unavailable" is what the deadline answers: the prompt gave no answer in its time (also a way that cannot be reached).
-            Err(OpenError::Unseal(UnsealRefusal::Unavailable)) => {
-                return Err(ChangeRefusal::TimedOut);
+            Err(SealStop::Timeout) => return Err(ChangeRefusal::TimedOut),
+            // A way that cannot be reached is not a timeout: its own word.
+            Err(SealStop::Failed(OpenError::Unseal(UnsealRefusal::Unavailable))) => {
+                return Err(ChangeRefusal::Unreachable);
             }
-            // A lock during the prompt stops the change: the thread held its own copy of the identity, so this check is the stop.
-            Ok(_) if !open() => return Err(ChangeRefusal::Locked),
-            Ok(sealed) => {
-                self.seal
-                    .replace_sealed(&self.store, self.unsealer.key(), &sealed)
-                    .await
-            }
-            Err(e) => Err(e),
+            Err(SealStop::Locked) => return Err(ChangeRefusal::Locked),
+            Err(SealStop::Failed(e)) => Err(e),
+            // The lock check runs inside the transaction of the replace, right before the write: the thread held its own copy of the
+            // identity, so a lock during the prompt is stopped there.
+            Ok(sealed) => match self
+                .seal
+                .replace_sealed(&self.store, self.unsealer.key(), &sealed, open)
+                .await
+            {
+                Err(SealStop::Locked) => return Err(ChangeRefusal::Locked),
+                other => other.map_err(SealStop::into_open),
+            },
         };
         match done {
             Ok(()) => Ok(()),

@@ -71,6 +71,7 @@ impl VaultCore {
                 ChangeRefusal::NotChangeable => VaultError::Refused(Refusal::Unsupported),
                 ChangeRefusal::Locked => VaultError::Refused(Refusal::Locked),
                 ChangeRefusal::TimedOut => VaultError::Refused(Refusal::NotYet),
+                ChangeRefusal::Unreachable => VaultError::Refused(Refusal::Unsupported),
                 ChangeRefusal::Store => {
                     VaultError::Repo(crate::repository::RepoError::Store(why.code().to_owned()))
                 }
