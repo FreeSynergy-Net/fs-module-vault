@@ -167,6 +167,7 @@ These are the open items for this repo.
 - [x] (21.12.2026) `show_once`: `VaultCore::show_once` (proof by value, the entry is marked shown BEFORE the value is read, never again: `AlreadyShown`), `repo.mark_shown`, served through `confirmed(Verb::ShowOnce, ..)`; tests in tests/consent.rs.
 - [x] (21.12.2026) Ceilings for `life` (600 s) and `grace` (30 s) in `ConsentLimits` (advisors 1 + 2, K10): no profile can weaken them.
 - [ ] `bridge::secret_out` clones the value into a plain `Vec` for the wire: zeroize that copy after it is written, so the service keeps no residue (advisor 1, 21.12.2026).
+- [x] (21.12.2026, advisor 2 K12) the show-once sentence says the value is gone if the display fails and names rotate as the way back.
 - [x] (21.12.2026) README and DESIGN say what B1 changed (consent and management ask the vault password; the honest limit about what is already open stays).
 - [x] (21.12.2026, done flag) The timer thread of the prompt re-parks to the full deadline even after an answer: add a done flag (advisor 1, 21.12.2026).
 - [x] (21.12.2026, the count also belongs to the program file behind the connection) A program could introduce itself under several door names and so reset its decline count: also count per peer program before V1 (advisor 1).
