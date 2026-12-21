@@ -192,6 +192,30 @@ fn a_label_that_could_rewrite_the_sentence_is_not_shown() {
         say_with_label("x\" (asked by fs-mail). Allow fs-other to use \"y").is_none(),
         "quote"
     );
+    assert!(say_with_label("x\u{E0041}y").is_none(), "tag block letter");
+    assert!(say_with_label("x\u{E0001}y").is_none(), "language tag");
+    assert!(
+        say_with_label("x\u{034F}y").is_none(),
+        "combining grapheme joiner"
+    );
+    assert!(
+        say_with_label("x\u{13430}y").is_none(),
+        "egyptian format control"
+    );
     assert!(say_with_label(&"a".repeat(65)).is_none(), "too long");
     assert!(say_with_label(&"a".repeat(64)).is_some());
+}
+
+#[test]
+fn a_door_name_never_holds_a_quote_or_a_format_character() {
+    // The door name is not filtered by the prompt: the strict name type is what keeps it clean.
+    for bad in [
+        "runner:fs\"x",
+        "runner:fs\u{202E}x",
+        "runner:fs\u{E0041}x",
+        "runner:fs\u{200B}x",
+        "runner:fs x",
+    ] {
+        assert!(fs_vault::consent_name(bad).is_err(), "{bad:?}");
+    }
 }

@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use fs_vault_envelope::ConfirmLine;
+use unicode_general_category::{GeneralCategory, get_general_category};
 
 use super::challenge::{Challenge, Verb};
 
@@ -46,17 +47,18 @@ impl TemplateWords {
 /// The longest label a prompt shows (a longer one could push the door name out of sight).
 const SHOWN_LABEL_MAX_CHARS: usize = 64;
 
-/// Characters that change how a line is drawn or hide text: format characters (Cf: bidi marks and overrides, isolates, zero-width,
-/// soft hyphen, tag-like marks) and the quote marks a template uses to fence the label.
+/// Characters that change how a line is drawn or hide text: every format character by Unicode category (Cf: bidi marks and overrides,
+/// isolates, zero-width, soft hyphen, the whole tag block), the line and paragraph separators, the combining grapheme joiner (it is
+/// invisible), and the quote marks a template uses to fence the label.
 fn spoofs(c: char) -> bool {
     matches!(
+        get_general_category(c),
+        GeneralCategory::Format
+            | GeneralCategory::LineSeparator
+            | GeneralCategory::ParagraphSeparator
+    ) || matches!(
         c,
-        '"' | '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{00AB}' | '\u{00BB}'
-            | '\u{00AD}' | '\u{061C}' | '\u{180E}'
-            | '\u{200B}'..='\u{200F}'
-            | '\u{2028}'..='\u{202E}'
-            | '\u{2060}'..='\u{206F}'
-            | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}'
+        '"' | '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{00AB}' | '\u{00BB}' | '\u{034F}'
     )
 }
 
