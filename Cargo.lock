@@ -1403,6 +1403,8 @@ dependencies = [
  "fs-types",
  "fs-vault",
  "fs-vault-envelope",
+ "fs-vault-keyring",
+ "fs-vault-pinentry",
  "fs-vault-service",
  "futures",
  "rustix 1.1.6",

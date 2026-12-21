@@ -30,6 +30,9 @@ fs-trusted-path = { version = "0.9.1", registry = "freesynergy" }
 fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy" }
 fs-types = { version = "0.1.15", registry = "freesynergy" }
 fs-vault-envelope = { path = "../fs-vault-envelope" }
+# The service binary composes the ways to open the vault: the unseal registry with the OS keyring, and the prompt (P5b2).
+fs-vault-keyring = { path = "../fs-vault-keyring" }
+fs-vault-pinentry = { path = "../fs-vault-pinentry" }
 # The clock of the vault file and `Clock::system()`.
 fs-objects = { version = "0.3.0", registry = "freesynergy", features = ["v5"] }
 async-trait = "0.1"

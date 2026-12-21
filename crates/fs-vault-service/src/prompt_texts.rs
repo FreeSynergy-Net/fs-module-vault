@@ -1,0 +1,43 @@
+//! The words of the password prompt, read from shipped data.
+//!
+//! Pattern: Adapter (data to value object) - the file `data/prompt-texts.toml` is parsed once at the edge into [`PromptTexts`]; a
+//! missing or malformed line makes no texts at all (the prompt is never shown with a half set).
+
+use fs_vault_pinentry::{PromptLine, PromptTexts};
+
+/// The shipped words.
+pub const SHIPPED: &str = include_str!("../data/prompt-texts.toml");
+
+/// The texts of `data` (a TOML table of the six lines), or `None` when one is missing, is not text or is not a valid line.
+#[must_use]
+pub fn parse(data: &str) -> Option<PromptTexts> {
+    let table: toml::Table = data.parse().ok()?;
+    let line = |key: &str| PromptLine::new(table.get(key)?.as_str()?);
+    Some(PromptTexts {
+        unseal_prompt: line("unseal_prompt")?,
+        unseal_description: line("unseal_description")?,
+        seal_prompt: line("seal_prompt")?,
+        seal_description: line("seal_description")?,
+        seal_repeat: line("seal_repeat")?,
+        seal_mismatch: line("seal_mismatch")?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shipped_words_are_a_full_set() {
+        assert!(parse(SHIPPED).is_some());
+    }
+
+    #[test]
+    fn a_missing_or_bad_line_makes_no_texts() {
+        let without = SHIPPED.replace("seal_repeat", "other_key");
+        assert!(parse(&without).is_none());
+        let broken = SHIPPED.replace("Vault password\"", "two\\nlines\"");
+        assert!(parse(&broken).is_none());
+        assert!(parse("not toml = = =").is_none());
+    }
+}

@@ -1,0 +1,8 @@
+# The words of the password prompt (shipped default, English). They become text objects (all languages inside) once the service has
+# its texts; until then this file is the one place the words live (CLAUDE.md 7a.8: data, not code).
+unseal_prompt = "Vault password"
+unseal_description = "Type your vault password to open the vault."
+seal_prompt = "New vault password"
+seal_description = "Choose the password that protects your vault."
+seal_repeat = "Repeat the password"
+seal_mismatch = "The two passwords differ."
