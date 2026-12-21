@@ -51,6 +51,8 @@ pub enum Action {
     ProofPassphrase,
     /// The same for the operating system's login check.
     ProofOsPresence,
+    /// How the vault itself is opened was changed (a new password).
+    ChangeWay,
 }
 
 impl Action {
@@ -77,6 +79,7 @@ impl Action {
             Self::ShowOnce => "show-once",
             Self::ProofPassphrase => "proof-passphrase",
             Self::ProofOsPresence => "proof-os-presence",
+            Self::ChangeWay => "change-way",
         }
     }
 }

@@ -1,0 +1,128 @@
+//! The verb `change_way`: the door's power, a proof given for exactly this act, the audit line FIRST, one turn, and nothing runs when
+//! any of these says no.
+//!
+//! Pattern: Command test over a core with a counting `WayChanger` (the real one is tested in fs-vault-keyring).
+
+mod common;
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use common::*;
+use fs_vault::testing::spent;
+use fs_vault::{Action, ChangeRefusal, Refusal, Spent, VaultError, Verb, WayChanger};
+
+/// Counts how often the act ran and answers what it was told to.
+struct Counting {
+    ran: Rc<Cell<u32>>,
+    answer: Result<(), ChangeRefusal>,
+}
+
+#[async_trait(?Send)]
+impl WayChanger for Counting {
+    async fn change(&self) -> Result<(), ChangeRefusal> {
+        self.ran.set(self.ran.get() + 1);
+        self.answer
+    }
+}
+
+fn proof() -> Spent {
+    Spent::for_tests(Verb::ChangeWay, None, door().name().unwrap().clone())
+}
+
+async fn with_changer(answer: Result<(), ChangeRefusal>) -> (Env, Rc<Cell<u32>>) {
+    let mut e = env().await;
+    let ran = Rc::new(Cell::new(0));
+    let plain = std::mem::replace(
+        &mut e.core,
+        env().await.core, // a throwaway to move out of; replaced below
+    );
+    e.core = plain.with_way_changer(Arc::new(Counting {
+        ran: Rc::clone(&ran),
+        answer,
+    }));
+    (e, ran)
+}
+
+fn refused(r: Result<(), VaultError>) -> Option<Refusal> {
+    match r {
+        Err(VaultError::Refused(why)) => Some(why),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn the_management_door_with_a_fresh_proof_changes_the_way_and_the_line_comes_first() {
+    let (e, ran) = with_changer(Ok(())).await;
+    e.core.change_way(&door(), proof()).await.unwrap();
+    assert_eq!(ran.get(), 1);
+    let lines = e.audit.lines.borrow();
+    let last = lines.last().expect("a line");
+    assert_eq!(last.action, Action::ChangeWay);
+    assert!(last.entry.is_none(), "an act on the vault, no entry");
+    assert!(last.outcome_hint.is_none());
+}
+
+#[tokio::test]
+async fn a_plain_field_and_a_runner_may_not() {
+    let (e, ran) = with_changer(Ok(())).await;
+    for other in [plain_field(), runner()] {
+        let p = Spent::for_tests(Verb::ChangeWay, None, other.name().unwrap().clone());
+        assert_eq!(
+            refused(e.core.change_way(&other, p).await),
+            Some(Refusal::NotAllowed)
+        );
+    }
+    assert_eq!(ran.get(), 0, "the act never ran");
+}
+
+#[tokio::test]
+async fn a_proof_for_an_entry_verb_never_changes_the_way() {
+    let (e, ran) = with_changer(Ok(())).await;
+    let id = e
+        .core
+        .input(&door(), new_entry(), secret(b"v"))
+        .await
+        .unwrap();
+    let for_entry = spent(Verb::Forget, id, &door(), None);
+    assert_eq!(
+        refused(e.core.change_way(&door(), for_entry).await),
+        Some(Refusal::NotYet)
+    );
+    assert_eq!(ran.get(), 0);
+}
+
+#[tokio::test]
+async fn without_a_changer_the_verb_is_not_offered() {
+    let e = env().await;
+    assert_eq!(
+        refused(e.core.change_way(&door(), proof()).await),
+        Some(Refusal::Unsupported)
+    );
+}
+
+#[tokio::test]
+async fn when_the_audit_is_down_the_act_does_not_run() {
+    let (e, ran) = with_changer(Ok(())).await;
+    *e.audit.fail.borrow_mut() = true;
+    let r = e.core.change_way(&door(), proof()).await;
+    assert!(matches!(r, Err(VaultError::Audit(_))));
+    assert_eq!(ran.get(), 0);
+}
+
+#[tokio::test]
+async fn a_refused_new_password_is_bad_input_and_the_changer_said_why() {
+    for why in [
+        ChangeRefusal::TooShort,
+        ChangeRefusal::SameAsOld,
+        ChangeRefusal::NoNewPassword,
+    ] {
+        let (e, _) = with_changer(Err(why)).await;
+        assert_eq!(
+            refused(e.core.change_way(&door(), proof()).await),
+            Some(Refusal::BadInput),
+            "{why:?}"
+        );
+    }
+}

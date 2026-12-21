@@ -39,6 +39,8 @@ pub struct VaultCore {
     serial: tokio::sync::Mutex<()>,
     /// The start lock of the vault file: held as long as this core lives (one core per file).
     _start_lock: Option<StartLock>,
+    /// The one act "change how the vault is opened"; `None` = that verb is not offered (refused as unsupported).
+    pub(crate) way: Option<std::sync::Arc<dyn crate::WayChanger>>,
 }
 
 impl VaultCore {
@@ -100,7 +102,15 @@ impl VaultCore {
             locked: Cell::new(false),
             serial: tokio::sync::Mutex::new(()),
             _start_lock: start_lock,
+            way: None,
         }
+    }
+
+    /// This core offers the verb `change_way`, done by `way`.
+    #[must_use]
+    pub fn with_way_changer(mut self, way: std::sync::Arc<dyn crate::WayChanger>) -> Self {
+        self.way = Some(way);
+        self
     }
 
     /// Take the turn. Every public action holds it from the first read to the last write: a `forget` or `disable` that
