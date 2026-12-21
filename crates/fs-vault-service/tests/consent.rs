@@ -149,3 +149,33 @@ fn the_door_of_an_allow_is_the_door_that_is_given_consent() {
         Some("runner:fs-module-broadcast")
     );
 }
+
+#[test]
+fn a_value_is_shown_once_after_a_proof_and_never_again() {
+    let vault = serve(&standard_world(), ServeFlaw::None);
+    let root = says(&vault, true);
+    let access = futures::executor::block_on(root.introduce_spec(&manager_spec())).unwrap();
+    let first = futures::executor::block_on(access.show_once(&entry(1), &stamp()));
+    assert!(
+        first.is_ok(),
+        "the first display after a proof: {:?}",
+        first.err()
+    );
+    let again = futures::executor::block_on(access.show_once(&entry(1), &stamp()));
+    assert!(again.is_err(), "the second display is refused");
+    let lines = vault.audit.lines.borrow();
+    assert!(lines.iter().any(|l| l.action == Action::ShowOnce));
+}
+
+#[test]
+fn nothing_is_shown_without_a_proof_and_the_prompt_is_not_wasted_on_a_shown_value() {
+    let vault = serve(&standard_world(), ServeFlaw::None);
+    let declined = says(&vault, false);
+    let access = futures::executor::block_on(declined.introduce_spec(&manager_spec())).unwrap();
+    assert!(futures::executor::block_on(access.show_once(&entry(1), &stamp())).is_err());
+    let lines = vault.audit.lines.borrow();
+    assert!(
+        !lines.iter().any(|l| l.action == Action::ShowOnce),
+        "no proof, no display"
+    );
+}

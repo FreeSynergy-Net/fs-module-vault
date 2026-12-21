@@ -33,7 +33,14 @@ fn proven(verb: Verb) -> Option<(Action, Rule)> {
         Verb::Rotate => (Action::Rotate, |m| then(m, Step::Rotate)),
         Verb::Disable => (Action::Disable, |m| then(m, Step::Disable)),
         Verb::Enable => (Action::Enable, |m| then(m, Step::Enable)),
-        Verb::ChangeWay | Verb::ShowOnce => return None,
+        Verb::ShowOnce => (Action::ShowOnce, |m| match m.state {
+            _ if m.shown => Err(Refusal::AlreadyShown),
+            EntryState::Active => Ok(()),
+            EntryState::Disabled => Err(Refusal::Disabled),
+            EntryState::Rotating => Err(Refusal::Rotating),
+            EntryState::Forgotten => Err(Refusal::Forgotten),
+        }),
+        Verb::ChangeWay => return None,
     })
 }
 
@@ -89,6 +96,27 @@ impl VaultCore {
         };
         decision.map_err(VaultError::Refused)?;
         meta.ok_or(VaultError::Refused(Refusal::NotFound))
+    }
+
+    /// Show the value of an entry ONCE to the person: the entry is marked shown first (a crash after that loses a display, never shows
+    /// twice), then the value is read. Never again for this entry.
+    ///
+    /// # Errors
+    /// [`VaultError`]; `AlreadyShown` when it was shown before.
+    pub async fn show_once(
+        &self,
+        door: &AccessKind,
+        id: SecretId,
+        proof: Spent,
+    ) -> Result<Value, VaultError> {
+        let _turn = self.turn().await;
+        self.proven_step(Verb::ShowOnce, door, id, &proof, None)
+            .await?;
+        self.repo.mark_shown(id).await?;
+        self.repo
+            .value(id)
+            .await?
+            .ok_or(VaultError::Refused(Refusal::NotFound))
     }
 
     /// Switch off.

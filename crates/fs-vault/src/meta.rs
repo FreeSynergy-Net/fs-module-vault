@@ -123,6 +123,6 @@ pub struct EntryMeta {
     pub created: Utc,
     /// Last confirmed rotation.
     pub rotated: Option<Utc>,
-    /// Whether the value was shown once (always false in stage 1).
+    /// Whether the value was shown once (set by `show_once`, never cleared).
     pub shown: bool,
 }

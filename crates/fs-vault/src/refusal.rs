@@ -30,6 +30,8 @@ pub enum Refusal {
     BadInput,
     /// Not in this stage.
     Unsupported,
+    /// The value was shown once already; it is never shown again.
+    AlreadyShown,
 }
 
 impl Refusal {
@@ -49,6 +51,7 @@ impl Refusal {
             Self::Locked => "locked",
             Self::BadInput => "bad-input",
             Self::Unsupported => "unsupported",
+            Self::AlreadyShown => "already-shown",
         }
     }
 }

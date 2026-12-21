@@ -57,6 +57,9 @@ pub trait EntryRepository {
     async fn allow(&self, id: SecretId, name: &AccessName) -> Result<(), RepoError>;
     /// Only the state.
     async fn set_state(&self, id: SecretId, state: EntryState) -> Result<(), RepoError>;
+
+    /// Note that the value was shown once (it is never shown again).
+    async fn mark_shown(&self, id: SecretId) -> Result<(), RepoError>;
     /// The new value of a rotation, kept apart.
     async fn put_pending(&self, id: SecretId, value: Value) -> Result<(), RepoError>;
     /// Whether a new value waits.

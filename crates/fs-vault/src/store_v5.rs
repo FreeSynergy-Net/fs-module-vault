@@ -175,6 +175,15 @@ impl EntryRepository for V5Entries {
         .await
     }
 
+    async fn mark_shown(&self, id: SecretId) -> Result<(), RepoError> {
+        let i = id_value(id.object_id());
+        self.tx(vec![(
+            "UPDATE vault_entry SET shown = ? WHERE id = ?",
+            vec![boolean(true), i],
+        )])
+        .await
+    }
+
     async fn put_pending(&self, id: SecretId, value: Value) -> Result<(), RepoError> {
         // the pending value is the NEXT write: it is sealed under the version the row has after `confirm`
         let now = self.version(id).await?;

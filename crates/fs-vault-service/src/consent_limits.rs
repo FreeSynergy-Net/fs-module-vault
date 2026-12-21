@@ -26,6 +26,10 @@ pub enum LimitsProblem {
     NoWait,
     /// The wait is longer than the floor allows (a prompt may not stay open for ever).
     WaitTooLong,
+    /// A proof that lives longer than the ceiling is a weaker proof.
+    LifeTooLong,
+    /// A grace longer than the ceiling holds the one prompt place too long.
+    GraceTooLong,
     /// More declines than the floor allows (the limit would be no limit).
     TooManyDeclines,
     /// A cool-down shorter than the floor allows (the limit would be no limit).
@@ -36,6 +40,8 @@ pub enum LimitsProblem {
 
 /// Security floors in code: stricter yes, weaker never.
 const WAIT_CEILING: Duration = Duration::from_secs(300);
+const GRACE_CEILING: Duration = Duration::from_secs(30);
+const LIFE_CEILING_MILLIS: i64 = 600_000;
 const DECLINES_CEILING: u32 = 10;
 const COOLDOWN_FLOOR: Duration = Duration::from_secs(30);
 
@@ -90,6 +96,12 @@ impl ConsentLimits {
         }
         if wait > WAIT_CEILING {
             return Err(LimitsProblem::WaitTooLong);
+        }
+        if grace > GRACE_CEILING {
+            return Err(LimitsProblem::GraceTooLong);
+        }
+        if life_millis > LIFE_CEILING_MILLIS {
+            return Err(LimitsProblem::LifeTooLong);
         }
         if max_declines > DECLINES_CEILING {
             return Err(LimitsProblem::TooManyDeclines);

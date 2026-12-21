@@ -161,6 +161,11 @@ impl EntryRepository for MemoryEntries {
         rows.get_mut(&id).ok_or(RepoError::NotFound)?.0.state = state;
         Ok(())
     }
+    async fn mark_shown(&self, id: SecretId) -> Result<(), RepoError> {
+        let mut rows = self.rows.borrow_mut();
+        rows.get_mut(&id).ok_or(RepoError::NotFound)?.0.shown = true;
+        Ok(())
+    }
     async fn put_pending(&self, id: SecretId, value: Value) -> Result<(), RepoError> {
         let mut rows = self.rows.borrow_mut();
         rows.get_mut(&id).ok_or(RepoError::NotFound)?.2 = Some(value.expose_secret().clone());

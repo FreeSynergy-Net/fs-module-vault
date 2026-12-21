@@ -158,11 +158,18 @@ impl VaultAccess for ServedAccess {
 
     async fn show_once(
         &self,
-        _id: &WireId,
+        id: &WireId,
         _stamped: &Stamped,
     ) -> Result<WireSecret<Vec<u8>>, VaultDenied> {
-        // Not in this stage (the core has no show-once yet, CHECKLIST): the same answer as no access.
-        Err(VaultDenied::no_access())
+        // A fresh proof first (the person sees WHAT is shown and to whom), then the core marks the entry shown and reads the value.
+        let proof = self.confirmed(Verb::ShowOnce, id, None).await?;
+        let value = self
+            .shared
+            .core
+            .show_once(&self.access, bridge::id_in(id), proof)
+            .await
+            .map_err(|e| bridge::denied(&e))?;
+        Ok(bridge::secret_out(&value))
     }
 
     async fn input(&self, entry: &WireNew, _: &Stamped) -> Result<SecretField, VaultDenied> {

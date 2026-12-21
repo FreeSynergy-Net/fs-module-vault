@@ -49,6 +49,7 @@ impl Action {
             Self::Disable => VaultAction::Disable,
             Self::Enable => VaultAction::Enable,
             Self::Forget => VaultAction::Forget,
+            Self::ShowOnce => VaultAction::ShowOnce,
             Self::Meta => VaultAction::Meta,
             Self::List => VaultAction::List,
             Self::Allow => VaultAction::Allow,

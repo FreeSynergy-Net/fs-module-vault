@@ -53,6 +53,9 @@ impl EntryRepository for Yielding {
         lag(8).await;
         self.inner.set_state(id, state).await
     }
+    async fn mark_shown(&self, id: SecretId) -> Result<(), RepoError> {
+        self.inner.mark_shown(id).await
+    }
     async fn put_pending(&self, id: SecretId, v: Value) -> Result<(), RepoError> {
         self.inner.put_pending(id, v).await
     }
