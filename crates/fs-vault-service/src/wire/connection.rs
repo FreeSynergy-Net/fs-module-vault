@@ -62,6 +62,14 @@ impl Connections {
     }
 }
 
+impl Connections {
+    /// Whether management (consent and changes) exists in this service; `false` = those verbs are refused.
+    #[must_use]
+    pub fn has_management(&self) -> bool {
+        self.wiring.consent.present()
+    }
+}
+
 impl PerConnection for Connections {
     fn bootstrap(&mut self, caller: &Caller) -> Client {
         self.accepted = self.accepted.wrapping_add(1);

@@ -11,17 +11,22 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use fs_kernel_interfaces::vault::{SystemClock, VaultSettings};
 use fs_objects::v5::Clock;
 use fs_types::PersonRef;
 use fs_vault::start_lock::DEFAULT_WAIT;
-use fs_vault::{Create, KeyAccount, OpenError, RootKeySource, VaultCore, open_within};
+use fs_vault::{
+    ChallengeWords, Create, KeyAccount, NoPasswordProof, OpenError, PassphraseProof, RootKeySource,
+    VaultCore, open_within,
+};
 use fs_vault_envelope::{Ask, Unsealer};
 
 use crate::catalog::{NoCatalogs, ReaderLook};
-use crate::consent::NoManagement;
+use crate::consent::{Consent, ConsentLimits, ManagementAbsent, NoManagement};
 use crate::flaw::Flaws;
+use crate::fresh_proof::FreshProof;
 use crate::hygiene::SystemHygiene;
 use crate::life::DataLife;
 use crate::wire::{Connections, Wiring};
@@ -67,6 +72,42 @@ impl VaultFile {
     }
 }
 
+/// What management (consent and changes, B1) is made of: the way the vault is opened (it must prove knowledge: the passphrase way), the
+/// service's own prompt, the words of the sentences, and the numbers of the consent.
+///
+/// Pattern: Parameter Object. Without it, or when any part is missing, management is ABSENT (every such verb refused), never open.
+pub struct ManagementKit {
+    /// The way the vault is opened (the same way the proof is checked against).
+    pub unsealer: Arc<dyn Unsealer>,
+    /// The service's own prompt.
+    pub ask: Arc<dyn Ask>,
+    /// What each sentence says.
+    pub words: Arc<dyn ChallengeWords>,
+    /// The numbers of the consent.
+    pub limits: ConsentLimits,
+}
+
+impl ManagementKit {
+    /// The consent of this vault, or the stable reason it is absent.
+    async fn build(
+        self,
+        core: &Rc<VaultCore>,
+        store: &fs_objects::v5::Store,
+    ) -> Result<Rc<dyn Consent>, &'static str> {
+        let proof = PassphraseProof::of_store(store, self.unsealer, self.ask, self.words)
+            .await
+            .map_err(NoPasswordProof::code)?;
+        let consent = FreshProof::in_this_process(
+            core.clone(),
+            Arc::new(proof),
+            self.limits,
+            Rc::new(SystemClock),
+        )
+        .map_err(ManagementAbsent::code)?;
+        Ok(Rc::new(consent))
+    }
+}
+
 /// Open the vault file and make the factory of the connections of one running service.
 ///
 /// The service refuses every introduction until a source of the installed catalogs exists (`NoCatalogs`, CHECKLIST P6).
@@ -81,6 +122,7 @@ pub async fn open_connections(
     source: &dyn RootKeySource,
     unsealer: &dyn Unsealer,
     ask: &dyn Ask,
+    management: Option<ManagementKit>,
 ) -> io::Result<Connections> {
     let create = if file.may_create() {
         Create::May
@@ -104,7 +146,19 @@ pub async fn open_connections(
         OpenError::Missing => io::Error::new(io::ErrorKind::NotFound, e.code()),
         other => io::Error::other(other.code()),
     })?;
+    let store = opened.store().clone();
     let core = Rc::new(VaultCore::open(opened, person.clone(), Clock::system()));
+    let consent: Rc<dyn Consent> = match management {
+        None => Rc::new(NoManagement),
+        Some(kit) => match kit.build(&core, &store).await {
+            Ok(consent) => consent,
+            Err(reason) => {
+                // A fixed word, never a value: why management is absent in this run.
+                eprintln!("fs-vault-service: management absent: {reason}");
+                Rc::new(NoManagement)
+            }
+        },
+    };
     Ok(Connections::new(Wiring {
         core,
         catalog: Rc::new(ReaderLook::standard(NoCatalogs, VaultSettings::standard())),
@@ -113,6 +167,6 @@ pub async fn open_connections(
         person,
         hygiene: Rc::new(SystemHygiene::standard()),
         flaws: Flaws::default(),
-        consent: Rc::new(NoManagement),
+        consent,
     }))
 }

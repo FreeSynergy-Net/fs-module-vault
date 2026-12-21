@@ -33,6 +33,7 @@ async fn a_chosen_place_without_a_file_is_refused_and_nothing_is_made() {
         &MemoryKeySource::new(),
         &TestUnsealer,
         &NoPerson,
+        None,
     )
     .await;
     let error = refused.err().expect("refused");
@@ -55,6 +56,7 @@ async fn the_default_place_makes_a_new_vault_and_a_chosen_place_opens_it_again()
         &keys,
         &TestUnsealer,
         &NoPerson,
+        None,
     )
     .await;
     assert!(first.is_ok(), "{:?}", first.err());
@@ -67,6 +69,7 @@ async fn the_default_place_makes_a_new_vault_and_a_chosen_place_opens_it_again()
         &keys,
         &TestUnsealer,
         &NoPerson,
+        None,
     )
     .await;
     assert!(again.is_ok(), "{:?}", again.err());

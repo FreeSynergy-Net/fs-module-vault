@@ -11,15 +11,18 @@
 //! source `vault-facts` exists (`NoCatalogs`).
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use fs_rpc::ServerIdentity;
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference};
 use fs_vault::{KeyAccount, OpenError};
-use fs_vault_keyring::{OsKeyring, RawProfile, UnsealProfile, Unsealers};
+use fs_vault_envelope::Unsealer;
+use fs_vault_keyring::{OsKeyring, PassphraseUnsealer, RawProfile, UnsealProfile, Unsealers};
 use fs_vault_pinentry::{PinentryAsk, PinentryPath};
 
+use crate::consent::ConsentLimits;
 use crate::prompt_texts;
-use crate::start::{VaultFile, open_connections};
+use crate::start::{ManagementKit, VaultFile, open_connections};
 use crate::wire::run_service;
 
 /// The environment variable in which the starter names the person (interim, see the module doc).
@@ -103,9 +106,29 @@ pub fn serve() -> Result<(), NotStarted> {
             .active(&profile)
             .map_err(|_| std::io::Error::other("no-unseal-way"))?;
         let source = OsKeyring::new().map_err(|_| std::io::Error::other("no-key-store"))?;
-        open_connections(&file, me, &account, &source, unsealer, &ask).await
+        let management = management(&profile, unsealer, &ask);
+        open_connections(&file, me, &account, &source, unsealer, &ask, management).await
     })
     .map_err(|e| NotStarted::Failed(known_code(&e.to_string())))
+}
+
+/// Management (consent and changes) for the way that is active: only a way that proves KNOWLEDGE can check a typed password, so the
+/// passphrase way gets a kit; the OS keyring way gets none (those verbs are absent until the OS presence check exists).
+fn management(
+    profile: &UnsealProfile,
+    unsealer: &dyn Unsealer,
+    ask: &PinentryAsk,
+) -> Option<ManagementKit> {
+    if unsealer.key() != fs_vault_keyring::PASSPHRASE_KEY {
+        return None;
+    }
+    Some(ManagementKit {
+        // The same way, a second object over the same data: the registry owns the first.
+        unsealer: Arc::new(PassphraseUnsealer::new(profile.work())),
+        ask: Arc::new(ask.clone()),
+        words: Arc::new(prompt_texts::parse_words(prompt_texts::SHIPPED)?),
+        limits: ConsentLimits::standard(),
+    })
 }
 
 /// The codes a start may end with: the open's own list (`OpenError::CODES`, defined once in fs-vault) and the two this program

@@ -29,7 +29,7 @@ pub use fs_vault_envelope::{
     Ask, NoPerson, Passphrase, Proof, Purpose, SealedIdentity, UnsealRefusal, Unsealer,
 };
 pub use keyring::OsKeyring;
-pub use passphrase::PassphraseUnsealer;
+pub use passphrase::{KEY as PASSPHRASE_KEY, PassphraseUnsealer};
 pub use profile::{Offer, RawProfile, UnsealProfile};
 pub use profile_values::{ProfileRefusal, SessionLife, UnsealerKey, WorkFactor};
 pub use registry::Unsealers;

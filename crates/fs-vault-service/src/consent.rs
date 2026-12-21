@@ -45,6 +45,11 @@ pub trait Consent {
     /// `not-yet` when the person did not prove presence (or the proof did not count); `no-access` when management is absent, a prompt
     /// is open already, the connection was declined too often, or the line could not be written.
     async fn require(&self, wanted: Wanted) -> Result<Spent, VaultDenied>;
+
+    /// Whether management exists at all (`false` for the Null Object: every such verb is refused).
+    fn present(&self) -> bool {
+        true
+    }
 }
 
 /// Pattern: Null Object - there is no way to prove presence here (or the process is not hardened): management is ABSENT, never open.
@@ -55,6 +60,10 @@ pub struct NoManagement;
 impl Consent for NoManagement {
     async fn require(&self, _: Wanted) -> Result<Spent, VaultDenied> {
         Err(VaultDenied::no_access())
+    }
+
+    fn present(&self) -> bool {
+        false
     }
 }
 
