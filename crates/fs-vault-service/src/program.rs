@@ -24,7 +24,7 @@ use fs_vault_pinentry::{PinentryAsk, PinentryPath};
 use crate::catalog::CatalogLook;
 use crate::consent::ConsentLimits;
 use crate::facts::Facts;
-use crate::facts_look::FactsLook;
+use crate::facts_refresh::{RefreshTime, RefreshedLook, keep_fresh};
 use crate::facts_read::read_facts_from;
 use crate::prompt_texts;
 use crate::start::{Composition, ManagementKit, VaultFile, open_connections};
@@ -133,17 +133,29 @@ pub fn serve() -> Result<(), NotStarted> {
     .map_err(|e| NotStarted::Failed(known_code(&e.to_string())))
 }
 
-/// What the installed packages declare, read ONCE at start from the running catalog module (all pages). No catalog module running, or
-/// anything wrong with its answer: no facts, so every introduction is refused (the reason word goes to stderr).
+/// What the installed packages declare, read at start and then again every refresh time (K13) from the running catalog module (all
+/// pages). No catalog module running, or anything wrong with its answer: no facts, so every introduction is refused (the reason word
+/// goes to stderr). Must run on the service's `LocalSet` (the reading task is local).
 async fn catalog_look() -> Rc<dyn CatalogLook> {
-    let facts = match fs_rpc::default_socket(CATALOG_MODULE) {
-        None => Facts::none(),
-        Some(socket) => read_facts_from(&socket).await.unwrap_or_else(|why| {
-            eprintln!("fs-vault-service: no facts: {}", why.code());
-            Facts::none()
-        }),
+    let Some(socket) = fs_rpc::default_socket(CATALOG_MODULE) else {
+        return Rc::new(RefreshedLook::new(Facts::none()));
     };
-    Rc::new(FactsLook::new(facts))
+    let first = read_facts_from(&socket).await.unwrap_or_else(|why| {
+        eprintln!("fs-vault-service: no facts: {}", why.code());
+        Facts::none()
+    });
+    let look = Rc::new(RefreshedLook::new(first));
+    let every = RefreshTime::standard().every();
+    tokio::task::spawn_local(keep_fresh(
+        Rc::clone(&look),
+        every,
+        move || {
+            let socket = socket.clone();
+            async move { read_facts_from(&socket).await }
+        },
+        |code| eprintln!("fs-vault-service: no facts: {code}"),
+    ));
+    look
 }
 
 /// Management (consent and changes) for the way that is active: only a way that proves KNOWLEDGE can check a typed password, so the
