@@ -12,8 +12,10 @@ use std::sync::Arc;
 use fs_objects::v5::Store;
 use fs_vault_envelope::{Ask, UnsealRefusal, Unsealer};
 
+use crate::create::Create;
 use crate::old_shapes::{refuse_plain_identity, refuse_plain_values};
-use crate::root_key::{KeyAccount, RootKey, RootKeySource, SourceError, VaultFileKey};
+use crate::resolve::resolve_key;
+use crate::root_key::{KeyAccount, RootKeySource, SourceError, VaultFileKey};
 use crate::seal::ValueSeal;
 use crate::start_lock::{DEFAULT_WAIT, StartLock};
 use crate::tables::DOMAIN;
@@ -45,6 +47,8 @@ pub enum OpenError {
     Busy,
     /// The key source failed.
     Source(SourceError),
+    /// The file is not there and the caller did not allow a new vault ([`Create::Never`]): nothing is made, no key either.
+    Missing,
     /// The file's existence could not be told (I/O error): never taken as "file missing", never a new key.
     Io(String),
     /// The engine or the file said no for another reason than the key (damaged, locked, short, schema).
@@ -57,6 +61,7 @@ impl OpenError {
     pub const fn code(&self) -> &'static str {
         match self {
             Self::KeyMissing => "key-missing",
+            Self::Missing => "vault-missing",
             Self::KeyWrong => "key-wrong",
             Self::Busy => "busy",
             Self::PlainValues => "values-not-sealed",
@@ -104,41 +109,6 @@ fn open_failed(e: &impl std::fmt::Display) -> OpenError {
     } else {
         OpenError::Store(msg)
     }
-}
-
-/// The blocking part, off the caller's runtime: a source such as the OS keyring blocks (`zbus` calls `block_on`),
-/// which panics on a runtime thread. A plain scoped thread has no runtime and needs no `'static` source.
-///
-/// Order: is the file there, fetch, make a key only when there is neither file nor key, then claim a new file with
-/// `create_new` (an empty file the engine fills; a second creator gets `AlreadyExists`).
-fn resolve_key(
-    path: &Path,
-    account: &KeyAccount,
-    source: &dyn RootKeySource,
-) -> Result<(bool, RootKey), OpenError> {
-    std::thread::scope(|s| {
-        s.spawn(|| {
-            let exists = path
-                .try_exists()
-                .map_err(|e| OpenError::Io(e.to_string()))?;
-            let key = source.fetch(account).map_err(OpenError::Source)?;
-            let key = match (exists, key) {
-                (false, None) => source.create(account).map_err(OpenError::Source)?,
-                (_, Some(k)) => k,
-                (true, None) => return Err(OpenError::KeyMissing),
-            };
-            if !exists {
-                std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(path)
-                    .map_err(|e| OpenError::Io(e.to_string()))?;
-            }
-            Ok((exists, key))
-        })
-        .join()
-        .unwrap_or_else(|_| Err(OpenError::Store("key source panicked".into())))
-    })
 }
 
 /// What `open_or_init` hands out: the store and the start lock that must live as long as the core built on it.
@@ -237,8 +207,38 @@ pub async fn open_or_init_within(
     now: i64,
     wait: std::time::Duration,
 ) -> Result<Opened, OpenError> {
+    open_within(path, account, source, unsealer, ask, now, Create::May, wait).await
+}
+
+/// [`open_or_init_within`] with the policy of making a new vault: [`Create::Never`] refuses a missing file as
+/// [`OpenError::Missing`] under the start lock, before any key is fetched or made and before any file is created.
+///
+/// Honest limit: the file can still be removed by a program of the same OS user in the short time between this check and the
+/// engine opening it; that is the same-user limit of the whole vault (D8), not closed here.
+///
+/// # Errors
+/// [`OpenError`]; `Missing` for a missing file under [`Create::Never`].
+#[allow(clippy::too_many_arguments)] // one open: the file, who, the key, the way, the person, the clock, the policy, the wait
+pub async fn open_within(
+    path: &Path,
+    account: &KeyAccount,
+    source: &dyn RootKeySource,
+    unsealer: &dyn Unsealer,
+    ask: &dyn Ask,
+    now: i64,
+    create: Create,
+    wait: std::time::Duration,
+) -> Result<Opened, OpenError> {
+    // A first look, only so that a refusal makes not even a lock file; the one that counts is made again under the lock.
+    if create == Create::Never
+        && !path
+            .try_exists()
+            .map_err(|e| OpenError::Io(e.to_string()))?
+    {
+        return Err(OpenError::Missing);
+    }
     let lock = StartLock::acquire(path, wait).await?;
-    let (exists, key) = resolve_key(path, account, source)?;
+    let (exists, key) = resolve_key(path, account, source, create)?;
     if exists && is_plaintext(path) {
         return Err(OpenError::Plaintext);
     }

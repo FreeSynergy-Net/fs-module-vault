@@ -15,7 +15,8 @@ use std::rc::Rc;
 use fs_kernel_interfaces::vault::{SystemClock, VaultSettings};
 use fs_objects::v5::Clock;
 use fs_types::PersonRef;
-use fs_vault::{KeyAccount, RootKeySource, VaultCore, open_or_init};
+use fs_vault::start_lock::DEFAULT_WAIT;
+use fs_vault::{Create, KeyAccount, OpenError, RootKeySource, VaultCore, open_within};
 use fs_vault_envelope::{Ask, Unsealer};
 
 use crate::catalog::{NoCatalogs, ReaderLook};
@@ -70,7 +71,8 @@ impl VaultFile {
 /// The service refuses every introduction until a source of the installed catalogs exists (`NoCatalogs`, CHECKLIST P6).
 ///
 /// # Errors
-/// A chosen file that is missing (never a new vault there); the vault did not open (the word of the reason, never a value).
+/// A chosen file that is missing (never a new vault there); the vault did not open. The message is the reason CODE only, never the
+/// error's own text (the engine's text could quote a value).
 pub async fn open_connections(
     file: &VaultFile,
     person: PersonRef,
@@ -79,16 +81,28 @@ pub async fn open_connections(
     unsealer: &dyn Unsealer,
     ask: &dyn Ask,
 ) -> io::Result<Connections> {
-    if !file.may_create() && !file.path().try_exists()? {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            "the vault file is missing at the chosen place; no new vault is made there",
-        ));
-    }
+    let create = if file.may_create() {
+        Create::May
+    } else {
+        Create::Never
+    };
     let now = Clock::system().now();
-    let opened = open_or_init(file.path(), account, source, unsealer, ask, now)
-        .await
-        .map_err(|e| io::Error::other(format!("the vault did not open: {e:?}")))?;
+    let opened = open_within(
+        file.path(),
+        account,
+        source,
+        unsealer,
+        ask,
+        now,
+        create,
+        DEFAULT_WAIT,
+    )
+    .await
+    .map_err(|e| match e {
+        // A missing file at a chosen place: no vault is made there (decided inside the open, under the start lock).
+        OpenError::Missing => io::Error::new(io::ErrorKind::NotFound, e.code()),
+        other => io::Error::other(other.code()),
+    })?;
     let core = Rc::new(VaultCore::open(opened, person.clone(), Clock::system()));
     Ok(Connections::new(Wiring {
         core,
