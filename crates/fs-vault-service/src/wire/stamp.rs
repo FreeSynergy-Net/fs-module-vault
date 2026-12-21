@@ -43,6 +43,15 @@ impl ServiceStamp {
         }
     }
 
+    /// The same stamp for the command `key` the host stamped (the claim of a typed secret names the command it is for). `None` for a
+    /// text that is no command key.
+    #[must_use]
+    pub fn with_command(&self, key: &str) -> Option<Stamped> {
+        let key = CommandKey::parse(key).ok()?;
+        let command = Command::new(KindName::parse("Entry").ok()?, "Update", &key);
+        Some(command.stamped_by_connection(self.stamped.who().clone(), self.stamped.at()))
+    }
+
     /// The stamp.
     #[must_use]
     pub fn get(&self) -> &Stamped {

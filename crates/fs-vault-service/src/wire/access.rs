@@ -9,10 +9,10 @@ use std::rc::Rc;
 use capnp::capability::Rc as CapRc;
 use capnp_rpc::new_client;
 use fs_kernel_interfaces::vault::{
-    AccessName, NewEntry, Purpose, VaultAccess, VaultDenied, VaultReason,
+    AccessName, InputTarget, NewEntry, Purpose, VaultAccess, VaultDenied, VaultReason,
 };
 use fs_kernel_interfaces::vault_capnp::vault_access as wire;
-use fs_types::{CheckedName, Secret};
+use fs_types::{CheckedName, CommandKey, Secret};
 
 use super::convert::{id_in, id_out, meta_out, new_entry_in};
 use super::lease::{WireInput, WireLease};
@@ -37,8 +37,18 @@ fn bad<T: CheckedName>(text: &str) -> Result<T, VaultDenied> {
     T::parse(text).map_err(|_| VaultDenied::because(VaultReason::BadInput))
 }
 
-fn entry(kind: &str, label: &str) -> Result<NewEntry, VaultDenied> {
-    new_entry_in(kind, label)
+/// The new entry of an `input` call; both target texts empty = for nobody in particular, both set = for that door and command (bound,
+/// pending until claimed); one of them alone is `bad-input`.
+fn entry(kind: &str, label: &str, door: &str, command: &str) -> Result<NewEntry, VaultDenied> {
+    let new = new_entry_in(kind, label)?;
+    match (door.is_empty(), command.is_empty()) {
+        (true, true) => Ok(new),
+        (false, false) => Ok(new.bound_to(InputTarget::new(
+            AccessName::parse(door).map_err(|_| VaultDenied::because(VaultReason::BadInput))?,
+            CommandKey::parse(command).map_err(|_| VaultDenied::because(VaultReason::BadInput))?,
+        ))),
+        _ => Err(VaultDenied::because(VaultReason::BadInput)),
+    }
 }
 
 macro_rules! unit_method {
@@ -84,7 +94,12 @@ impl wire::Server for WireAccess {
         mut results: wire::InputResults,
     ) -> Result<(), capnp::Error> {
         let p = params.get()?;
-        let made = entry(p.get_kind()?.to_str()?, p.get_label()?.to_str()?);
+        let made = entry(
+            p.get_kind()?.to_str()?,
+            p.get_label()?.to_str()?,
+            p.get_target_door()?.to_str()?,
+            p.get_target_command()?.to_str()?,
+        );
         let done = match made {
             Ok(new) => self.access.input(&new, self.stamp.get()).await,
             Err(why) => Err(why),
@@ -116,7 +131,7 @@ impl wire::Server for WireAccess {
     ) -> Result<(), capnp::Error> {
         let p = params.get()?;
         let bytes = p.get_bytes();
-        let made = entry(p.get_kind()?.to_str()?, p.get_label()?.to_str()?);
+        let made = entry(p.get_kind()?.to_str()?, p.get_label()?.to_str()?, "", "");
         let done = match made {
             Ok(new) => self.access.generate(&new, bytes, self.stamp.get()).await,
             Err(why) => Err(why),
@@ -151,6 +166,24 @@ impl wire::Server for WireAccess {
     unit_method!(disable, DisableParams, DisableResults, disable);
     unit_method!(enable, EnableParams, EnableResults, enable);
     unit_method!(forget, ForgetParams, ForgetResults, forget);
+
+    async fn claim_input(
+        self: CapRc<Self>,
+        params: wire::ClaimInputParams,
+        mut results: wire::ClaimInputResults,
+    ) -> Result<(), capnp::Error> {
+        let p = params.get()?;
+        let id = id_in(p.get_id()?)?;
+        // The command key is the host's stamped one; the stamp itself never crosses the socket, so the service stamps it again here.
+        let done = match self.stamp.with_command(p.get_command()?.to_str()?) {
+            Some(stamped) => self.access.claim_input(&id, &stamped).await,
+            None => Err(VaultDenied::because(VaultReason::BadInput)),
+        };
+        if let Err(why) = done {
+            problem_out(why, results.get().init_problem());
+        }
+        Ok(())
+    }
 
     async fn change_way(
         self: CapRc<Self>,
