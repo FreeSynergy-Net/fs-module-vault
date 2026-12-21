@@ -144,6 +144,20 @@ impl Opened {
         (self.store, self.seal, self.lock)
     }
 
+    /// The proof of presence by the vault password for THIS file (the typed password must open the sealed identity stored in it). The
+    /// store itself never leaves `Opened`.
+    ///
+    /// # Errors
+    /// [`crate::NoPasswordProof`].
+    pub async fn password_proof(
+        &self,
+        unsealer: Arc<dyn Unsealer>,
+        ask: Arc<dyn Ask>,
+        words: Arc<dyn crate::ChallengeWords>,
+    ) -> Result<crate::PassphraseProof, crate::NoPasswordProof> {
+        crate::PassphraseProof::of_store(&self.store, unsealer, ask, words).await
+    }
+
     /// Seal the identity of the file again under another way (the values stay readable; only the way to open them
     /// changes). The file was opened with the way that sealed it, so the old way has proven itself already.
     ///

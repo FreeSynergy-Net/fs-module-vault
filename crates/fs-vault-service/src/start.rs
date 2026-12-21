@@ -18,8 +18,8 @@ use fs_objects::v5::Clock;
 use fs_types::PersonRef;
 use fs_vault::start_lock::DEFAULT_WAIT;
 use fs_vault::{
-    ChallengeWords, Create, KeyAccount, NoPasswordProof, OpenError, PassphraseProof, RootKeySource,
-    VaultCore, open_within,
+    ChallengeWords, Create, KeyAccount, NoPasswordProof, OpenError, Opened, PassphraseProof,
+    RootKeySource, VaultCore, open_within,
 };
 use fs_vault_envelope::{Ask, Unsealer};
 
@@ -88,18 +88,31 @@ pub struct ManagementKit {
 }
 
 impl ManagementKit {
-    /// The consent of this vault, or the stable reason it is absent.
-    async fn build(
-        self,
-        core: &Rc<VaultCore>,
-        store: &fs_objects::v5::Store,
-    ) -> Result<Rc<dyn Consent>, &'static str> {
-        let proof = PassphraseProof::of_store(store, self.unsealer, self.ask, self.words)
+    /// The password proof for the opened file (the stored sealed identity is read now; the store never leaves `Opened`), or the stable
+    /// reason there is none.
+    async fn prepare(self, opened: &Opened) -> Result<Prepared, &'static str> {
+        let proof = opened
+            .password_proof(self.unsealer, self.ask, self.words)
             .await
             .map_err(NoPasswordProof::code)?;
+        Ok(Prepared {
+            proof,
+            limits: self.limits,
+        })
+    }
+}
+
+/// A password proof that is ready; it becomes the consent once the core exists.
+struct Prepared {
+    proof: PassphraseProof,
+    limits: ConsentLimits,
+}
+
+impl Prepared {
+    fn finish(self, core: &Rc<VaultCore>) -> Result<Rc<dyn Consent>, &'static str> {
         let consent = FreshProof::in_this_process(
             core.clone(),
-            Arc::new(proof),
+            Arc::new(self.proof),
             self.limits,
             Rc::new(SystemClock),
         )
@@ -146,18 +159,19 @@ pub async fn open_connections(
         OpenError::Missing => io::Error::new(io::ErrorKind::NotFound, e.code()),
         other => io::Error::other(other.code()),
     })?;
-    let store = opened.store().clone();
+    // The proof is made from the opened file BEFORE the core takes it over (the store never leaves `Opened`).
+    let prepared = match management {
+        None => Err("no-management-kit"),
+        Some(kit) => kit.prepare(&opened).await,
+    };
     let core = Rc::new(VaultCore::open(opened, person.clone(), Clock::system()));
-    let consent: Rc<dyn Consent> = match management {
-        None => Rc::new(NoManagement),
-        Some(kit) => match kit.build(&core, &store).await {
-            Ok(consent) => consent,
-            Err(reason) => {
-                // A fixed word, never a value: why management is absent in this run.
-                eprintln!("fs-vault-service: management absent: {reason}");
-                Rc::new(NoManagement)
-            }
-        },
+    let consent: Rc<dyn Consent> = match prepared.and_then(|p| p.finish(&core)) {
+        Ok(consent) => consent,
+        Err(reason) => {
+            // A fixed word, never a value: why management is absent in this run.
+            eprintln!("fs-vault-service: management absent: {reason}");
+            Rc::new(NoManagement)
+        }
     };
     Ok(Connections::new(Wiring {
         core,
