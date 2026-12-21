@@ -232,3 +232,57 @@ async fn a_prompt_that_never_answers_ends_at_the_deadline() {
     drop((change, opened));
     assert!(open(&path, &keys, "old-password-1").await.is_ok());
 }
+
+/// The password way, except that sealing is refused as `Unavailable` at once (a way that cannot be reached).
+struct Unreachable(PassphraseUnsealer);
+
+impl fs_vault_envelope::Keyed for Unreachable {
+    fn key(&self) -> &'static str {
+        fs_vault_keyring::PASSPHRASE_KEY
+    }
+}
+
+impl fs_vault_envelope::Unsealer for Unreachable {
+    fn proves(&self) -> fs_vault_envelope::Proof {
+        self.0.proves()
+    }
+
+    fn seal(
+        &self,
+        _: &fs_vault_envelope::VaultIdentity,
+        _: &dyn fs_vault_envelope::Ask,
+    ) -> Result<fs_vault_envelope::SealedIdentity, fs_vault_envelope::UnsealRefusal> {
+        Err(fs_vault_envelope::UnsealRefusal::Unavailable)
+    }
+
+    fn unseal(
+        &self,
+        sealed: &fs_vault_envelope::SealedIdentity,
+        ask: &dyn fs_vault_envelope::Ask,
+    ) -> Result<fs_vault_envelope::VaultIdentity, fs_vault_envelope::UnsealRefusal> {
+        self.0.unseal(sealed, ask)
+    }
+}
+
+/// A way that refuses `Unavailable` at once says `way-unreachable`, never `prompt-timed-out` (only the deadline says that).
+#[tokio::test]
+async fn an_unreachable_way_is_not_a_timeout() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault.db");
+    let keys = MemoryKeySource::new();
+    let opened = open(&path, &keys, "old-password-1").await.unwrap();
+    let change = opened
+        .password_change(
+            Arc::new(Unreachable(way())),
+            Arc::new(ScriptedAsk::new("a-brand-new-password")),
+            NewPasswordRule::at_least(12),
+            std::time::Duration::from_secs(30),
+        )
+        .unwrap();
+    assert_eq!(
+        change.change(&|| true).await,
+        Err(ChangeRefusal::Unreachable)
+    );
+    drop((change, opened));
+    assert!(open(&path, &keys, "old-password-1").await.is_ok());
+}

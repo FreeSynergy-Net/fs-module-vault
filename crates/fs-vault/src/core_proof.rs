@@ -68,10 +68,11 @@ impl VaultCore {
                 ChangeRefusal::NoNewPassword
                 | ChangeRefusal::TooShort
                 | ChangeRefusal::SameAsOld => VaultError::Refused(Refusal::BadInput),
-                ChangeRefusal::NotChangeable => VaultError::Refused(Refusal::Unsupported),
+                ChangeRefusal::NotChangeable | ChangeRefusal::Unreachable => {
+                    VaultError::Refused(Refusal::Unsupported)
+                }
                 ChangeRefusal::Locked => VaultError::Refused(Refusal::Locked),
                 ChangeRefusal::TimedOut => VaultError::Refused(Refusal::NotYet),
-                ChangeRefusal::Unreachable => VaultError::Refused(Refusal::Unsupported),
                 ChangeRefusal::Store => {
                     VaultError::Repo(crate::repository::RepoError::Store(why.code().to_owned()))
                 }
