@@ -198,3 +198,39 @@ impl WayChanger for PasswordChange {
         }
     }
 }
+
+impl crate::Opened {
+    /// The proof of presence by the vault password for THIS file (the typed password must open the sealed identity stored in it). The
+    /// store itself never leaves `Opened`.
+    ///
+    /// # Errors
+    /// [`crate::NoPasswordProof`].
+    pub async fn password_proof(
+        &self,
+        unsealer: Arc<dyn Unsealer>,
+        ask: Arc<dyn Ask>,
+        words: Arc<dyn crate::ChallengeWords>,
+    ) -> Result<crate::PassphraseProof, crate::NoPasswordProof> {
+        crate::PassphraseProof::of_store(&self.store, unsealer, ask, words).await
+    }
+
+    /// The password change for the opened file (the store never leaves `Opened`): it asks the NEW password through `ask`, held to
+    /// `rule`, and replaces the sealed identity in one transaction. Made before the core takes the file over, like the proof.
+    ///
+    /// # Errors
+    /// [`crate::ChangeRefusal::NotChangeable`] when the way proves nothing (no password to change).
+    pub fn password_change(
+        &self,
+        unsealer: Arc<dyn Unsealer>,
+        ask: Arc<dyn Ask>,
+        rule: crate::NewPasswordRule,
+    ) -> Result<crate::PasswordChange, crate::ChangeRefusal> {
+        crate::PasswordChange::new(
+            Arc::clone(&self.store),
+            Arc::clone(&self.seal),
+            unsealer,
+            ask,
+            rule,
+        )
+    }
+}

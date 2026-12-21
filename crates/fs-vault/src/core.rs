@@ -31,7 +31,7 @@ pub const GENERATED_CEILING: usize = 1024;
 /// The core.
 pub struct VaultCore {
     pub(crate) repo: Box<dyn EntryRepository>,
-    audit: Box<dyn AuditLog>,
+    pub(crate) audit: Box<dyn AuditLog>,
     pub(crate) me: PersonRef,
     clock: Clock,
     pub(crate) locked: Cell<bool>,
@@ -121,33 +121,6 @@ impl VaultCore {
 
     pub(crate) fn now(&self) -> Utc {
         Utc::from_millis(self.clock.now())
-    }
-
-    /// Tell the audit log that a person was asked to prove presence for `challenge`, and how it went (`proved` false = the person did not
-    /// prove it, or the proof did not count). The line holds the entry and the door of the challenge and no value; the verb follows in
-    /// the line of the action itself. Written BEFORE the action may run.
-    ///
-    /// # Errors
-    /// `Audit` when the line is not safely written (the action must not run then).
-    pub async fn tell_proof(
-        &self,
-        kind: crate::proof::ProofKind,
-        challenge: &crate::proof::Challenge,
-        proved: bool,
-    ) -> Result<(), VaultError> {
-        let action = match kind {
-            crate::proof::ProofKind::Passphrase => Action::ProofPassphrase,
-            crate::proof::ProofKind::OsPresence => Action::ProofOsPresence,
-        };
-        let e = AuditEvent {
-            at: self.now(),
-            action,
-            entry: challenge.entry,
-            door: Some(challenge.door.clone()),
-            purpose: None,
-            outcome_hint: (!proved).then_some(Refusal::NotYet),
-        };
-        self.audit.before(&e).await.map_err(VaultError::Audit)
     }
 
     /// Decide, tell the audit log, and only then let the action go on.

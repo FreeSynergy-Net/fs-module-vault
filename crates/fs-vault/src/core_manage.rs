@@ -13,7 +13,6 @@ use crate::refusal::Refusal;
 use crate::repository::Value;
 use crate::state::{EntryState, Step};
 use crate::types::VaultError;
-use crate::way_change::ChangeRefusal;
 
 fn then(m: &EntryMeta, step: Step) -> Result<(), Refusal> {
     m.state.after(step).map(|_| ())
@@ -254,40 +253,5 @@ impl VaultCore {
             return Ok(());
         }
         Ok(self.repo.allow(id, name).await?)
-    }
-}
-
-impl VaultCore {
-    /// Change how the vault itself is opened (today a new password under the passphrase way). Only a management field of the person has
-    /// this power; the proof of the OLD way must be fresh and given for exactly this act; the line of the audit log is written FIRST, and the
-    /// whole act is one turn (nothing else runs meanwhile). The new password is asked by the changer at the service's own prompt, never here.
-    ///
-    /// # Errors
-    /// [`VaultError`]: `not-allowed` (the door has no such power), `unsupported` (no changer, or this way has no password), `not-yet` (no
-    /// fresh proof for this act), `bad-input` (the new password was refused: too short, the old one, or not given), `locked`.
-    pub async fn change_way(&self, door: &AccessKind, proof: Spent) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
-        let decision = if !door.may(fs_kernel_interfaces::vault::VaultAction::ChangeWay) {
-            Err(Refusal::NotAllowed)
-        } else if self.way.is_none() {
-            Err(Refusal::Unsupported)
-        } else {
-            proof.check(Verb::ChangeWay, None, door.name())
-        };
-        self.gate(Action::ChangeWay, door, None, None, decision)
-            .await?;
-        let way = self
-            .way
-            .as_ref()
-            .ok_or(VaultError::Refused(Refusal::Unsupported))?;
-        way.change().await.map_err(|why| match why {
-            ChangeRefusal::NoNewPassword | ChangeRefusal::TooShort | ChangeRefusal::SameAsOld => {
-                VaultError::Refused(Refusal::BadInput)
-            }
-            ChangeRefusal::NotChangeable => VaultError::Refused(Refusal::Unsupported),
-            ChangeRefusal::Store => {
-                VaultError::Repo(crate::repository::RepoError::Store(why.code().to_owned()))
-            }
-        })
     }
 }

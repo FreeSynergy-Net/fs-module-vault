@@ -152,6 +152,17 @@ impl wire::Server for WireAccess {
     unit_method!(enable, EnableParams, EnableResults, enable);
     unit_method!(forget, ForgetParams, ForgetResults, forget);
 
+    async fn change_way(
+        self: CapRc<Self>,
+        _: wire::ChangeWayParams,
+        mut results: wire::ChangeWayResults,
+    ) -> Result<(), capnp::Error> {
+        if let Err(why) = self.access.change_way(self.stamp.get()).await {
+            problem_out(why, results.get().init_problem());
+        }
+        Ok(())
+    }
+
     async fn meta(
         self: CapRc<Self>,
         params: wire::MetaParams,

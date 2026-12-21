@@ -18,8 +18,8 @@ use fs_objects::v5::Clock;
 use fs_types::PersonRef;
 use fs_vault::start_lock::DEFAULT_WAIT;
 use fs_vault::{
-    ChallengeWords, Create, KeyAccount, NoPasswordProof, OpenError, Opened, PassphraseProof,
-    RootKeySource, VaultCore, open_within,
+    ChallengeWords, ChangeRefusal, Create, KeyAccount, NoPasswordProof, OpenError, Opened,
+    PassphraseProof, PasswordChange, RootKeySource, VaultCore, WayChanger, open_within,
 };
 use fs_vault_envelope::{Ask, Unsealer};
 
@@ -101,6 +101,14 @@ impl ManagementKit {
     /// The password proof for the opened file (the stored sealed identity is read now; the store never leaves `Opened`), or the stable
     /// reason there is none.
     async fn prepare(self, opened: &Opened) -> Result<Prepared, &'static str> {
+        let way = opened
+            .password_change(
+                Arc::clone(&self.unsealer),
+                Arc::clone(&self.ask),
+                crate::new_password::standard_rule(),
+            )
+            .map(Arc::new)
+            .map_err(ChangeRefusal::code)?;
         let proof = opened
             .password_proof(self.unsealer, self.ask, self.words)
             .await
@@ -108,6 +116,7 @@ impl ManagementKit {
         Ok(Prepared {
             proof,
             limits: self.limits,
+            way,
         })
     }
 }
@@ -116,6 +125,8 @@ impl ManagementKit {
 struct Prepared {
     proof: PassphraseProof,
     limits: ConsentLimits,
+    /// The act "change how the vault is opened": made from the opened file like the proof, handed to the core.
+    way: Arc<PasswordChange>,
 }
 
 impl Prepared {
@@ -179,7 +190,15 @@ pub async fn open_connections(
         None => Err("no-management-kit"),
         Some(kit) => kit.prepare(&opened).await,
     };
-    let core = Rc::new(VaultCore::open(opened, person.clone(), Clock::system()));
+    let core = VaultCore::open(opened, person.clone(), Clock::system());
+    let (core, prepared) = match prepared {
+        Ok(p) => (
+            core.with_way_changer(Arc::clone(&p.way) as Arc<dyn WayChanger>),
+            Ok(p),
+        ),
+        Err(reason) => (core, Err(reason)),
+    };
+    let core = Rc::new(core);
     let consent: Rc<dyn Consent> = match prepared.and_then(|p| p.finish(&core)) {
         Ok(consent) => consent,
         Err(reason) => {

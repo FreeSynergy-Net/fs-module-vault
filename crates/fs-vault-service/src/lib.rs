@@ -7,6 +7,7 @@
 
 pub mod bridge;
 pub mod catalog;
+mod change_way;
 pub mod consent;
 pub mod consent_limits;
 pub mod errors;

@@ -14,5 +14,7 @@ confirm_forget = "Forget \"{entry}\" (asked by {door})."
 confirm_rotate = "Replace the value of \"{entry}\" (asked by {door})."
 confirm_disable = "Switch off \"{entry}\" (asked by {door})."
 confirm_enable = "Switch on \"{entry}\" (asked by {door})."
-confirm_change-way = "Change the way the vault is opened (\"{entry}\", asked by {door})."
+# change-way is an act on the vault itself: {entry} is the name of the vault password (vault_label below), and a NEW password is asked next.
+confirm_change-way = "Change how the vault is opened: you set a NEW password next (\"{entry}\", asked by {door})."
+vault_label = "vault password"
 confirm_show-once = "Show the value of \"{entry}\" ONCE (asked by {door}). It is never shown again: if the display fails, the value is gone and the way back is to rotate it."

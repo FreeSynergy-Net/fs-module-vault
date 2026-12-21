@@ -40,6 +40,14 @@ pub fn parse_words(data: &str) -> Option<TemplateWords> {
     })
 }
 
+/// How the vault itself is named in a sentence about an act on it (the `{entry}` of such a sentence), or `None` when the data has no
+/// valid label.
+#[must_use]
+pub fn vault_label(data: &str) -> Option<fs_vault::Label> {
+    let table: toml::Table = data.parse().ok()?;
+    fs_vault::Label::new(table.get("vault_label")?.as_str()?).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -49,6 +57,12 @@ mod tests {
         assert!(parse_words(SHIPPED).is_some());
         let hides = SHIPPED.replace("asked by {door}", "asked");
         assert!(parse_words(&hides).is_none());
+    }
+
+    #[test]
+    fn the_vault_has_a_label_in_the_shipped_words() {
+        assert!(vault_label(SHIPPED).is_some());
+        assert!(vault_label("x = 1").is_none());
     }
 
     #[test]

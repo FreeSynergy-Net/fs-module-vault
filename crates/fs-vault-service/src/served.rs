@@ -249,6 +249,12 @@ impl VaultAccess for ServedAccess {
         done.map_err(|e| bridge::denied(&e))
     }
 
+    async fn change_way(&self, _: &Stamped) -> Result<(), VaultDenied> {
+        let proof = crate::change_way::confirmed(&self.shared, &self.access).await?;
+        let done = self.shared.core.change_way(&self.access, proof).await;
+        done.map_err(|e| bridge::denied(&e))
+    }
+
     async fn meta(&self, id: &WireId, _: &Stamped) -> Result<WireMeta, VaultDenied> {
         let meta = self
             .shared
