@@ -169,6 +169,7 @@ These are the open items for this repo.
 - [ ] `bridge::secret_out` clones the value into a plain `Vec` for the wire: zeroize that copy after it is written, so the service keeps no residue (advisor 1, 21.12.2026).
 - [x] (21.12.2026, advisor 2 K12) the show-once sentence says the value is gone if the display fails and names rotate as the way back.
 - [x] (21.12.2026) README and DESIGN say what B1 changed (consent and management ask the vault password; the honest limit about what is already open stays).
+- [ ] X11: a program of the same user can read and type into the prompt; management under X11 is attribution only until a Wayland-only or portal-based prompt exists (advisors 1 + 2, 21.12.2026). Also P5b2 (d): refuse a pinentry file or folder that the user can write.
 - [x] (21.12.2026, done flag) The timer thread of the prompt re-parks to the full deadline even after an answer: add a done flag (advisor 1, 21.12.2026).
 - [x] (21.12.2026, the count also belongs to the program file behind the connection) A program could introduce itself under several door names and so reset its decline count: also count per peer program before V1 (advisor 1).
 - [ ] BEFORE THE NEXT VAULT TAG: a by-hand run with the real pinentry, one GUI flavour and tty/curses, showing three things: the sentence, the self-closing timeout, and that a refused door makes no prompt. A flavour that ignores SETTIMEOUT is listed as unsupported (advisors 1 + 2).
