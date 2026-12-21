@@ -73,14 +73,14 @@ fn a_package_declares_its_secret_fields_and_the_kinds_it_uses_of_the_vault() {
     );
     assert!(!facts.declares_secret_field("fs-mail", "nothing"));
     assert_eq!(facts.kinds_used("fs-mail", "vault"), vec!["Login", "Token"]);
-    assert!(facts.kinds_used("fs-mail", "other").is_empty());
+    assert_eq!(facts.kinds_used("fs-mail", "other"), Vec::<String>::new());
 }
 
 #[test]
 fn no_row_is_not_declared_never_no_secrets() {
     let facts = Facts::from_rows(&mail());
     assert!(!facts.declares_secret_field("fs-unknown", "password"));
-    assert!(facts.kinds_used("fs-unknown", "vault").is_empty());
+    assert_eq!(facts.kinds_used("fs-unknown", "vault"), Vec::<String>::new());
     assert!(Facts::from_rows(&[]).is_empty());
     assert!(Facts::none().is_empty());
 }
