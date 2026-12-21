@@ -27,7 +27,7 @@ fs-rpc = { version = "0.9.1", registry = "freesynergy" }
 fs-trusted-path = { version = "0.9.1", registry = "freesynergy" }
 
 # The vault access contract: VaultRoot, VaultAccess, Lease, AccessKind (registry, as in fs-vault).
-fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy" }
+fs-kernel-interfaces = { version = "0.7.16", registry = "freesynergy" }
 fs-types = { version = "0.1.15", registry = "freesynergy" }
 fs-vault-envelope = { path = "../fs-vault-envelope" }
 # The service binary composes the ways to open the vault: the unseal registry with the OS keyring, and the prompt (P5b2).
@@ -51,7 +51,7 @@ rustix = { version = "1", default-features = false, features = ["std", "process"
 [dev-dependencies]
 fs-vault-service = { path = ".", features = ["testing"] }
 fs-vault = { path = "../fs-vault", features = ["testing"] }
-fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy", features = ["conformance"] }
+fs-kernel-interfaces = { version = "0.7.16", registry = "freesynergy", features = ["conformance"] }
 fs-kernel-decision = { version = "0.7.6", registry = "freesynergy" }
 futures = "0.3"
 tempfile = "3"
