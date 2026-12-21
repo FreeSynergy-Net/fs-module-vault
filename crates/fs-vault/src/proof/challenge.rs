@@ -94,6 +94,12 @@ impl ChallengeId {
     pub fn new(number: u64) -> Self {
         Self(number)
     }
+
+    /// The number (the service's own count, at least 1 from the first challenge).
+    #[must_use]
+    pub fn number(self) -> u64 {
+        self.0
+    }
 }
 
 /// What is asked.
@@ -113,4 +119,6 @@ pub struct Challenge {
     pub connection: ConnectionId,
     /// When it was asked.
     pub asked_at: At,
+    /// How long the person has: the question closes by itself after this (data, from the consent limits).
+    pub within: std::time::Duration,
 }

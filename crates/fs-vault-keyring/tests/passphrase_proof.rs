@@ -28,6 +28,7 @@ fn challenge() -> Challenge {
         door: fs_vault::consent_name("runner:fs-module-broadcast").unwrap(),
         connection: ConnectionId::new(1),
         asked_at: At::from_millis(1_000),
+        within: std::time::Duration::from_secs(60),
     }
 }
 
@@ -117,6 +118,7 @@ impl fs_vault_envelope::Ask for Seen {
     fn confirm(
         &self,
         what: &fs_vault_envelope::ConfirmLine,
+        _within: std::time::Duration,
     ) -> Option<fs_vault_envelope::Passphrase> {
         self.0.lock().unwrap().push(what.as_str().to_owned());
         fs_vault_envelope::Passphrase::new("right-pass".to_owned())

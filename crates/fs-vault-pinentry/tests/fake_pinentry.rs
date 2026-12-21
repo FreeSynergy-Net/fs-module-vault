@@ -68,9 +68,16 @@ fn a_confirm_shows_the_sentence_that_names_the_action() {
     let ask = PinentryAsk::new(PinentryPath::new(path).unwrap(), test_texts());
     let sentence =
         ConfirmLine::new("Allow door runner:fs-module-broadcast to read Mail login").unwrap();
-    let got = ask.confirm(&sentence).expect("a passphrase");
+    let got = ask
+        .confirm(&sentence, std::time::Duration::from_secs(30))
+        .expect("a passphrase");
     assert_eq!(got.expose(), "vault-pass-1");
     let seen = std::fs::read_to_string(&log).unwrap();
     assert!(seen.contains("runner:fs-module-broadcast"), "{seen}");
     assert!(seen.contains("Mail"), "{seen}");
+    let commands = std::fs::read_to_string(format!("{}.cmds", log.display())).unwrap();
+    assert!(
+        commands.contains("SETTIMEOUT 30"),
+        "the prompt closes itself: {commands}"
+    );
 }

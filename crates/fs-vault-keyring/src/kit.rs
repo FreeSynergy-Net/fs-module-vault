@@ -27,7 +27,11 @@ impl Ask for ScriptedAsk {
         Passphrase::new(self.0.clone())
     }
 
-    fn confirm(&self, _what: &fs_vault_envelope::ConfirmLine) -> Option<Passphrase> {
+    fn confirm(
+        &self,
+        _what: &fs_vault_envelope::ConfirmLine,
+        _within: std::time::Duration,
+    ) -> Option<Passphrase> {
         Passphrase::new(self.0.clone())
     }
 }

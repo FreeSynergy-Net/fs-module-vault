@@ -58,11 +58,12 @@ pub struct PassphraseProof {
 struct Confirming<'a> {
     ask: &'a dyn Ask,
     line: ConfirmLine,
+    within: std::time::Duration,
 }
 
 impl Ask for Confirming<'_> {
     fn passphrase(&self, _purpose: Purpose) -> Option<Passphrase> {
-        self.ask.confirm(&self.line)
+        self.ask.confirm(&self.line, self.within)
     }
 }
 
@@ -112,6 +113,7 @@ impl PresenceProof for PassphraseProof {
         let confirming = Confirming {
             ask: self.ask.as_ref(),
             line,
+            within: challenge.within,
         };
         std::thread::scope(|s| {
             s.spawn(|| self.unsealer.unseal(&self.sealed, &confirming).is_ok())

@@ -89,8 +89,10 @@ pub fn ask(proof: &dyn PresenceProof, challenge: &Challenge) -> Option<Proved> {
 /// action it was given for and cannot be used twice.
 ///
 /// ```compile_fail
-/// use fs_vault::Spent;
-/// fn forge() -> Spent { Spent { verb: fs_vault::Verb::Allow } }
+/// use fs_vault::{AccessName, Spent, Verb};
+/// fn forge(entry: fs_types::SecretId, door: AccessName) -> Spent {
+///     Spent { verb: Verb::Allow, entry, door }
+/// }
 /// ```
 #[derive(Debug, PartialEq, Eq)]
 pub struct Spent {

@@ -26,6 +26,7 @@ fn asked(id: u64) -> Challenge {
         door: runner().name().unwrap().clone(),
         connection: ConnectionId::new(7),
         asked_at: At::from_millis(1_000),
+        within: std::time::Duration::from_secs(60),
     }
 }
 

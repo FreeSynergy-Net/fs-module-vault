@@ -4,6 +4,7 @@
 //! no prompt in here. [`NoPerson`] is the object for "nobody stands at the door" (a bot seat, a run, a test).
 
 use std::fmt;
+use std::time::Duration;
 
 use zeroize::Zeroizing;
 
@@ -69,9 +70,10 @@ pub trait Ask: Send + Sync {
     fn passphrase(&self, purpose: Purpose) -> Option<Passphrase>;
 
     /// Asks the person for the passphrase as the proof of presence for ONE action, and shows `what` so the person sees what they
-    /// approve. The default is `None`: an `Ask` that cannot show the sentence gives no consent (fail closed).
-    fn confirm(&self, what: &ConfirmLine) -> Option<Passphrase> {
-        let _ = what;
+    /// approve, and the question CLOSES by itself after `within` (an `Ask` that cannot close its question must not answer). The default is `None`:
+    /// an `Ask` that cannot show the sentence or close the question gives no consent (fail closed).
+    fn confirm(&self, what: &ConfirmLine, within: Duration) -> Option<Passphrase> {
+        let _ = (what, within);
         None
     }
 }

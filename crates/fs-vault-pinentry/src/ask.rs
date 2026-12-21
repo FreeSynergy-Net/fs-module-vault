@@ -2,6 +2,8 @@
 //!
 //! Pattern: Adapter – see the crate doc.
 
+use std::time::Duration;
+
 use fs_vault_envelope::{Ask, ConfirmLine, Passphrase, Purpose};
 use pinentry::PassphraseInput;
 use secrecy::ExposeSecret;
@@ -42,11 +44,14 @@ impl Ask for PinentryAsk {
         Passphrase::new(typed.expose_secret().to_string())
     }
 
-    fn confirm(&self, what: &ConfirmLine) -> Option<Passphrase> {
+    fn confirm(&self, what: &ConfirmLine, within: Duration) -> Option<Passphrase> {
         let mut input = PassphraseInput::with_binary(self.program.as_path())?;
+        // The prompt closes itself (SETTIMEOUT, whole seconds, at least one): a refused question is never left on the screen.
+        let seconds = u16::try_from(within.as_secs().max(1)).unwrap_or(u16::MAX);
         input
             .with_description(what.as_str())
-            .with_prompt(self.texts.confirm_prompt.as_str());
+            .with_prompt(self.texts.confirm_prompt.as_str())
+            .with_timeout(seconds);
         let typed = input.interact().ok()?;
         Passphrase::new(typed.expose_secret().to_string())
     }

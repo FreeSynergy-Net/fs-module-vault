@@ -13,6 +13,7 @@ pub mod errors;
 pub mod fakes;
 pub mod field;
 pub mod flaw;
+pub mod fresh_proof;
 pub mod harden;
 pub mod hygiene;
 pub mod lease_source;
@@ -27,7 +28,8 @@ pub mod wire;
 
 pub use catalog::{CatalogLook, CatalogSource, Declared, NoCatalogs, ReaderLook};
 pub use consent::{
-    Consent, ConsentLimits, FreshProof, Issuer, ManagementAbsent, NoManagement, Wanted,
+    Consent, ConsentLimits, FreshProof, Issuer, LimitsProblem, ManagementAbsent, NoManagement,
+    Wanted,
 };
 pub use errors::RpcCode;
 pub use flaw::{Flaws, ServeFlaw};

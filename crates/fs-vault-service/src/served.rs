@@ -99,6 +99,11 @@ impl ServedAccess {
                 label: meta.label,
                 door,
                 connection: self.shared.connection,
+                asker: self
+                    .access
+                    .name()
+                    .ok_or_else(VaultDenied::no_access)?
+                    .clone(),
             })
             .await
     }
