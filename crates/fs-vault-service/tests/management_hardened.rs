@@ -11,7 +11,8 @@ use fs_vault_envelope::NoPerson;
 use fs_vault_keyring::kit::ScriptedAsk;
 use fs_vault_keyring::{PassphraseUnsealer, WorkFactor};
 use fs_vault_service::{
-    ConsentLimits, ManagementKit, VaultFile, harden_process, open_connections, prompt_texts,
+    ConsentLimits, ManagementKit, VaultFile, harden_process, is_hardened, open_connections,
+    prompt_texts,
 };
 
 fn me() -> PersonRef {
@@ -54,9 +55,12 @@ async fn management_exists_over_a_way_that_proves_knowledge_and_not_over_one_tha
     )
     .await
     .unwrap();
-    assert!(
+    // Where the system can harden the process (Linux today) the passphrase way has management; where it cannot (Windows until its
+    // hardening exists) management is ABSENT, never open.
+    assert_eq!(
         made.has_management(),
-        "hardened, the passphrase way: present"
+        is_hardened(),
+        "the passphrase way has management exactly when the process is hardened"
     );
     drop(made);
     // A way that proves nothing (the OS keyring) gets no management, and no kit means none.
