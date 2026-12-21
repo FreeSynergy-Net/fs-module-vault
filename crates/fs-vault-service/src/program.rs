@@ -27,7 +27,7 @@ pub const PERSON_VARIABLE: &str = "FS_PERSON_IRI";
 
 /// Why the program did not start: a stable code, never a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refusal {
+pub enum NotStarted {
     /// The starter did not name the person.
     NoPerson,
     /// No socket place or no data folder is known on this system.
@@ -38,11 +38,11 @@ pub enum Refusal {
     NoPrompt,
     /// The unseal profile or the key store could not be made.
     NoWay,
-    /// The service ended with an error.
-    Failed,
+    /// The service ended with an error; the code is the reason the open or the start gave (`vault-missing`, `key-wrong`, `busy`, ...).
+    Failed(&'static str),
 }
 
-impl Refusal {
+impl NotStarted {
     /// The stable code.
     #[must_use]
     pub const fn code(self) -> &'static str {
@@ -52,7 +52,7 @@ impl Refusal {
             Self::NoTexts => "no-prompt-texts",
             Self::NoPrompt => "no-prompt-on-this-platform",
             Self::NoWay => "no-unseal-way",
-            Self::Failed => "failed",
+            Self::Failed(code) => code,
         }
     }
 }
@@ -78,19 +78,20 @@ fn prompt_path() -> Option<PinentryPath> {
 /// Compose and serve; returns why it did not run, or `Ok` after a clean stop.
 ///
 /// # Errors
-/// [`Refusal`].
-pub fn serve() -> Result<(), Refusal> {
-    let iri = std::env::var(PERSON_VARIABLE).map_err(|_| Refusal::NoPerson)?;
-    let me = person(&iri).ok_or(Refusal::NoPerson)?;
-    let socket = fs_rpc::default_socket("vault").ok_or(Refusal::NoPlace)?;
-    let data: PathBuf = fs_rpc::default_data_dir("vault").ok_or(Refusal::NoPlace)?;
+/// [`NotStarted`].
+pub fn serve() -> Result<(), NotStarted> {
+    let iri = std::env::var(PERSON_VARIABLE).map_err(|_| NotStarted::NoPerson)?;
+    let me = person(&iri).ok_or(NotStarted::NoPerson)?;
+    let socket = fs_rpc::default_socket("vault").ok_or(NotStarted::NoPlace)?;
+    let data: PathBuf = fs_rpc::default_data_dir("vault").ok_or(NotStarted::NoPlace)?;
     let file = VaultFile::standard(data.join("vault.db"));
-    let texts = prompt_texts::parse(prompt_texts::SHIPPED).ok_or(Refusal::NoTexts)?;
-    let ask = PinentryAsk::new(prompt_path().ok_or(Refusal::NoPrompt)?, texts);
-    let profile = UnsealProfile::parse(&RawProfile::default()).map_err(|_| Refusal::NoWay)?;
-    let account = KeyAccount::of(&iri);
+    let texts = prompt_texts::parse(prompt_texts::SHIPPED).ok_or(NotStarted::NoTexts)?;
+    let ask = PinentryAsk::new(prompt_path().ok_or(NotStarted::NoPrompt)?, texts);
+    let profile = UnsealProfile::parse(&RawProfile::default()).map_err(|_| NotStarted::NoWay)?;
+    // One person, one key account: made from the parsed identity, never from the raw text (two spellings of one person).
+    let account = KeyAccount::of(&me.id.canonical());
     let identity = ServerIdentity::new("fs-vault-service", env!("CARGO_PKG_VERSION"));
-    std::fs::create_dir_all(&data).map_err(|_| Refusal::NoPlace)?;
+    std::fs::create_dir_all(&data).map_err(|_| NotStarted::NoPlace)?;
     run_service(&socket, identity, || async move {
         let ways = Unsealers::standard(
             &profile,
@@ -104,7 +105,33 @@ pub fn serve() -> Result<(), Refusal> {
         let source = OsKeyring::new().map_err(|_| std::io::Error::other("no-key-store"))?;
         open_connections(&file, me, &account, &source, unsealer, &ask).await
     })
-    .map_err(|_| Refusal::Failed)
+    .map_err(|e| NotStarted::Failed(known_code(&e.to_string())))
+}
+
+/// The codes a start may end with, from the message of the error of the open (a closed set of fixed words; anything else is `failed`).
+fn known_code(message: &str) -> &'static str {
+    const KNOWN: [&str; 15] = [
+        "no-key-store",
+        "no-unseal-way",
+        "vault-missing",
+        "key-missing",
+        "key-wrong",
+        "busy",
+        "values-not-sealed",
+        "identity-not-sealed",
+        "way-differs",
+        "unseal",
+        "file-not-encrypted",
+        "key-source",
+        "io",
+        "store",
+        "failed",
+    ];
+    KNOWN
+        .iter()
+        .copied()
+        .find(|code| *code == message)
+        .unwrap_or("failed")
 }
 
 /// The exit code of the program: 0 after a clean stop, 2 with the reason code on stderr otherwise.
@@ -131,8 +158,16 @@ mod tests {
     }
 
     #[test]
+    fn the_reason_of_the_open_is_passed_through_and_anything_else_is_failed() {
+        assert_eq!(known_code("vault-missing"), "vault-missing");
+        assert_eq!(known_code("busy"), "busy");
+        assert_eq!(known_code("a value: CANARY-7f3a"), "failed");
+        assert_eq!(NotStarted::Failed("key-wrong").code(), "key-wrong");
+    }
+
+    #[test]
     fn the_codes_are_stable_words() {
-        assert_eq!(Refusal::NoPerson.code(), "no-person");
-        assert_eq!(Refusal::NoPrompt.code(), "no-prompt-on-this-platform");
+        assert_eq!(NotStarted::NoPerson.code(), "no-person");
+        assert_eq!(NotStarted::NoPrompt.code(), "no-prompt-on-this-platform");
     }
 }
