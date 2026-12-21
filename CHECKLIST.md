@@ -158,7 +158,7 @@ These are the open items for this repo.
 - [x] (21.12.2026, one table `proven()` in core_manage.rs) `preview` repeats the verb-to-action/step mapping of the five verbs, so the allow-Forgotten check sits in two places: put it in ONE place so they cannot drift (advisor 2 K4).
 - [ ] A gate that the service binary's `cargo tree` has no `testing` feature (`Spent::for_tests`, `Hardened::for_tests`, `LedgerFlaw` are open to any consumer through it; advisor 2 K5).
 - [x] (21.12.2026, numbers are DATA now, data/consent-limits.toml with floors in code; reading them from the permit profile store waits for the store: the same line stays the card for that step) `ConsentLimits` (life, wait, grace, max declines, cool-down) are read from the permit profile; today they are `ConsentLimits::standard()` (advisor 2 K6).
-- [ ] The test `the_typed_text_is_the_passphrase` (fs-vault-pinentry/tests/fake_pinentry.rs) failed once under load, then passed three times: probably the script written and run at once; look before it turns red in CI.
+- [x] (21.12.2026, the five tests of fake_pinentry.rs now run one after the other: the script is written and run at once, a fork of another test can hold the write handle open) The test `the_typed_text_is_the_passphrase` (fs-vault-pinentry/tests/fake_pinentry.rs) failed once under load, then passed three times: probably the script written and run at once; look before it turns red in CI.
 - [ ] The allow sentence also names the ASKING door (advisors 1 + 2, 21.12.2026).
 - [ ] The verb as an audit column (schema step; the audit line carries kind and result only).
 - [ ] The proof life comes from the permit profile (60 s is a test value).

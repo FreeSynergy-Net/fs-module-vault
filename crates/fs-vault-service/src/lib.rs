@@ -8,6 +8,7 @@
 pub mod bridge;
 pub mod catalog;
 pub mod consent;
+pub mod consent_limits;
 pub mod errors;
 #[cfg(any(test, feature = "testing"))]
 pub mod fakes;

@@ -112,4 +112,5 @@ impl Issuer {
     }
 }
 
-pub use crate::fresh_proof::{ConsentLimits, FreshProof, LimitsProblem};
+pub use crate::consent_limits::{ConsentLimits, LimitsProblem};
+pub use crate::fresh_proof::FreshProof;

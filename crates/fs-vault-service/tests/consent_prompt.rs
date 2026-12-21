@@ -14,7 +14,7 @@ use fs_kernel_interfaces::vault::conformance::{Sender, sender_stamp, standard_wo
 use fs_types::{ObjectId, SecretId};
 use fs_vault::{Action, ConnectionId, PresenceProof};
 use fs_vault_service::fakes::SlowProof;
-use fs_vault_service::{ConsentLimits, FreshProof, Hardened, LimitsProblem, ServeFlaw, WireSpec};
+use fs_vault_service::{ConsentLimits, FreshProof, Hardened, ServeFlaw, WireSpec};
 
 fn entry(n: u8) -> SecretId {
     SecretId::new(ObjectId([n; 16]))
@@ -153,26 +153,6 @@ fn a_connection_that_is_declined_too_often_is_not_asked_again() {
 }
 
 #[test]
-fn numbers_that_cannot_work_are_refused_at_construction() {
-    let secs = Duration::from_secs;
-    assert_eq!(
-        ConsentLimits::new(60_000, secs(60), secs(5), 3, secs(300)),
-        Err(LimitsProblem::LifeNotAfterWait),
-        "a proof must outlive the whole wait"
-    );
-    assert_eq!(
-        ConsentLimits::new(65_000, secs(60), secs(5), 3, secs(300)),
-        Err(LimitsProblem::LifeNotAfterWait),
-        "equal is too short"
-    );
-    assert_eq!(
-        ConsentLimits::new(120_000, Duration::ZERO, secs(5), 3, secs(300)),
-        Err(LimitsProblem::NoWait)
-    );
-    assert!(ConsentLimits::new(65_001, secs(60), secs(5), 3, secs(300)).is_ok());
-}
-
-#[test]
 fn a_hung_prompt_frees_its_place_at_the_end_of_the_wait() {
     let vault = serve(&standard_world(), ServeFlaw::None);
     let person = Arc::new(SlowProof::new(true, Duration::from_millis(900)));
@@ -258,52 +238,4 @@ fn the_decline_count_also_belongs_to_the_program_so_another_door_name_does_not_s
             .is_err()
     );
     assert_eq!(person.times_asked(), 3);
-}
-
-#[test]
-fn the_shipped_numbers_are_data_and_the_floors_hold_for_any_profile() {
-    let shipped = ConsentLimits::parse(fs_vault_service::fresh_proof::LIMITS_SOURCE).unwrap();
-    assert_eq!(shipped, ConsentLimits::standard());
-    let with = |key: &str, value: &str| {
-        fs_vault_service::fresh_proof::LIMITS_SOURCE
-            .lines()
-            .map(|l| {
-                if l.starts_with(key) {
-                    format!("{key} = {value}")
-                } else {
-                    l.to_owned()
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
-    };
-    // A profile may be stricter, never weaker than the floors in code.
-    assert_eq!(
-        ConsentLimits::parse(&with("wait-seconds", "301")),
-        Err(LimitsProblem::WaitTooLong)
-    );
-    assert_eq!(
-        ConsentLimits::parse(&with("max-declines", "11")),
-        Err(LimitsProblem::TooManyDeclines)
-    );
-    assert_eq!(
-        ConsentLimits::parse(&with("cooldown-seconds", "29")),
-        Err(LimitsProblem::CooldownTooShort)
-    );
-    assert_eq!(
-        ConsentLimits::parse(&with("life-seconds", "65")),
-        Err(LimitsProblem::LifeNotAfterWait)
-    );
-    assert!(
-        ConsentLimits::parse(&with("max-declines", "1")).is_ok(),
-        "stricter is fine"
-    );
-    assert_eq!(
-        ConsentLimits::parse("nonsense = = ="),
-        Err(LimitsProblem::BadData)
-    );
-    assert_eq!(
-        ConsentLimits::parse("life-seconds = 100"),
-        Err(LimitsProblem::BadData)
-    );
 }

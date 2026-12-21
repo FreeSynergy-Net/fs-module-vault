@@ -1,4 +1,4 @@
-//! The consent that asks a person: `FreshProof` and the numbers it works with.
+//! The consent that asks a person: `FreshProof` (the numbers it works with are in `consent_limits.rs`).
 //!
 //! Pattern: Strategy ([`Consent`] over a [`PresenceProof`]) + Value Object ([`ConsentLimits`], parse, don't validate). See `consent.rs`
 //! for the trait, the Null Object and the Issuer.
@@ -8,123 +8,16 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use async_trait::async_trait;
 use fs_kernel_interfaces::vault::{StampClock, VaultDenied};
 use fs_vault::{AccessName, At, Challenge, Ledger, PresenceProof, Proved, Spent, VaultCore, ask};
 
 use crate::consent::{Consent, Issuer, ManagementAbsent, Wanted};
+use crate::consent_limits::ConsentLimits;
 use crate::harden::Hardened;
 use crate::program_file::ProgramFile;
-
-/// The numbers of the consent: data of the permit profile, with these defaults until the profile store hands them in (card).
-///
-/// Pattern: Value Object (parse, don't validate) - only [`ConsentLimits::new`] makes one, and it refuses numbers that cannot work.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ConsentLimits {
-    life_millis: i64,
-    wait: Duration,
-    grace: Duration,
-    max_declines: u32,
-    cooldown: Duration,
-}
-
-/// Why a set of consent numbers was refused; a stable word.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LimitsProblem {
-    /// A proof must live longer than the whole wait (`wait` plus `grace`), or no proof could ever count.
-    LifeNotAfterWait,
-    /// A wait of nothing is no question.
-    NoWait,
-    /// The wait is longer than the floor allows (a prompt may not stay open for ever).
-    WaitTooLong,
-    /// More declines than the floor allows (the limit would be no limit).
-    TooManyDeclines,
-    /// A cool-down shorter than the floor allows (the limit would be no limit).
-    CooldownTooShort,
-    /// The text is no TOML or a number is missing or malformed.
-    BadData,
-}
-
-/// Security floors in code: stricter yes, weaker never.
-const WAIT_CEILING: Duration = Duration::from_secs(300);
-const DECLINES_CEILING: u32 = 10;
-const COOLDOWN_FLOOR: Duration = Duration::from_secs(30);
-
-/// The shipped default numbers (`data/consent-limits.toml`).
-pub const LIMITS_SOURCE: &str = include_str!("../data/consent-limits.toml");
-
-impl ConsentLimits {
-    /// The numbers: the prompt closes itself after `wait`; the service stops waiting `grace` later; a proof lives `life_millis` from the
-    /// moment the question was asked; a door that was declined `max_declines` times is not asked again for `cooldown`.
-    ///
-    /// # Errors
-    /// [`LimitsProblem`].
-    pub fn new(
-        life_millis: i64,
-        wait: Duration,
-        grace: Duration,
-        max_declines: u32,
-        cooldown: Duration,
-    ) -> Result<Self, LimitsProblem> {
-        if wait.is_zero() {
-            return Err(LimitsProblem::NoWait);
-        }
-        if wait > WAIT_CEILING {
-            return Err(LimitsProblem::WaitTooLong);
-        }
-        if max_declines > DECLINES_CEILING {
-            return Err(LimitsProblem::TooManyDeclines);
-        }
-        if cooldown < COOLDOWN_FLOOR {
-            return Err(LimitsProblem::CooldownTooShort);
-        }
-        let total = wait.saturating_add(grace);
-        if i128::from(life_millis) <= i128::try_from(total.as_millis()).unwrap_or(i128::MAX) {
-            return Err(LimitsProblem::LifeNotAfterWait);
-        }
-        Ok(Self {
-            life_millis,
-            wait,
-            grace,
-            max_declines,
-            cooldown,
-        })
-    }
-
-    /// The numbers a TOML text names (the shipped default, or the text of a permit profile).
-    ///
-    /// # Errors
-    /// [`LimitsProblem`].
-    pub fn parse(text: &str) -> Result<Self, LimitsProblem> {
-        let table: toml::Table = text.parse().map_err(|_| LimitsProblem::BadData)?;
-        let number = |key: &str| {
-            table
-                .get(key)
-                .and_then(toml::Value::as_integer)
-                .and_then(|n| u64::try_from(n).ok())
-                .ok_or(LimitsProblem::BadData)
-        };
-        Self::new(
-            i64::try_from(number("life-seconds")?.saturating_mul(1_000))
-                .map_err(|_| LimitsProblem::BadData)?,
-            Duration::from_secs(number("wait-seconds")?),
-            Duration::from_secs(number("grace-seconds")?),
-            u32::try_from(number("max-declines")?).map_err(|_| LimitsProblem::BadData)?,
-            Duration::from_secs(number("cooldown-seconds")?),
-        )
-    }
-
-    /// The shipped default (`data/consent-limits.toml`).
-    ///
-    /// # Panics
-    /// Never: the shipped file is checked by a test.
-    #[must_use]
-    pub fn standard() -> Self {
-        Self::parse(LIMITS_SOURCE).expect("the shipped consent limits are well formed")
-    }
-}
 
 /// What came back from the prompt thread.
 enum Outcome {
@@ -205,7 +98,7 @@ impl FreshProof {
         Self {
             core,
             proof,
-            ledger: Ledger::new(limits.life_millis),
+            ledger: Ledger::new(limits.life_millis()),
             issuer: Issuer::default(),
             clock,
             limits,
@@ -243,12 +136,12 @@ impl FreshProof {
             return false;
         };
         let cooled = self.now().millis().saturating_sub(d.last.millis())
-            >= i64::try_from(self.limits.cooldown.as_millis()).unwrap_or(i64::MAX);
+            >= i64::try_from(self.limits.cooldown().as_millis()).unwrap_or(i64::MAX);
         if cooled {
             all.remove(who);
             return false;
         }
-        d.count >= self.limits.max_declines
+        d.count >= self.limits.max_declines()
     }
 
     fn declined(&self, who: &[Who]) {
@@ -270,7 +163,7 @@ impl FreshProof {
     async fn prompt(&self, challenge: &Challenge, number: u64) -> Outcome {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let timer_tx = tx.clone();
-        let deadline = Instant::now() + self.limits.wait.saturating_add(self.limits.grace);
+        let deadline = Instant::now() + self.limits.wait().saturating_add(self.limits.grace());
         let done = Arc::new(AtomicBool::new(false));
         let timer_done = done.clone();
         let timer = std::thread::spawn(move || {
@@ -317,7 +210,7 @@ impl Consent for FreshProof {
         if self.declined_too_often(&who) {
             return Err(VaultDenied::no_access());
         }
-        let challenge = self.issuer.issue(wanted, self.now(), self.limits.wait);
+        let challenge = self.issuer.issue(wanted, self.now(), self.limits.wait());
         // One prompt at a time: a second question while one is open is refused, never queued (no pile of prompts in front of the person).
         if !self.open.take(challenge.id.number()) {
             return Err(VaultDenied::no_access());

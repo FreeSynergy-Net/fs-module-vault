@@ -49,6 +49,7 @@ const SHOWN_LABEL_MAX_CHARS: usize = 64;
 
 /// Characters that change how a line is drawn or hide text: every format character by Unicode category (Cf: bidi marks and overrides,
 /// isolates, zero-width, soft hyphen, the whole tag block), the line and paragraph separators, characters this Unicode version does not
+/// know yet (a later version may make one a format character), private-use characters, characters this Unicode version does not
 /// know yet (a later version may make one a format character) and private-use characters, the combining grapheme joiner (it is
 /// invisible), and the quote marks a template uses to fence the label.
 fn spoofs(c: char) -> bool {
@@ -57,6 +58,8 @@ fn spoofs(c: char) -> bool {
         GeneralCategory::Format
             | GeneralCategory::LineSeparator
             | GeneralCategory::ParagraphSeparator
+            | GeneralCategory::Unassigned
+            | GeneralCategory::PrivateUse
     ) || matches!(
         c,
         '"' | '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{00AB}' | '\u{00BB}' | '\u{034F}'
