@@ -1,0 +1,140 @@
+//! Changing the password: the new one is asked at the service's prompt, held to the rule, never the old one, and the old seal stays
+//! until the new one is stored (atomic).
+//!
+//! Pattern: Integration test - the real `PassphraseUnsealer` (floor work factor), a real vault file, a scripted prompt.
+
+use std::sync::Arc;
+
+use fs_vault::testing::{MemoryKeySource, TestUnsealer};
+use fs_vault::{
+    ChangeRefusal, KeyAccount, NewPasswordRule, OpenError, Opened, WayChanger, open_or_init,
+};
+use fs_vault_envelope::NoPerson;
+use fs_vault_keyring::kit::ScriptedAsk;
+use fs_vault_keyring::{PassphraseUnsealer, WorkFactor};
+
+fn account() -> KeyAccount {
+    KeyAccount::of("urn:uuid:0190aaaa-0000-7000-8000-000000000001")
+}
+
+fn way() -> PassphraseUnsealer {
+    PassphraseUnsealer::new(WorkFactor::floor())
+}
+
+async fn open(
+    path: &std::path::Path,
+    keys: &MemoryKeySource,
+    password: &str,
+) -> Result<Opened, OpenError> {
+    open_or_init(
+        path,
+        &account(),
+        keys,
+        &way(),
+        &ScriptedAsk::new(password),
+        1,
+    )
+    .await
+}
+
+/// A file sealed by "old-password-1"; `change` asked with `typed` as the new one.
+async fn changed(
+    typed: &str,
+    min: usize,
+) -> (
+    tempfile::TempDir,
+    MemoryKeySource,
+    Result<(), ChangeRefusal>,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault.db");
+    let keys = MemoryKeySource::new();
+    let opened = open(&path, &keys, "old-password-1").await.unwrap();
+    let change = opened
+        .password_change(
+            Arc::new(way()),
+            Arc::new(ScriptedAsk::new(typed)),
+            NewPasswordRule::at_least(min),
+        )
+        .unwrap();
+    let done = change.change().await;
+    drop((change, opened));
+    (dir, keys, done)
+}
+
+#[tokio::test]
+async fn a_good_new_password_replaces_the_old_one() {
+    let (dir, keys, done) = changed("a-brand-new-password", 12).await;
+    assert_eq!(done, Ok(()));
+    let path = dir.path().join("vault.db");
+    assert!(
+        open(&path, &keys, "old-password-1").await.is_err(),
+        "the old one no longer opens"
+    );
+    assert!(open(&path, &keys, "a-brand-new-password").await.is_ok());
+}
+
+#[tokio::test]
+async fn a_refused_new_password_leaves_the_old_seal_in_place() {
+    for (typed, why) in [
+        ("short", ChangeRefusal::TooShort),
+        ("old-password-1", ChangeRefusal::SameAsOld),
+    ] {
+        let (dir, keys, done) = changed(typed, 12).await;
+        assert_eq!(done, Err(why), "{typed}");
+        let path = dir.path().join("vault.db");
+        assert!(
+            open(&path, &keys, "old-password-1").await.is_ok(),
+            "{typed}: the old one still opens"
+        );
+    }
+}
+
+#[tokio::test]
+async fn nobody_at_the_prompt_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault.db");
+    let keys = MemoryKeySource::new();
+    let opened = open(&path, &keys, "old-password-1").await.unwrap();
+    let change = opened
+        .password_change(
+            Arc::new(way()),
+            Arc::new(NoPerson),
+            NewPasswordRule::at_least(12),
+        )
+        .unwrap();
+    assert_eq!(change.change().await, Err(ChangeRefusal::NoNewPassword));
+    drop((change, opened));
+    assert!(open(&path, &keys, "old-password-1").await.is_ok());
+}
+
+#[test]
+fn the_floor_holds_whatever_the_data_says() {
+    assert_eq!(
+        NewPasswordRule::at_least(1).min(),
+        fs_vault::MIN_CHARS_FLOOR
+    );
+    assert_eq!(NewPasswordRule::at_least(20).min(), 20);
+}
+
+#[tokio::test]
+async fn a_way_that_proves_nothing_has_no_password_to_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault.db");
+    let opened = open_or_init(
+        &path,
+        &account(),
+        &MemoryKeySource::new(),
+        &TestUnsealer,
+        &NoPerson,
+        1,
+    )
+    .await
+    .unwrap();
+    let got = opened.password_change(
+        Arc::new(TestUnsealer),
+        Arc::new(ScriptedAsk::new("a-brand-new-password")),
+        NewPasswordRule::at_least(12),
+    );
+    assert_eq!(got.err(), Some(ChangeRefusal::NotChangeable));
+}

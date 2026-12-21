@@ -158,6 +158,26 @@ impl Opened {
         crate::PassphraseProof::of_store(&self.store, unsealer, ask, words).await
     }
 
+    /// The password change for the opened file (the store never leaves `Opened`): it asks the NEW password through `ask`, held to
+    /// `rule`, and replaces the sealed identity in one transaction. Made before the core takes the file over, like the proof.
+    ///
+    /// # Errors
+    /// [`crate::ChangeRefusal::NotChangeable`] when the way proves nothing (no password to change).
+    pub fn password_change(
+        &self,
+        unsealer: Arc<dyn Unsealer>,
+        ask: Arc<dyn Ask>,
+        rule: crate::NewPasswordRule,
+    ) -> Result<crate::PasswordChange, crate::ChangeRefusal> {
+        crate::PasswordChange::new(
+            Arc::clone(&self.store),
+            Arc::clone(&self.seal),
+            unsealer,
+            ask,
+            rule,
+        )
+    }
+
     /// Seal the identity of the file again under another way (the values stay readable; only the way to open them
     /// changes). The file was opened with the way that sealed it, so the old way has proven itself already.
     ///

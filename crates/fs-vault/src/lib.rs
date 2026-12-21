@@ -32,6 +32,7 @@ pub mod tables;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod types;
+pub mod way_change;
 
 pub use crate::core::{GENERATED_CEILING, GENERATED_DEFAULT, GENERATED_FLOOR, VaultCore};
 pub use crate::types::{Lease, NewEntry, VaultError};
@@ -52,3 +53,4 @@ pub use root_key::{KeyAccount, RootKey, RootKeySource, SourceError, VaultFileKey
 pub use seal::ValueSeal;
 pub use start_lock::StartLock;
 pub use state::{EntryState, Step};
+pub use way_change::{ChangeRefusal, MIN_CHARS_FLOOR, NewPasswordRule, PasswordChange, WayChanger};

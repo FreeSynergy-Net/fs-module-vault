@@ -1,0 +1,200 @@
+//! Changing how the vault itself is opened: today a NEW password under the passphrase way.
+//!
+//! Pattern: Strategy (`WayChanger`: the one act, behind a trait so the core holds none of its parts) + Decorator over the person's
+//! `Ask` (`CheckedNew`: the new password is held to a rule BEFORE it is sealed). The new password is asked at the service's own prompt
+//! (twice, by the prompt's own confirmation) and never comes from a caller. The old password was proved before by the caller of this
+//! object (a fresh proof, `Verb::ChangeWay`), so nothing here asks for it again.
+//!
+//! Atomic: the new seal is made first, then ONE transaction replaces the stored row (`ValueSeal::rewrap`), so a stop between the two
+//! steps leaves the OLD seal, and a finished replace leaves the NEW one; there is no state with neither. Honest limit: the old sealed
+//! row can stay in free pages or the log of the file until they are reused (card S3); a leaked old password is not made harmless.
+
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use fs_objects::v5::Store;
+use fs_vault_envelope::{Ask, Passphrase, Proof, Purpose, SealedIdentity, Unsealer};
+
+use crate::open::OpenError;
+use crate::seal::ValueSeal;
+
+/// Security floor in code: a new password is never shorter than this many characters, whatever the data says (stricter yes, weaker never).
+pub const MIN_CHARS_FLOOR: usize = 8;
+
+/// Pattern: Value Object - the rule a new password must meet: at least `min` characters (data, held to the floor).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NewPasswordRule {
+    min: usize,
+}
+
+impl NewPasswordRule {
+    /// The rule for the minimum `asked`, held to [`MIN_CHARS_FLOOR`].
+    #[must_use]
+    pub fn at_least(asked: usize) -> Self {
+        Self {
+            min: asked.max(MIN_CHARS_FLOOR),
+        }
+    }
+
+    /// The minimum number of characters.
+    #[must_use]
+    pub const fn min(self) -> usize {
+        self.min
+    }
+}
+
+/// Why the way was not changed; a stable word, never a value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChangeRefusal {
+    /// The person gave no new password (cancelled, nobody there, or the two typed ones differed).
+    NoNewPassword,
+    /// The new password is shorter than the rule allows.
+    TooShort,
+    /// The new password opens the vault already: it is the old one.
+    SameAsOld,
+    /// The file could not be read or written.
+    Store,
+    /// This way proves nothing (no password to change) or the file holds no identity yet or another way's.
+    NotChangeable,
+}
+
+impl ChangeRefusal {
+    /// The stable code.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::NoNewPassword => "no-new-password",
+            Self::TooShort => "password-too-short",
+            Self::SameAsOld => "password-same-as-old",
+            Self::Store => "store",
+            Self::NotChangeable => "not-changeable",
+        }
+    }
+}
+
+/// Pattern: Strategy - the one act "change how the vault is opened", done after the proof of the old way has counted.
+#[async_trait(?Send)]
+pub trait WayChanger {
+    /// Seal the identity again under the new way.
+    ///
+    /// # Errors
+    /// [`ChangeRefusal`]; the old seal is then still in place.
+    async fn change(&self) -> Result<(), ChangeRefusal>;
+}
+
+/// Pattern: Decorator - the person's `Ask` held to the new-password rule: what is asked is only the NEW password (`Purpose::Seal`).
+struct CheckedNew<'a> {
+    inner: &'a dyn Ask,
+    rule: NewPasswordRule,
+    unsealer: &'a dyn Unsealer,
+    stored: &'a SealedIdentity,
+    refused: Mutex<Option<ChangeRefusal>>,
+}
+
+/// Answers the one question of an unseal with a fixed password: "does this password already open the vault?".
+struct Fixed(String);
+
+impl Ask for Fixed {
+    fn passphrase(&self, _: Purpose) -> Option<Passphrase> {
+        Passphrase::new(self.0.clone())
+    }
+}
+
+impl CheckedNew<'_> {
+    fn refuse(&self, why: ChangeRefusal) -> Option<Passphrase> {
+        if let Ok(mut slot) = self.refused.lock() {
+            slot.get_or_insert(why);
+        }
+        None
+    }
+}
+
+impl Ask for CheckedNew<'_> {
+    fn passphrase(&self, purpose: Purpose) -> Option<Passphrase> {
+        if purpose != Purpose::Seal {
+            return None; // the old password was proved already; it is never asked here
+        }
+        let Some(new) = self.inner.passphrase(Purpose::Seal) else {
+            return self.refuse(ChangeRefusal::NoNewPassword);
+        };
+        if new.expose().chars().count() < self.rule.min() {
+            return self.refuse(ChangeRefusal::TooShort);
+        }
+        if self
+            .unsealer
+            .unseal(self.stored, &Fixed(new.expose().to_owned()))
+            .is_ok()
+        {
+            return self.refuse(ChangeRefusal::SameAsOld);
+        }
+        Some(new)
+    }
+}
+
+/// Pattern: Adapter over the `Unsealer` and the file - changes the password of the passphrase way.
+pub struct PasswordChange {
+    store: Arc<Store>,
+    seal: Arc<ValueSeal>,
+    unsealer: Arc<dyn Unsealer>,
+    ask: Arc<dyn Ask>,
+    rule: NewPasswordRule,
+}
+
+impl PasswordChange {
+    /// For the file `store` with identity `seal`, opened by `unsealer` (only a way that proves knowledge has a password to change),
+    /// asking the person through `ask`.
+    ///
+    /// # Errors
+    /// [`ChangeRefusal::NotChangeable`] when the way proves nothing.
+    pub fn new(
+        store: Arc<Store>,
+        seal: Arc<ValueSeal>,
+        unsealer: Arc<dyn Unsealer>,
+        ask: Arc<dyn Ask>,
+        rule: NewPasswordRule,
+    ) -> Result<Self, ChangeRefusal> {
+        if unsealer.proves() < Proof::Knowledge {
+            return Err(ChangeRefusal::NotChangeable);
+        }
+        Ok(Self {
+            store,
+            seal,
+            unsealer,
+            ask,
+            rule,
+        })
+    }
+}
+
+#[async_trait(?Send)]
+impl WayChanger for PasswordChange {
+    async fn change(&self) -> Result<(), ChangeRefusal> {
+        let (way, stored) = ValueSeal::stored(&self.store)
+            .await
+            .map_err(|_: OpenError| ChangeRefusal::Store)?
+            .ok_or(ChangeRefusal::NotChangeable)?;
+        if way != self.unsealer.key() {
+            return Err(ChangeRefusal::NotChangeable);
+        }
+        let checked = CheckedNew {
+            inner: self.ask.as_ref(),
+            rule: self.rule,
+            unsealer: self.unsealer.as_ref(),
+            stored: &stored,
+            refused: Mutex::new(None),
+        };
+        let done = self
+            .seal
+            .rewrap(&self.store, self.unsealer.as_ref(), &checked)
+            .await;
+        match done {
+            Ok(()) => Ok(()),
+            Err(_) => Err(checked
+                .refused
+                .lock()
+                .ok()
+                .and_then(|slot| *slot)
+                .unwrap_or(ChangeRefusal::Store)),
+        }
+    }
+}
