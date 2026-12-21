@@ -2,6 +2,6 @@
 # A removed package stays declared until the next reading, so a SHORTER time is the stricter one. Floors in code (`facts_refresh.rs`):
 # not shorter than 5 seconds (the catalog module is not to be hammered), not longer than one hour (stricter yes, weaker never).
 
-# Seconds between two readings; also the longest ONE reading may take (a catalog that hangs counts as a failed reading = no facts).
+# Seconds between two readings; also the longest ONE reading may take, but never more than 10 seconds (a catalog that hangs counts as a failed reading = no facts).
 # After a failed reading the next one comes after the floor (5 seconds).
 facts-refresh-seconds = 60

@@ -140,8 +140,9 @@ async fn catalog_look() -> Rc<dyn CatalogLook> {
     let Some(socket) = fs_rpc::default_socket(CATALOG_MODULE) else {
         return Rc::new(RefreshedLook::new(Facts::none()));
     };
-    let every = RefreshTime::standard().every();
-    let first = read_facts_within(&socket, every)
+    let time = RefreshTime::standard();
+    let (every, reading) = (time.every(), time.reading());
+    let first = read_facts_within(&socket, reading)
         .await
         .unwrap_or_else(|why| {
             eprintln!("fs-vault-service: no facts: {}", why.code());
@@ -154,7 +155,7 @@ async fn catalog_look() -> Rc<dyn CatalogLook> {
         RefreshTime::retry(),
         move || {
             let socket = socket.clone();
-            async move { read_facts_within(&socket, every).await }
+            async move { read_facts_within(&socket, reading).await }
         },
         |code| eprintln!("fs-vault-service: no facts: {code}"),
     ));

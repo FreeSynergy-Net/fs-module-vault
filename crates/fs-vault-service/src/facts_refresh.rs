@@ -24,6 +24,8 @@ const FLOOR_SECONDS: u64 = 5;
 const CEILING_SECONDS: u64 = 3600;
 /// Used only when the shipped file is broken (a test reads it): the short default, never the weakest value.
 const DEFAULT_SECONDS: u64 = 60;
+/// One reading may take this long at most, whatever the refresh time: during a hang the OLD facts stay no longer (advisor 1).
+const READING_SECONDS: u64 = 10;
 
 /// Pattern: Value Object - the time between two readings of the facts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,6 +67,12 @@ impl RefreshTime {
             .and_then(|n| u64::try_from(n).ok())
             .map(Self::seconds)
             .ok_or(RefreshProblem::Seconds)
+    }
+
+    /// The longest ONE reading may take: the refresh time, but never more than the short border.
+    #[must_use]
+    pub fn reading(self) -> Duration {
+        self.0.min(Duration::from_secs(READING_SECONDS))
     }
 
     /// How soon to read again after a FAILED reading (availability only: the floor).

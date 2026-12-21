@@ -10,7 +10,6 @@ use std::time::Duration;
 use fs_kernel_interfaces::vault::{AccessKinds, VaultSettings};
 use fs_vault_service::{
     CatalogLook, FactRow, Facts, FactsProblem, Part, RefreshTime, RefreshedLook, keep_fresh,
-    read_facts_within,
 };
 
 fn package(name: &str) -> Facts {
@@ -55,6 +54,11 @@ fn the_time_is_held_between_its_floors() {
     assert!(RefreshTime::parse("facts-refresh-seconds = \"x\"").is_err());
     assert!(RefreshTime::parse("not toml =").is_err());
     assert_eq!(RefreshTime::standard().every(), Duration::from_secs(60));
+    assert_eq!(
+        RefreshTime::seconds(3600).reading(),
+        Duration::from_secs(10)
+    );
+    assert_eq!(RefreshTime::seconds(5).reading(), Duration::from_secs(5));
 }
 
 /// Wait (bounded) until `done` holds; the readings run on the same thread, so this only yields.
@@ -111,6 +115,7 @@ async fn a_reading_that_fails_declares_nothing_and_the_next_good_one_restores() 
 #[cfg(unix)]
 #[tokio::test(flavor = "current_thread")]
 async fn a_catalog_that_accepts_and_never_answers_is_too_slow_not_a_hang() {
+    use fs_vault_service::read_facts_within;
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir.path().join("silent.sock");
     let listener = tokio::net::UnixListener::bind(&path).expect("bind");
