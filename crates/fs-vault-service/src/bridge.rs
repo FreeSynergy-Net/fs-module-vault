@@ -49,6 +49,15 @@ pub fn new_entry_in(new: &WireNew) -> Result<NewEntry, VaultDenied> {
     })
 }
 
+/// The target of a typed secret as the core takes it (`None` when the dialog names none).
+#[must_use]
+pub fn target_in(new: &WireNew) -> Option<fs_vault::PendingTarget> {
+    new.target.as_ref().map(|t| fs_vault::PendingTarget {
+        door: t.door.clone(),
+        command: t.command.as_str().to_owned(),
+    })
+}
+
 /// A purpose as the core takes it.
 ///
 /// # Errors
