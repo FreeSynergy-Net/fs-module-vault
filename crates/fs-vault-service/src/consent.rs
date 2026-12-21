@@ -14,6 +14,7 @@
 use std::cell::Cell;
 use std::time::Duration;
 
+use crate::program_file::ProgramFile;
 use async_trait::async_trait;
 use fs_kernel_interfaces::vault::VaultDenied;
 use fs_types::SecretId;
@@ -34,6 +35,8 @@ pub struct Wanted {
     pub connection: ConnectionId,
     /// The introduced door that asks (the decline limit counts per door, so a new connection does not start again).
     pub asker: AccessName,
+    /// The program file behind the connection (the decline limit counts per program too, so another door name does not start again).
+    pub peer: Option<ProgramFile>,
 }
 
 /// Pattern: Strategy - the person confirms `wanted` NOW, or the verb is refused.

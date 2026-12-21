@@ -222,3 +222,40 @@ fn after_the_cool_down_a_declined_door_is_asked_again() {
     assert!(futures::executor::block_on(access.disable(&entry(1), &stamp())).is_err());
     assert_eq!(person.times_asked(), 2, "asked again after the cool-down");
 }
+
+fn wanted(door: &str, peer: &str) -> fs_vault_service::Wanted {
+    fs_vault_service::Wanted {
+        verb: fs_vault::Verb::Disable,
+        entry: entry(1),
+        label: fs_vault::Label::new("Mail login").unwrap(),
+        door: fs_vault::consent_name(door).unwrap(),
+        connection: ConnectionId::new(1),
+        asker: fs_vault::consent_name(door).unwrap(),
+        peer: Some(fs_vault_service::ProgramFile::new(peer).unwrap()),
+    }
+}
+
+#[test]
+fn the_decline_count_also_belongs_to_the_program_so_another_door_name_does_not_start_again() {
+    use fs_vault_service::Consent;
+    let vault = serve(&standard_world(), ServeFlaw::None);
+    let person = Arc::new(SlowProof::new(false, Duration::ZERO));
+    let consent = fresh(&vault, person.clone(), limits(2_000, 2));
+    for door in ["runner:fs-one", "runner:fs-two"] {
+        assert!(
+            futures::executor::block_on(consent.require(wanted(door, "module:greedy"))).is_err()
+        );
+    }
+    // A third door name of the SAME program is not asked: the program reached its limit.
+    assert!(
+        futures::executor::block_on(consent.require(wanted("runner:fs-three", "module:greedy")))
+            .is_err()
+    );
+    assert_eq!(person.times_asked(), 2);
+    // Another program is asked as usual.
+    assert!(
+        futures::executor::block_on(consent.require(wanted("runner:fs-four", "module:other")))
+            .is_err()
+    );
+    assert_eq!(person.times_asked(), 3);
+}

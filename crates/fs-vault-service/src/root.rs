@@ -104,6 +104,7 @@ impl ServedRoot {
                 flaws,
                 consent: Rc::new(NoManagement),
                 connection: ConnectionId::new(0),
+                peer: seen.clone(),
             },
             catalog,
             edge: SpecEdge::standard(settings),

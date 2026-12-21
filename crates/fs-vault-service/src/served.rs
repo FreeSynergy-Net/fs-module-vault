@@ -26,6 +26,7 @@ use crate::field::{InputSink, RotateSink};
 use crate::flaw::Flaws;
 use crate::lease_source::{EndsAt, OneUse};
 use crate::life::PermitLife;
+use crate::program_file::ProgramFile;
 
 /// Pattern: Parameter Object - what an introduced access shares with the root that made it.
 #[derive(Clone)]
@@ -42,6 +43,9 @@ pub struct Shared {
     pub consent: Rc<dyn Consent>,
     /// This connection, as the service's own accept numbered it (never said by a client).
     pub connection: ConnectionId,
+    /// The program file hygiene saw on the other end (the decline limit counts per program too, so a program that introduces itself
+    /// under another door name does not start again).
+    pub peer: Option<ProgramFile>,
 }
 
 /// Pattern: Proxy (Capability) - one access, for one resolved kind.
@@ -99,6 +103,7 @@ impl ServedAccess {
                 label: meta.label,
                 door,
                 connection: self.shared.connection,
+                peer: self.shared.peer.clone(),
                 asker: self
                     .access
                     .name()

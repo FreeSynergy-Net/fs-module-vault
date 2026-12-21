@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -16,6 +16,7 @@ use fs_vault::{AccessName, At, Challenge, Ledger, PresenceProof, Proved, Spent, 
 
 use crate::consent::{Consent, Issuer, ManagementAbsent, Wanted};
 use crate::harden::Hardened;
+use crate::program_file::ProgramFile;
 
 /// The numbers of the consent: data of the permit profile, with these defaults until the profile store hands them in (card).
 ///
@@ -123,7 +124,14 @@ impl Drop for Release {
     }
 }
 
-/// How often a door was declined, and when last.
+/// Whom the decline limit counts: a door, and the program file behind the connection (either one reaching the limit stops the asking).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Who {
+    Door(AccessName),
+    Program(ProgramFile),
+}
+
+/// How often one of them was declined, and when last.
 #[derive(Clone, Copy, Debug)]
 struct Declines {
     count: u32,
@@ -139,7 +147,7 @@ pub struct FreshProof {
     clock: Rc<dyn StampClock>,
     limits: ConsentLimits,
     open: Arc<OpenPrompt>,
-    declines: RefCell<HashMap<AccessName, Declines>>,
+    declines: RefCell<HashMap<Who, Declines>>,
 }
 
 impl FreshProof {
@@ -183,30 +191,36 @@ impl FreshProof {
         At::from_millis(self.clock.now().millis())
     }
 
-    /// Has this door been declined too often lately? After the cool-down it starts again.
-    fn declined_too_often(&self, door: &AccessName) -> bool {
+    /// Has this door, or the program behind it, been declined too often lately? After the cool-down it starts again.
+    fn declined_too_often(&self, who: &[Who]) -> bool {
+        who.iter().any(|w| self.over_limit(w))
+    }
+
+    fn over_limit(&self, who: &Who) -> bool {
         let mut all = self.declines.borrow_mut();
-        let Some(d) = all.get(door).copied() else {
+        let Some(d) = all.get(who).copied() else {
             return false;
         };
         let cooled = self.now().millis().saturating_sub(d.last.millis())
             >= i64::try_from(self.limits.cooldown.as_millis()).unwrap_or(i64::MAX);
         if cooled {
-            all.remove(door);
+            all.remove(who);
             return false;
         }
         d.count >= self.limits.max_declines
     }
 
-    fn declined(&self, door: &AccessName) {
+    fn declined(&self, who: &[Who]) {
         let now = self.now();
         let mut all = self.declines.borrow_mut();
-        let d = all.entry(door.clone()).or_insert(Declines {
-            count: 0,
-            last: now,
-        });
-        d.count = d.count.saturating_add(1);
-        d.last = now;
+        for w in who {
+            let d = all.entry(w.clone()).or_insert(Declines {
+                count: 0,
+                last: now,
+            });
+            d.count = d.count.saturating_add(1);
+            d.last = now;
+        }
     }
 
     /// Ask the person on a thread of its own and wait for the answer or for the end of the wait; never blocks the caller's thread.
@@ -216,9 +230,14 @@ impl FreshProof {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let timer_tx = tx.clone();
         let deadline = Instant::now() + self.limits.wait.saturating_add(self.limits.grace);
+        let done = Arc::new(AtomicBool::new(false));
+        let timer_done = done.clone();
         let timer = std::thread::spawn(move || {
-            // Park again after a wake that came too early (a park may wake for no reason).
+            // Park again after a wake that came too early (a park may wake for no reason), but not once the prompt has answered.
             loop {
+                if timer_done.load(Ordering::SeqCst) {
+                    return;
+                }
                 let left = deadline.saturating_duration_since(Instant::now());
                 if left.is_zero() {
                     break;
@@ -236,6 +255,7 @@ impl FreshProof {
             let _release = release;
             let answer = ask(proof.as_ref(), &asked);
             let _ = tx.send(Outcome::Answered(answer));
+            done.store(true, Ordering::SeqCst);
             timer.thread().unpark();
         });
         let outcome = rx.recv().await.unwrap_or(Outcome::TimedOut);
@@ -250,8 +270,10 @@ impl FreshProof {
 #[async_trait(?Send)]
 impl Consent for FreshProof {
     async fn require(&self, wanted: Wanted) -> Result<Spent, VaultDenied> {
-        let asker = wanted.asker.clone();
-        if self.declined_too_often(&asker) {
+        let who: Vec<Who> = std::iter::once(Who::Door(wanted.asker.clone()))
+            .chain(wanted.peer.clone().map(Who::Program))
+            .collect();
+        if self.declined_too_often(&who) {
             return Err(VaultDenied::no_access());
         }
         let challenge = self.issuer.issue(wanted, self.now(), self.limits.wait);
@@ -269,7 +291,7 @@ impl Consent for FreshProof {
             .tell_proof(self.proof.kind(), &challenge, proved.is_some())
             .await;
         if proved.is_none() {
-            self.declined(&asker);
+            self.declined(&who);
         }
         told.map_err(|_| VaultDenied::no_access())?;
         self.ledger
