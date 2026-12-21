@@ -204,6 +204,8 @@ fn a_label_that_could_rewrite_the_sentence_is_not_shown() {
         say_with_label("x\u{13430}y").is_none(),
         "egyptian format control"
     );
+    assert!(say_with_label("x\u{0378}y").is_none(), "unassigned");
+    assert!(say_with_label("x\u{E000}y").is_none(), "private use");
     assert!(say_with_label(&"a".repeat(65)).is_none(), "too long");
     assert!(say_with_label(&"a".repeat(64)).is_some());
 }

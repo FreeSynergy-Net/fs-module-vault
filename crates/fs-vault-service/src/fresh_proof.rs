@@ -37,7 +37,23 @@ pub enum LimitsProblem {
     LifeNotAfterWait,
     /// A wait of nothing is no question.
     NoWait,
+    /// The wait is longer than the floor allows (a prompt may not stay open for ever).
+    WaitTooLong,
+    /// More declines than the floor allows (the limit would be no limit).
+    TooManyDeclines,
+    /// A cool-down shorter than the floor allows (the limit would be no limit).
+    CooldownTooShort,
+    /// The text is no TOML or a number is missing or malformed.
+    BadData,
 }
+
+/// Security floors in code: stricter yes, weaker never.
+const WAIT_CEILING: Duration = Duration::from_secs(300);
+const DECLINES_CEILING: u32 = 10;
+const COOLDOWN_FLOOR: Duration = Duration::from_secs(30);
+
+/// The shipped default numbers (`data/consent-limits.toml`).
+pub const LIMITS_SOURCE: &str = include_str!("../data/consent-limits.toml");
 
 impl ConsentLimits {
     /// The numbers: the prompt closes itself after `wait`; the service stops waiting `grace` later; a proof lives `life_millis` from the
@@ -55,6 +71,15 @@ impl ConsentLimits {
         if wait.is_zero() {
             return Err(LimitsProblem::NoWait);
         }
+        if wait > WAIT_CEILING {
+            return Err(LimitsProblem::WaitTooLong);
+        }
+        if max_declines > DECLINES_CEILING {
+            return Err(LimitsProblem::TooManyDeclines);
+        }
+        if cooldown < COOLDOWN_FLOOR {
+            return Err(LimitsProblem::CooldownTooShort);
+        }
         let total = wait.saturating_add(grace);
         if i128::from(life_millis) <= i128::try_from(total.as_millis()).unwrap_or(i128::MAX) {
             return Err(LimitsProblem::LifeNotAfterWait);
@@ -68,20 +93,36 @@ impl ConsentLimits {
         })
     }
 
-    /// The default numbers.
+    /// The numbers a TOML text names (the shipped default, or the text of a permit profile).
+    ///
+    /// # Errors
+    /// [`LimitsProblem`].
+    pub fn parse(text: &str) -> Result<Self, LimitsProblem> {
+        let table: toml::Table = text.parse().map_err(|_| LimitsProblem::BadData)?;
+        let number = |key: &str| {
+            table
+                .get(key)
+                .and_then(toml::Value::as_integer)
+                .and_then(|n| u64::try_from(n).ok())
+                .ok_or(LimitsProblem::BadData)
+        };
+        Self::new(
+            i64::try_from(number("life-seconds")?.saturating_mul(1_000))
+                .map_err(|_| LimitsProblem::BadData)?,
+            Duration::from_secs(number("wait-seconds")?),
+            Duration::from_secs(number("grace-seconds")?),
+            u32::try_from(number("max-declines")?).map_err(|_| LimitsProblem::BadData)?,
+            Duration::from_secs(number("cooldown-seconds")?),
+        )
+    }
+
+    /// The shipped default (`data/consent-limits.toml`).
     ///
     /// # Panics
-    /// Never: the fixed numbers are valid.
+    /// Never: the shipped file is checked by a test.
     #[must_use]
     pub fn standard() -> Self {
-        Self::new(
-            180_000,
-            Duration::from_secs(60),
-            Duration::from_secs(5),
-            3,
-            Duration::from_secs(300),
-        )
-        .expect("the default numbers are valid")
+        Self::parse(LIMITS_SOURCE).expect("the shipped consent limits are well formed")
     }
 }
 

@@ -1,0 +1,8 @@
+# The numbers of the consent (shipped default; the permit profile replaces them once the profile store can be read).
+# The security floors are in code: a profile may be stricter, never weaker (wait at most 300 s, at most 10 declines, cool-down at least 30 s).
+# A proof lives from the moment the question was asked; it must outlast the wait plus the grace.
+life-seconds = 180
+wait-seconds = 60
+grace-seconds = 5
+max-declines = 3
+cooldown-seconds = 300

@@ -259,3 +259,51 @@ fn the_decline_count_also_belongs_to_the_program_so_another_door_name_does_not_s
     );
     assert_eq!(person.times_asked(), 3);
 }
+
+#[test]
+fn the_shipped_numbers_are_data_and_the_floors_hold_for_any_profile() {
+    let shipped = ConsentLimits::parse(fs_vault_service::fresh_proof::LIMITS_SOURCE).unwrap();
+    assert_eq!(shipped, ConsentLimits::standard());
+    let with = |key: &str, value: &str| {
+        fs_vault_service::fresh_proof::LIMITS_SOURCE
+            .lines()
+            .map(|l| {
+                if l.starts_with(key) {
+                    format!("{key} = {value}")
+                } else {
+                    l.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    // A profile may be stricter, never weaker than the floors in code.
+    assert_eq!(
+        ConsentLimits::parse(&with("wait-seconds", "301")),
+        Err(LimitsProblem::WaitTooLong)
+    );
+    assert_eq!(
+        ConsentLimits::parse(&with("max-declines", "11")),
+        Err(LimitsProblem::TooManyDeclines)
+    );
+    assert_eq!(
+        ConsentLimits::parse(&with("cooldown-seconds", "29")),
+        Err(LimitsProblem::CooldownTooShort)
+    );
+    assert_eq!(
+        ConsentLimits::parse(&with("life-seconds", "65")),
+        Err(LimitsProblem::LifeNotAfterWait)
+    );
+    assert!(
+        ConsentLimits::parse(&with("max-declines", "1")).is_ok(),
+        "stricter is fine"
+    );
+    assert_eq!(
+        ConsentLimits::parse("nonsense = = ="),
+        Err(LimitsProblem::BadData)
+    );
+    assert_eq!(
+        ConsentLimits::parse("life-seconds = 100"),
+        Err(LimitsProblem::BadData)
+    );
+}

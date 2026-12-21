@@ -48,7 +48,8 @@ impl TemplateWords {
 const SHOWN_LABEL_MAX_CHARS: usize = 64;
 
 /// Characters that change how a line is drawn or hide text: every format character by Unicode category (Cf: bidi marks and overrides,
-/// isolates, zero-width, soft hyphen, the whole tag block), the line and paragraph separators, the combining grapheme joiner (it is
+/// isolates, zero-width, soft hyphen, the whole tag block), the line and paragraph separators, characters this Unicode version does not
+/// know yet (a later version may make one a format character) and private-use characters, the combining grapheme joiner (it is
 /// invisible), and the quote marks a template uses to fence the label.
 fn spoofs(c: char) -> bool {
     matches!(
