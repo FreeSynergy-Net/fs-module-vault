@@ -10,6 +10,8 @@ pub mod catalog;
 pub mod consent;
 pub mod consent_limits;
 pub mod errors;
+pub mod facts;
+pub mod facts_look;
 #[cfg(any(test, feature = "testing"))]
 pub mod fakes;
 pub mod field;
@@ -33,6 +35,8 @@ pub use consent::{
     Wanted,
 };
 pub use errors::RpcCode;
+pub use facts::{FactRow, Facts, Part};
+pub use facts_look::FactsLook;
 pub use flaw::{Flaws, ServeFlaw};
 pub use harden::{HardenError, Hardened, harden_process, is_hardened};
 #[cfg(any(test, feature = "testing"))]
