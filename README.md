@@ -7,14 +7,6 @@ and device, values handed out only to doors the person agreed to for that entry 
 
 **Release note: working version, only lightly tested, may change; no border between programs of one OS user.** Do not put real passwords in it yet.
 
-**Status: first slices (TS-2a, TS-2b), not for end users.** This repository so far holds the crate `fs-vault`, the core without OS dependency and
-without capnp: the entry state table (`EntryState`), the policy (`Spec`), `EntryRepository` over an encrypted fs-objects v5 file
-(`V5Entries`), the key source trait (`RootKeySource`, `open_or_init`) and the fail-closed audit log (`AuditLog`). The crate `fs-vault-keyring` (TS-2b) holds `OsKeyring`, the `RootKeySource` over the keyring of the system via keyring-core
-(Linux: Secret Service via zbus, pure Rust; Windows: Credential Manager, DPAPI per Windows user; macOS is not in stage 1). The service on
-fs-rpc (`fs-vault-service`) follows in a later slice. See `DESIGN.md`.
+**Status: pre-release, not for end users.** Nothing is tagged, packaged or served yet; the service binary cannot open a vault yet (see `CHECKLIST.md`). The workspace holds `fs-vault` (core: entry state, policy, doors, sealed repository, audit), `fs-vault-envelope` (the one envelope of a value, age v1), `fs-vault-keyring` (the ways to open the vault's own identity: passphrase by default, OS keyring selectable) and `fs-vault-service` (the wire service on fs-rpc, hygiene of the peer program file, process hardening). Management and consent will ask for a fresh proof (vault password, later the OS login) every time; until that is built the same-user limit above stands. See `DESIGN.md`.
 
 Parts built with the help of Claude (Anthropic).
-
-Auf Deutsch: Das Crate `fs-vault-keyring` (TS-2b) liefert `OsKeyring`, die `RootKeySource` über den Schlüsselbund des Systems (keyring-core;
-Linux: Secret Service, Windows: Credential Manager je Windows-Benutzer; macOS nicht in Stufe 1). Ein geschlossener oder nicht erreichbarer
-Schlüsselbund ist immer ein Fehler, nie „kein Schlüssel“. Die Datei gegen einen echten Secret Service ist noch nicht belegt (siehe `DESIGN.md`).
