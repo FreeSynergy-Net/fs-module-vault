@@ -128,6 +128,33 @@ impl ValueSeal {
         Ok(Self::new(identity))
     }
 
+    /// The way and the SEALED identity stored in the file (what a proof of the password checks against), or `None` when the file has
+    /// none yet. Never the opened identity.
+    ///
+    /// # Errors
+    /// `Store` (no detail from the engine beyond its text).
+    pub(crate) async fn stored(
+        store: &Store,
+    ) -> Result<Option<(String, SealedIdentity)>, OpenError> {
+        let bad = |e: &dyn fmt::Display| OpenError::Store(e.to_string());
+        let rows = store
+            .read()
+            .await
+            .query(
+                "SELECT way, sealed FROM vault_identity WHERE slot = ?",
+                vec![text(SLOT)],
+            )
+            .await
+            .map_err(|e| bad(&e))?;
+        let Some(r) = rows.first() else {
+            return Ok(None);
+        };
+        let way = get_text(r, 0).map_err(|e| bad(&e))?;
+        let bytes = hex::decode(&get_text(r, 1).map_err(|e| bad(&e))?)
+            .ok_or_else(|| OpenError::Store("damaged identity".into()))?;
+        Ok(Some((way, SealedIdentity::from_bytes(bytes))))
+    }
+
     /// Seal the same identity again under another way and replace the row: the values stay readable, only the way to
     /// open them changes.
     ///

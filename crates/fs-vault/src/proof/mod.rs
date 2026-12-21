@@ -6,7 +6,9 @@
 mod challenge;
 mod kind;
 mod ledger;
+mod passphrase;
 
 pub use challenge::{At, Challenge, ChallengeId, ConnectionId, Verb};
 pub use kind::{PresenceProof, ProofKind};
 pub use ledger::{Ledger, LedgerFlaw, ProofRefusal, Proved, ask};
+pub use passphrase::{NoPasswordProof, PassphraseProof};
