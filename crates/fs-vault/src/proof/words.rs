@@ -43,13 +43,52 @@ impl TemplateWords {
     }
 }
 
+/// The longest label a prompt shows (a longer one could push the door name out of sight).
+const SHOWN_LABEL_MAX_CHARS: usize = 64;
+
+/// Characters that change how a line is drawn or hide text: format characters (Cf: bidi marks and overrides, isolates, zero-width,
+/// soft hyphen, tag-like marks) and the quote marks a template uses to fence the label.
+fn spoofs(c: char) -> bool {
+    matches!(
+        c,
+        '"' | '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{00AB}' | '\u{00BB}'
+            | '\u{00AD}' | '\u{061C}' | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{2028}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}'
+    )
+}
+
+/// The label as a prompt may show it: short, and with nothing that rewrites the sentence around it. A label that is not fit to be
+/// shown is no label here, so the action is not asked (fail closed).
+fn shown(label: &str) -> Option<&str> {
+    (label.chars().count() <= SHOWN_LABEL_MAX_CHARS && !label.chars().any(spoofs)).then_some(label)
+}
+
 impl ChallengeWords for TemplateWords {
     fn say(&self, challenge: &Challenge) -> Option<ConfirmLine> {
-        let t = self.templates.get(&challenge.verb)?;
-        // The door name and the label are values from the vault (checked, no control character): the line check still runs on the whole.
-        ConfirmLine::new(
-            t.replace(ENTRY, challenge.label.as_str())
-                .replace(DOOR, &challenge.door.to_string()),
-        )
+        let template = self.templates.get(&challenge.verb)?;
+        let label = shown(challenge.label.as_str())?;
+        let door = challenge.door.to_string();
+        // ONE pass over the template: what is put in is never looked at again, so a label that reads `{door}` stays a label.
+        let mut out = String::with_capacity(template.len() + label.len() + door.len());
+        let mut rest = template.as_str();
+        while let Some(at) = rest.find('{') {
+            out.push_str(&rest[..at]);
+            rest = &rest[at..];
+            if let Some(tail) = rest.strip_prefix(ENTRY) {
+                out.push_str(label);
+                rest = tail;
+            } else if let Some(tail) = rest.strip_prefix(DOOR) {
+                out.push_str(&door);
+                rest = tail;
+            } else {
+                out.push('{');
+                rest = &rest[1..];
+            }
+        }
+        out.push_str(rest);
+        ConfirmLine::new(out)
     }
 }

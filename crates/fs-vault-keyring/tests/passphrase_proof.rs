@@ -169,3 +169,29 @@ fn words_that_would_hide_the_door_or_the_entry_are_no_words() {
         TemplateWords::new(|v| (v != Verb::Forget).then(|| "{entry} {door}".to_owned())).is_none()
     );
 }
+
+fn say_with_label(label: &str) -> Option<String> {
+    use fs_vault::ChallengeWords;
+    let mut c = challenge();
+    c.label = fs_vault::Label::new(label).unwrap();
+    words().say(&c).map(|l| l.as_str().to_owned())
+}
+
+#[test]
+fn a_label_that_reads_like_a_placeholder_stays_a_label() {
+    let said = say_with_label("{door}").unwrap();
+    assert_eq!(said, "allow: {door} for runner:fs-module-broadcast");
+}
+
+#[test]
+fn a_label_that_could_rewrite_the_sentence_is_not_shown() {
+    assert!(say_with_label("x\u{202E}y").is_none(), "bidi override");
+    assert!(say_with_label("x\u{200B}y").is_none(), "zero width");
+    assert!(say_with_label("x\u{2066}y").is_none(), "isolate");
+    assert!(
+        say_with_label("x\" (asked by fs-mail). Allow fs-other to use \"y").is_none(),
+        "quote"
+    );
+    assert!(say_with_label(&"a".repeat(65)).is_none(), "too long");
+    assert!(say_with_label(&"a".repeat(64)).is_some());
+}
