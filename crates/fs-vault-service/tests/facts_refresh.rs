@@ -10,6 +10,7 @@ use std::time::Duration;
 use fs_kernel_interfaces::vault::{AccessKinds, VaultSettings};
 use fs_vault_service::{
     CatalogLook, FactRow, Facts, FactsProblem, Part, RefreshTime, RefreshedLook, keep_fresh,
+    read_facts_within,
 };
 
 fn package(name: &str) -> Facts {
@@ -46,7 +47,10 @@ fn a_replaced_look_forgets_the_old_package_and_knows_the_new_one() {
 #[test]
 fn the_time_is_held_between_its_floors() {
     assert_eq!(RefreshTime::seconds(0).every(), Duration::from_secs(5));
-    assert_eq!(RefreshTime::seconds(10_000).every(), Duration::from_secs(3600));
+    assert_eq!(
+        RefreshTime::seconds(10_000).every(),
+        Duration::from_secs(3600)
+    );
     assert_eq!(RefreshTime::seconds(60).every(), Duration::from_secs(60));
     assert!(RefreshTime::parse("facts-refresh-seconds = \"x\"").is_err());
     assert!(RefreshTime::parse("not toml =").is_err());
@@ -77,6 +81,7 @@ async fn a_reading_that_fails_declares_nothing_and_the_next_good_one_restores() 
             tokio::task::spawn_local(keep_fresh(
                 Rc::clone(&look),
                 Duration::from_millis(5),
+                Duration::from_millis(5),
                 move || {
                     s.set(s.get() + 1);
                     let n = s.get();
@@ -101,4 +106,22 @@ async fn a_reading_that_fails_declares_nothing_and_the_next_good_one_restores() 
             assert!(!declared(&look, "fs-module-a"));
         })
         .await;
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "current_thread")]
+async fn a_catalog_that_accepts_and_never_answers_is_too_slow_not_a_hang() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("silent.sock");
+    let listener = tokio::net::UnixListener::bind(&path).expect("bind");
+    let silent = tokio::spawn(async move {
+        let held = listener.accept().await; // accepts, never answers
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        drop(held);
+    });
+    let got = tokio::task::LocalSet::new()
+        .run_until(read_facts_within(&path, Duration::from_millis(200)))
+        .await;
+    silent.abort();
+    assert_eq!(got.err(), Some(FactsProblem::TooSlow));
 }

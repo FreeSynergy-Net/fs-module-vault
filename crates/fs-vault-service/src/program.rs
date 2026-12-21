@@ -24,8 +24,8 @@ use fs_vault_pinentry::{PinentryAsk, PinentryPath};
 use crate::catalog::CatalogLook;
 use crate::consent::ConsentLimits;
 use crate::facts::Facts;
+use crate::facts_read::read_facts_within;
 use crate::facts_refresh::{RefreshTime, RefreshedLook, keep_fresh};
-use crate::facts_read::read_facts_from;
 use crate::prompt_texts;
 use crate::start::{Composition, ManagementKit, VaultFile, open_connections};
 use crate::wire::run_service;
@@ -140,18 +140,21 @@ async fn catalog_look() -> Rc<dyn CatalogLook> {
     let Some(socket) = fs_rpc::default_socket(CATALOG_MODULE) else {
         return Rc::new(RefreshedLook::new(Facts::none()));
     };
-    let first = read_facts_from(&socket).await.unwrap_or_else(|why| {
-        eprintln!("fs-vault-service: no facts: {}", why.code());
-        Facts::none()
-    });
-    let look = Rc::new(RefreshedLook::new(first));
     let every = RefreshTime::standard().every();
+    let first = read_facts_within(&socket, every)
+        .await
+        .unwrap_or_else(|why| {
+            eprintln!("fs-vault-service: no facts: {}", why.code());
+            Facts::none()
+        });
+    let look = Rc::new(RefreshedLook::new(first));
     tokio::task::spawn_local(keep_fresh(
         Rc::clone(&look),
         every,
+        RefreshTime::retry(),
         move || {
             let socket = socket.clone();
-            async move { read_facts_from(&socket).await }
+            async move { read_facts_within(&socket, every).await }
         },
         |code| eprintln!("fs-vault-service: no facts: {code}"),
     ));

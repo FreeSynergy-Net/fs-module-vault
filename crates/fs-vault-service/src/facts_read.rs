@@ -28,6 +28,8 @@ pub enum FactsProblem {
     Refused,
     /// The answer is over a border or is not shaped as the form says.
     BadAnswer,
+    /// The service did not answer within the time given (a hanging catalog is no source of facts).
+    TooSlow,
 }
 
 impl FactsProblem {
@@ -38,6 +40,7 @@ impl FactsProblem {
             Self::NoService => "catalog-not-running",
             Self::Refused => "catalog-refused",
             Self::BadAnswer => "catalog-bad-answer",
+            Self::TooSlow => "catalog-too-slow",
         }
     }
 }
@@ -143,4 +146,18 @@ pub async fn read_facts_from(socket: &Path) -> Result<Facts, FactsProblem> {
         .await
         .map_err(|_| FactsProblem::NoService)?;
     read_facts(&connection.client).await
+}
+
+/// As [`read_facts_from`], but the WHOLE reading (connect and every page) must end within `limit`; a service that accepts the
+/// connection and never answers gives [`FactsProblem::TooSlow`], which counts as a failed reading (no facts).
+///
+/// # Errors
+/// [`FactsProblem::TooSlow`] after `limit`; else as [`read_facts_from`].
+pub async fn read_facts_within(
+    socket: &Path,
+    limit: std::time::Duration,
+) -> Result<Facts, FactsProblem> {
+    tokio::time::timeout(limit, read_facts_from(socket))
+        .await
+        .unwrap_or(Err(FactsProblem::TooSlow))
 }

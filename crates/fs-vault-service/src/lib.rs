@@ -12,8 +12,8 @@ pub mod consent_limits;
 pub mod errors;
 pub mod facts;
 pub mod facts_look;
-pub mod facts_refresh;
 pub mod facts_read;
+pub mod facts_refresh;
 #[cfg(any(test, feature = "testing"))]
 pub mod fakes;
 pub mod field;
@@ -39,8 +39,8 @@ pub use consent::{
 pub use errors::RpcCode;
 pub use facts::{FactRow, Facts, Part};
 pub use facts_look::FactsLook;
+pub use facts_read::{FactsProblem, read_facts, read_facts_from, read_facts_within};
 pub use facts_refresh::{RefreshProblem, RefreshTime, RefreshedLook, keep_fresh};
-pub use facts_read::{FactsProblem, read_facts, read_facts_from};
 pub use flaw::{Flaws, ServeFlaw};
 pub use harden::{HardenError, Hardened, harden_process, is_hardened};
 #[cfg(any(test, feature = "testing"))]

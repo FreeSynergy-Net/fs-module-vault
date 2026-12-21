@@ -22,6 +22,8 @@ pub const REFRESH_SOURCE: &str = include_str!("../data/facts-refresh.toml");
 /// Floors in code: stricter (shorter) down to the floor, weaker (longer) up to the ceiling, never beyond.
 const FLOOR_SECONDS: u64 = 5;
 const CEILING_SECONDS: u64 = 3600;
+/// Used only when the shipped file is broken (a test reads it): the short default, never the weakest value.
+const DEFAULT_SECONDS: u64 = 60;
 
 /// Pattern: Value Object - the time between two readings of the facts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,13 +67,19 @@ impl RefreshTime {
             .ok_or(RefreshProblem::Seconds)
     }
 
+    /// How soon to read again after a FAILED reading (availability only: the floor).
+    #[must_use]
+    pub const fn retry() -> Duration {
+        Duration::from_secs(FLOOR_SECONDS)
+    }
+
     /// The shipped default.
     ///
     /// # Panics
     /// Never, for the shipped file (a test reads it).
     #[must_use]
     pub fn standard() -> Self {
-        Self::parse(REFRESH_SOURCE).unwrap_or_else(|_| Self::seconds(CEILING_SECONDS))
+        Self::parse(REFRESH_SOURCE).unwrap_or_else(|_| Self::seconds(DEFAULT_SECONDS))
     }
 }
 
@@ -102,25 +110,32 @@ impl CatalogLook for RefreshedLook {
     }
 }
 
-/// Read again every `every`, for ever: a good reading replaces the facts, a failed one replaces them with NONE and its reason word
+/// Read again every `every` (after a failed reading already after `retry`), for ever. The reader must end by itself within a time (see
+/// `read_facts_within`): a good reading replaces the facts, a failed one replaces them with NONE and its reason word
 /// goes to `log` (never a value). Runs on the service's `LocalSet`.
 pub async fn keep_fresh<R, Fut>(
     look: Rc<RefreshedLook>,
     every: Duration,
+    retry: Duration,
     read: R,
     log: impl Fn(&'static str),
 ) where
     R: Fn() -> Fut,
     Fut: Future<Output = Result<Facts, FactsProblem>>,
 {
+    let mut wait = every;
     loop {
-        tokio::time::sleep(every).await;
-        match read().await {
-            Ok(facts) => look.replace(facts),
+        tokio::time::sleep(wait).await;
+        wait = match read().await {
+            Ok(facts) => {
+                look.replace(facts);
+                every
+            }
             Err(why) => {
                 look.replace(Facts::none());
                 log(why.code());
+                retry
             }
-        }
+        };
     }
 }
