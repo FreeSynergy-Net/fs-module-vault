@@ -23,6 +23,7 @@ pub mod harden;
 pub mod hygiene;
 pub mod lease_source;
 pub mod life;
+pub mod new_password;
 pub mod program;
 pub mod program_file;
 pub mod prompt_texts;
