@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use fs_vault_envelope::{Ask, Purpose};
-use fs_vault_pinentry::{PinentryAsk, PinentryPath};
+use fs_vault_pinentry::{PinentryAsk, PinentryPath, test_texts};
 
 /// A pinentry that answers every command with OK and, at GETPIN, either gives `reply` or says the person cancelled.
 fn fake(dir: &Path, getpin: &str) -> PinentryPath {
@@ -23,7 +23,10 @@ fn fake(dir: &Path, getpin: &str) -> PinentryPath {
 #[test]
 fn the_typed_text_is_the_passphrase() {
     let dir = tempfile::tempdir().unwrap();
-    let ask = PinentryAsk::new(fake(dir.path(), "echo 'D vault-pass-1'; echo OK"));
+    let ask = PinentryAsk::new(
+        fake(dir.path(), "echo 'D vault-pass-1'; echo OK"),
+        test_texts(),
+    );
     let got = ask.passphrase(Purpose::Unseal).expect("a passphrase");
     assert_eq!(got.expose(), "vault-pass-1");
     assert_eq!(format!("{got:?}"), "Passphrase(<hidden>)");
@@ -32,13 +35,16 @@ fn the_typed_text_is_the_passphrase() {
 #[test]
 fn a_cancel_is_no_passphrase() {
     let dir = tempfile::tempdir().unwrap();
-    let ask = PinentryAsk::new(fake(dir.path(), "echo 'ERR 83886179 Operation cancelled'"));
+    let ask = PinentryAsk::new(
+        fake(dir.path(), "echo 'ERR 83886179 Operation cancelled'"),
+        test_texts(),
+    );
     assert!(ask.passphrase(Purpose::Unseal).is_none());
 }
 
 #[test]
 fn an_empty_text_is_no_passphrase() {
     let dir = tempfile::tempdir().unwrap();
-    let ask = PinentryAsk::new(fake(dir.path(), "echo 'D '; echo OK"));
+    let ask = PinentryAsk::new(fake(dir.path(), "echo 'D '; echo OK"), test_texts());
     assert!(ask.passphrase(Purpose::Unseal).is_none());
 }

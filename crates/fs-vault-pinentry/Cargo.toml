@@ -9,6 +9,10 @@ license.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+# The words for tests (never shipped).
+testing = []
+
 [dependencies]
 fs-vault-envelope = { path = "../fs-vault-envelope" }
 # The standard prompt of GnuPG over the Assuan protocol (str4d/pinentry-rs, same author as age): no own protocol code.
@@ -17,3 +21,4 @@ secrecy = "0.10"
 
 [dev-dependencies]
 tempfile = "3"
+fs-vault-pinentry = { path = ".", features = ["testing"] }

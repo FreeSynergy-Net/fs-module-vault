@@ -1382,6 +1382,7 @@ name = "fs-vault-pinentry"
 version = "0.0.1"
 dependencies = [
  "fs-vault-envelope",
+ "fs-vault-pinentry",
  "pinentry",
  "secrecy",
  "tempfile",

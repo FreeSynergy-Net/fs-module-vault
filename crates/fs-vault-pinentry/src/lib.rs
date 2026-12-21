@@ -10,6 +10,10 @@
 
 mod ask;
 mod path;
+mod texts;
 
 pub use ask::PinentryAsk;
 pub use path::{DEFAULT_PINENTRY, PinentryPath};
+#[cfg(any(test, feature = "testing"))]
+pub use texts::test_texts;
+pub use texts::{PromptLine, PromptTexts};

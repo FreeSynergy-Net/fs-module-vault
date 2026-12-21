@@ -7,37 +7,36 @@ use pinentry::PassphraseInput;
 use secrecy::ExposeSecret;
 
 use crate::path::PinentryPath;
+use crate::texts::PromptTexts;
 
 /// Pattern: Adapter – asks the person through pinentry. `None` when the person cancels, types nothing, or no prompt can be started.
 #[derive(Clone, Debug)]
 pub struct PinentryAsk {
     program: PinentryPath,
+    texts: PromptTexts,
 }
 
 impl PinentryAsk {
-    /// Asks through the program at `program`.
+    /// Asks through the program at `program`, with the words of `texts` (resolved by the caller in the person's language).
     #[must_use]
-    pub fn new(program: PinentryPath) -> Self {
-        Self { program }
+    pub fn new(program: PinentryPath, texts: PromptTexts) -> Self {
+        Self { program, texts }
     }
 }
 
 impl Ask for PinentryAsk {
     fn passphrase(&self, purpose: Purpose) -> Option<Passphrase> {
+        let t = &self.texts;
         let (prompt, description) = match purpose {
-            Purpose::Seal => (
-                "New vault password",
-                "Choose the password that protects your vault.",
-            ),
-            Purpose::Unseal => (
-                "Vault password",
-                "Type your vault password to open the vault.",
-            ),
+            Purpose::Seal => (&t.seal_prompt, &t.seal_description),
+            Purpose::Unseal => (&t.unseal_prompt, &t.unseal_description),
         };
         let mut input = PassphraseInput::with_binary(self.program.as_path())?;
-        input.with_description(description).with_prompt(prompt);
+        input
+            .with_description(description.as_str())
+            .with_prompt(prompt.as_str());
         if purpose == Purpose::Seal {
-            input.with_confirmation("Repeat the password", "The two passwords differ.");
+            input.with_confirmation(t.seal_repeat.as_str(), t.seal_mismatch.as_str());
         }
         let typed = input.interact().ok()?;
         Passphrase::new(typed.expose_secret().to_string())
@@ -50,7 +49,10 @@ mod tests {
 
     #[test]
     fn a_missing_program_is_no_passphrase_never_a_panic() {
-        let ask = PinentryAsk::new(PinentryPath::new("/nonexistent/pinentry").unwrap());
+        let ask = PinentryAsk::new(
+            PinentryPath::new("/nonexistent/pinentry").unwrap(),
+            crate::texts::test_texts(),
+        );
         assert!(ask.passphrase(Purpose::Unseal).is_none());
     }
 }
