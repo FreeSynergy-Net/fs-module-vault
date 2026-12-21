@@ -193,10 +193,9 @@ impl FreshProof {
             timer.thread().unpark();
         });
         let outcome = rx.recv().await.unwrap_or(Outcome::TimedOut);
-        if matches!(outcome, Outcome::TimedOut) {
-            // The place is free again at the end of the wait, even when the prompt thread is still stuck.
-            self.open.release(number);
-        }
+        // The place is free again as soon as the question is over: at the answer (the thread may still be ending, and the next question
+        // must not find it busy) or at the end of the wait, even when the prompt thread is still stuck.
+        self.open.release(number);
         outcome
     }
 }
