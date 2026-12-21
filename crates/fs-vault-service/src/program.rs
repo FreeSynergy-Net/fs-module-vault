@@ -11,6 +11,7 @@
 //! source `vault-facts` exists (`NoCatalogs`).
 
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use fs_rpc::ServerIdentity;
@@ -20,10 +21,17 @@ use fs_vault_envelope::Unsealer;
 use fs_vault_keyring::{OsKeyring, PassphraseUnsealer, RawProfile, UnsealProfile, Unsealers};
 use fs_vault_pinentry::{PinentryAsk, PinentryPath};
 
+use crate::catalog::CatalogLook;
 use crate::consent::ConsentLimits;
+use crate::facts::Facts;
+use crate::facts_look::FactsLook;
+use crate::facts_read::read_facts_from;
 use crate::prompt_texts;
-use crate::start::{ManagementKit, VaultFile, open_connections};
+use crate::start::{Composition, ManagementKit, VaultFile, open_connections};
 use crate::wire::run_service;
+
+/// The module that carries what the packages declare (its socket is `default_socket`).
+const CATALOG_MODULE: &str = "catalog";
 
 /// The environment variable in which the starter names the person (interim, see the module doc).
 pub const PERSON_VARIABLE: &str = "FS_PERSON_IRI";
@@ -107,9 +115,35 @@ pub fn serve() -> Result<(), NotStarted> {
             .map_err(|_| std::io::Error::other("no-unseal-way"))?;
         let source = OsKeyring::new().map_err(|_| std::io::Error::other("no-key-store"))?;
         let management = management(&profile, unsealer, &ask);
-        open_connections(&file, me, &account, &source, unsealer, &ask, management).await
+        let catalog = catalog_look().await;
+        open_connections(
+            &file,
+            me,
+            &account,
+            &source,
+            unsealer,
+            &ask,
+            Composition {
+                management,
+                catalog,
+            },
+        )
+        .await
     })
     .map_err(|e| NotStarted::Failed(known_code(&e.to_string())))
+}
+
+/// What the installed packages declare, read ONCE at start from the running catalog module (all pages). No catalog module running, or
+/// anything wrong with its answer: no facts, so every introduction is refused (the reason word goes to stderr).
+async fn catalog_look() -> Rc<dyn CatalogLook> {
+    let facts = match fs_rpc::default_socket(CATALOG_MODULE) {
+        None => Facts::none(),
+        Some(socket) => read_facts_from(&socket).await.unwrap_or_else(|why| {
+            eprintln!("fs-vault-service: no facts: {}", why.code());
+            Facts::none()
+        }),
+    };
+    Rc::new(FactsLook::new(facts))
 }
 
 /// Management (consent and changes) for the way that is active: only a way that proves KNOWLEDGE can check a typed password, so the

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use fs_kernel_interfaces::vault::{SystemClock, VaultSettings};
+use fs_kernel_interfaces::vault::SystemClock;
 use fs_objects::v5::Clock;
 use fs_types::PersonRef;
 use fs_vault::start_lock::DEFAULT_WAIT;
@@ -23,7 +23,7 @@ use fs_vault::{
 };
 use fs_vault_envelope::{Ask, Unsealer};
 
-use crate::catalog::{NoCatalogs, ReaderLook};
+use crate::catalog::CatalogLook;
 use crate::consent::{Consent, ConsentLimits, ManagementAbsent, NoManagement};
 use crate::flaw::Flaws;
 use crate::fresh_proof::FreshProof;
@@ -70,6 +70,16 @@ impl VaultFile {
     pub fn may_create(&self) -> bool {
         self.is_default
     }
+}
+
+/// What a running service is composed of beside the vault file: management (consent and changes) and the look into what the packages declare.
+///
+/// Pattern: Parameter Object.
+pub struct Composition {
+    /// Management, or `None` (every consent and change verb is refused).
+    pub management: Option<ManagementKit>,
+    /// The vault's own look into what the installed packages declare (no facts refuse every introduction).
+    pub catalog: Rc<dyn CatalogLook>,
 }
 
 /// What management (consent and changes, B1) is made of: the way the vault is opened (it must prove knowledge: the passphrase way), the
@@ -123,7 +133,8 @@ impl Prepared {
 
 /// Open the vault file and make the factory of the connections of one running service.
 ///
-/// The service refuses every introduction until a source of the installed catalogs exists (`NoCatalogs`, CHECKLIST P6).
+/// `catalog` is the vault's own look into what the installed packages declare (`FactsLook` over the read form of the catalog module);
+/// with no facts every introduction is refused.
 ///
 /// # Errors
 /// A chosen file that is missing (never a new vault there); the vault did not open. The message is the reason CODE only, never the
@@ -135,8 +146,12 @@ pub async fn open_connections(
     source: &dyn RootKeySource,
     unsealer: &dyn Unsealer,
     ask: &dyn Ask,
-    management: Option<ManagementKit>,
+    composed: Composition,
 ) -> io::Result<Connections> {
+    let Composition {
+        management,
+        catalog,
+    } = composed;
     let create = if file.may_create() {
         Create::May
     } else {
@@ -175,7 +190,7 @@ pub async fn open_connections(
     };
     Ok(Connections::new(Wiring {
         core,
-        catalog: Rc::new(ReaderLook::standard(NoCatalogs, VaultSettings::standard())),
+        catalog,
         life: Rc::new(DataLife::standard()),
         clock: Rc::new(SystemClock),
         person,

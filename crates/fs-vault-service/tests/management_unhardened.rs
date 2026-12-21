@@ -2,6 +2,7 @@
 //!
 //! Pattern: Integration test over `open_connections` with the real passphrase way (floor work factor) and a scripted person.
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference};
@@ -10,7 +11,8 @@ use fs_vault::testing::MemoryKeySource;
 use fs_vault_keyring::kit::ScriptedAsk;
 use fs_vault_keyring::{PassphraseUnsealer, WorkFactor};
 use fs_vault_service::{
-    ConsentLimits, ManagementKit, VaultFile, is_hardened, open_connections, prompt_texts,
+    Composition, ConsentLimits, Facts, FactsLook, ManagementKit, VaultFile, is_hardened,
+    open_connections, prompt_texts,
 };
 
 fn me() -> PersonRef {
@@ -50,7 +52,10 @@ async fn management_exists_only_in_a_hardened_process_over_a_way_that_proves_kno
         &keys,
         &way,
         &ask,
-        Some(kit()),
+        Composition {
+            management: Some(kit()),
+            catalog: Rc::new(FactsLook::new(Facts::none())),
+        },
     )
     .await
     .unwrap();

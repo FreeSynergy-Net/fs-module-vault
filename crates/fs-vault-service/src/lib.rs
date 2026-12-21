@@ -12,6 +12,7 @@ pub mod consent_limits;
 pub mod errors;
 pub mod facts;
 pub mod facts_look;
+pub mod facts_read;
 #[cfg(any(test, feature = "testing"))]
 pub mod fakes;
 pub mod field;
@@ -37,6 +38,7 @@ pub use consent::{
 pub use errors::RpcCode;
 pub use facts::{FactRow, Facts, Part};
 pub use facts_look::FactsLook;
+pub use facts_read::{FactsProblem, read_facts, read_facts_from};
 pub use flaw::{Flaws, ServeFlaw};
 pub use harden::{HardenError, Hardened, harden_process, is_hardened};
 #[cfg(any(test, feature = "testing"))]
@@ -46,5 +48,5 @@ pub use life::{DataLife, LeaseLife, LifeProblem, PermitLife};
 pub use program_file::{ProgramFile, ProgramLayout};
 pub use root::{ServedRoot, SpecEdge, WireSpec};
 pub use served::ServedAccess;
-pub use start::{ManagementKit, VaultFile, open_connections};
+pub use start::{Composition, ManagementKit, VaultFile, open_connections};
 pub use wire::{Connections, WireRoot, Wiring, serve_until};

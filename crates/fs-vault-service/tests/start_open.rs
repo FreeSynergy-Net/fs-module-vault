@@ -7,7 +7,8 @@ use fs_types::{BasicValue, PersonArt, PersonRef, Reference};
 use fs_vault::KeyAccount;
 use fs_vault::testing::{MemoryKeySource, TestUnsealer};
 use fs_vault_envelope::NoPerson;
-use fs_vault_service::{VaultFile, open_connections};
+use fs_vault_service::{Composition, Facts, FactsLook, VaultFile, open_connections};
+use std::rc::Rc;
 
 fn me() -> PersonRef {
     PersonRef {
@@ -33,7 +34,10 @@ async fn a_chosen_place_without_a_file_is_refused_and_nothing_is_made() {
         &MemoryKeySource::new(),
         &TestUnsealer,
         &NoPerson,
-        None,
+        Composition {
+            management: None,
+            catalog: Rc::new(FactsLook::new(Facts::none())),
+        },
     )
     .await;
     let error = refused.err().expect("refused");
@@ -56,7 +60,10 @@ async fn the_default_place_makes_a_new_vault_and_a_chosen_place_opens_it_again()
         &keys,
         &TestUnsealer,
         &NoPerson,
-        None,
+        Composition {
+            management: None,
+            catalog: Rc::new(FactsLook::new(Facts::none())),
+        },
     )
     .await;
     assert!(first.is_ok(), "{:?}", first.err());
@@ -69,7 +76,10 @@ async fn the_default_place_makes_a_new_vault_and_a_chosen_place_opens_it_again()
         &keys,
         &TestUnsealer,
         &NoPerson,
-        None,
+        Composition {
+            management: None,
+            catalog: Rc::new(FactsLook::new(Facts::none())),
+        },
     )
     .await;
     assert!(again.is_ok(), "{:?}", again.err());

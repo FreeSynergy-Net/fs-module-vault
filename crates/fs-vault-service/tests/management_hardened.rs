@@ -2,6 +2,7 @@
 //!
 //! Pattern: Integration test over `open_connections` with the real passphrase way (floor work factor) and a scripted person.
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference};
@@ -11,8 +12,8 @@ use fs_vault_envelope::NoPerson;
 use fs_vault_keyring::kit::ScriptedAsk;
 use fs_vault_keyring::{PassphraseUnsealer, WorkFactor};
 use fs_vault_service::{
-    ConsentLimits, ManagementKit, VaultFile, harden_process, is_hardened, open_connections,
-    prompt_texts,
+    Composition, ConsentLimits, Facts, FactsLook, ManagementKit, VaultFile, harden_process,
+    is_hardened, open_connections, prompt_texts,
 };
 
 fn me() -> PersonRef {
@@ -51,7 +52,10 @@ async fn management_exists_over_a_way_that_proves_knowledge_and_not_over_one_tha
         &keys,
         &way,
         &ask,
-        Some(kit()),
+        Composition {
+            management: Some(kit()),
+            catalog: Rc::new(FactsLook::new(Facts::none())),
+        },
     )
     .await
     .unwrap();
@@ -85,10 +89,13 @@ async fn management_exists_over_a_way_that_proves_knowledge_and_not_over_one_tha
         &keys,
         &way,
         &NoPerson,
-        Some(ManagementKit {
-            unsealer: Arc::new(TestUnsealer),
-            ..kit()
-        }),
+        Composition {
+            management: Some(ManagementKit {
+                unsealer: Arc::new(TestUnsealer),
+                ..kit()
+            }),
+            catalog: Rc::new(FactsLook::new(Facts::none())),
+        },
     )
     .await
     .unwrap();
@@ -101,7 +108,10 @@ async fn management_exists_over_a_way_that_proves_knowledge_and_not_over_one_tha
         &keys,
         &way,
         &NoPerson,
-        None,
+        Composition {
+            management: None,
+            catalog: Rc::new(FactsLook::new(Facts::none())),
+        },
     )
     .await
     .unwrap();
