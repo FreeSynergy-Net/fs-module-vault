@@ -29,6 +29,9 @@ fs-trusted-path = { version = "0.9.1", registry = "freesynergy" }
 # The vault access contract: VaultRoot, VaultAccess, Lease, AccessKind (registry, as in fs-vault).
 fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy" }
 fs-types = { version = "0.1.15", registry = "freesynergy" }
+fs-vault-envelope = { path = "../fs-vault-envelope" }
+# The clock of the vault file and `Clock::system()`.
+fs-objects = { version = "0.3.0", registry = "freesynergy", features = ["v5"] }
 async-trait = "0.1"
 capnp = "0.27"
 capnp-rpc = "0.27"
@@ -47,5 +50,5 @@ fs-vault-service = { path = ".", features = ["testing"] }
 fs-vault = { path = "../fs-vault", features = ["testing"] }
 fs-kernel-interfaces = { version = "0.7.6", registry = "freesynergy", features = ["conformance"] }
 fs-kernel-decision = { version = "0.7.6", registry = "freesynergy" }
-fs-objects = { version = "0.3.0", registry = "freesynergy", features = ["v5"] }
 futures = "0.3"
+tempfile = "3"

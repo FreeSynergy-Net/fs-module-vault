@@ -1,0 +1,102 @@
+//! Starting the service: where the vault file is, and how the connection factory is made from an opened vault.
+//!
+//! Pattern: Factory (`open_connections` makes the per-connection factory of one opened vault) + Value Object (`VaultFile`: a place
+//! that knows whether it is the default one). Nothing is read from the system here: the unseal way, the key source, the way to
+//! ask the person and the person are handed in, so the binary composes them and the tests use fakes.
+//!
+//! Security (advisor 2, 21.12.2026): the location of the vault file is a human-only setting. A file that is missing at a place
+//! that is NOT the default is REFUSED with its reason; a new vault is never made silently there, or a program of the same OS
+//! user could move the vault and make the person type secrets into an empty one.
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use fs_kernel_interfaces::vault::{SystemClock, VaultSettings};
+use fs_objects::v5::Clock;
+use fs_types::PersonRef;
+use fs_vault::{KeyAccount, RootKeySource, VaultCore, open_or_init};
+use fs_vault_envelope::{Ask, Unsealer};
+
+use crate::catalog::{NoCatalogs, ReaderLook};
+use crate::flaw::Flaws;
+use crate::hygiene::SystemHygiene;
+use crate::life::DataLife;
+use crate::wire::{Connections, Wiring};
+
+/// Where the vault file is.
+///
+/// Pattern: Value Object (parse, don't validate) - the default place (a new vault may be made there) or a chosen one (it must exist).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VaultFile {
+    path: PathBuf,
+    is_default: bool,
+}
+
+impl VaultFile {
+    /// The default place: a new vault may be made here.
+    #[must_use]
+    pub fn standard(path: impl Into<PathBuf>) -> Self {
+        Self {
+            path: path.into(),
+            is_default: true,
+        }
+    }
+
+    /// A place a person chose: the file must exist already.
+    #[must_use]
+    pub fn chosen(path: impl Into<PathBuf>) -> Self {
+        Self {
+            path: path.into(),
+            is_default: false,
+        }
+    }
+
+    /// The path.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Whether a missing file here is made new.
+    #[must_use]
+    pub fn may_create(&self) -> bool {
+        self.is_default
+    }
+}
+
+/// Open the vault file and make the factory of the connections of one running service.
+///
+/// The service refuses every introduction until a source of the installed catalogs exists (`NoCatalogs`, CHECKLIST P6).
+///
+/// # Errors
+/// A chosen file that is missing (never a new vault there); the vault did not open (the word of the reason, never a value).
+pub async fn open_connections(
+    file: &VaultFile,
+    person: PersonRef,
+    account: &KeyAccount,
+    source: &dyn RootKeySource,
+    unsealer: &dyn Unsealer,
+    ask: &dyn Ask,
+) -> io::Result<Connections> {
+    if !file.may_create() && !file.path().try_exists()? {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "the vault file is missing at the chosen place; no new vault is made there",
+        ));
+    }
+    let now = Clock::system().now();
+    let opened = open_or_init(file.path(), account, source, unsealer, ask, now)
+        .await
+        .map_err(|e| io::Error::other(format!("the vault did not open: {e:?}")))?;
+    let core = Rc::new(VaultCore::open(opened, person.clone(), Clock::system()));
+    Ok(Connections::new(Wiring {
+        core,
+        catalog: Rc::new(ReaderLook::standard(NoCatalogs, VaultSettings::standard())),
+        life: Rc::new(DataLife::standard()),
+        clock: Rc::new(SystemClock),
+        person,
+        hygiene: Rc::new(SystemHygiene::standard()),
+        flaws: Flaws::default(),
+    }))
+}

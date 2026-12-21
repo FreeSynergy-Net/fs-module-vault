@@ -1402,10 +1402,12 @@ dependencies = [
  "fs-trusted-path",
  "fs-types",
  "fs-vault",
+ "fs-vault-envelope",
  "fs-vault-service",
  "futures",
  "rustix 1.1.6",
  "serde_json",
+ "tempfile",
  "tokio",
  "toml 0.8.23",
 ]

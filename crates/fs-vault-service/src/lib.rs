@@ -19,6 +19,7 @@ pub mod life;
 pub mod program_file;
 pub mod root;
 pub mod served;
+pub mod start;
 pub mod wire;
 
 pub use catalog::{CatalogLook, CatalogSource, Declared, NoCatalogs, ReaderLook};
@@ -32,4 +33,5 @@ pub use life::{DataLife, LeaseLife, LifeProblem, PermitLife};
 pub use program_file::{ProgramFile, ProgramLayout};
 pub use root::{ServedRoot, SpecEdge, WireSpec};
 pub use served::ServedAccess;
+pub use start::{VaultFile, open_connections};
 pub use wire::{Connections, WireRoot, Wiring, serve_until};
