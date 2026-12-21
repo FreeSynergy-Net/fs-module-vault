@@ -8,6 +8,7 @@
 //! both in the file (M3a). The way and the person come in from outside: no stdin, environment or prompt in here.
 
 use std::fmt;
+use std::sync::Arc;
 
 use fs_objects::v5::Store;
 use fs_objects::v5::codec::{get_text, text};
@@ -166,17 +167,47 @@ impl ValueSeal {
         unsealer: &dyn Unsealer,
         ask: &dyn Ask,
     ) -> Result<(), OpenError> {
-        let bad = |e: &dyn fmt::Display| OpenError::Store(e.to_string());
         let sealed = run_off_runtime(|| unsealer.seal(&self.identity, ask))?;
+        self.replace_sealed(store, unsealer.key(), &sealed).await
+    }
+
+    /// Seal the identity under `unsealer` on a thread of its own and AWAIT the result (the way may prompt a person for minutes: the
+    /// runtime must keep serving meanwhile). The thread owns what it needs; nothing here blocks the caller's thread.
+    ///
+    /// # Errors
+    /// `Unseal` when the way refuses or the thread ends without an answer.
+    pub(crate) async fn seal_off_thread(
+        self: Arc<Self>,
+        unsealer: Arc<dyn Unsealer>,
+        ask: Arc<dyn Ask>,
+    ) -> Result<SealedIdentity, OpenError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        std::thread::spawn(move || {
+            let done = unsealer
+                .seal(&self.identity, ask.as_ref())
+                .map_err(OpenError::Unseal);
+            let _ = tx.send(done);
+        });
+        rx.await
+            .unwrap_or(Err(OpenError::Unseal(UnsealRefusal::Unavailable)))
+    }
+
+    /// Replace the stored sealed identity and its way in ONE transaction: a stop leaves the old row or the new one, never neither.
+    ///
+    /// # Errors
+    /// `Store`.
+    pub(crate) async fn replace_sealed(
+        &self,
+        store: &Store,
+        way: &str,
+        sealed: &SealedIdentity,
+    ) -> Result<(), OpenError> {
+        let bad = |e: &dyn fmt::Display| OpenError::Store(e.to_string());
         let c = store.begin().await.map_err(|e| bad(&e))?;
         let r = c
             .exec(
                 "UPDATE vault_identity SET way = ?, sealed = ? WHERE slot = ?",
-                vec![
-                    text(unsealer.key()),
-                    text(&hex::encode(sealed.as_bytes())),
-                    text(SLOT),
-                ],
+                vec![text(way), text(&hex::encode(sealed.as_bytes())), text(SLOT)],
             )
             .await
             .map(|_| ());

@@ -83,24 +83,26 @@ pub trait WayChanger {
 }
 
 /// Pattern: Decorator - the person's `Ask` held to the new-password rule: what is asked is only the NEW password (`Purpose::Seal`).
-struct CheckedNew<'a> {
-    inner: &'a dyn Ask,
+/// It OWNS what it needs (`Arc`s, a copy of the stored seal) because the sealing runs on a thread of its own, off the runtime (M2).
+struct CheckedNew {
+    inner: Arc<dyn Ask>,
     rule: NewPasswordRule,
-    unsealer: &'a dyn Unsealer,
-    stored: &'a SealedIdentity,
-    refused: Mutex<Option<ChangeRefusal>>,
+    unsealer: Arc<dyn Unsealer>,
+    stored: SealedIdentity,
+    refused: Arc<Mutex<Option<ChangeRefusal>>>,
 }
 
-/// Answers the one question of an unseal with a fixed password: "does this password already open the vault?".
-struct Fixed(String);
+/// Answers the one question of an unseal with a fixed password: "does this password already open the vault?". The password is held as a
+/// [`Passphrase`] (wiped on drop), never as a plain `String` field (M3); each answer is a fresh wiped-on-drop copy.
+struct Fixed(Passphrase);
 
 impl Ask for Fixed {
     fn passphrase(&self, _: Purpose) -> Option<Passphrase> {
-        Passphrase::new(self.0.clone())
+        Passphrase::new(self.0.expose().to_owned())
     }
 }
 
-impl CheckedNew<'_> {
+impl CheckedNew {
     fn refuse(&self, why: ChangeRefusal) -> Option<Passphrase> {
         if let Ok(mut slot) = self.refused.lock() {
             slot.get_or_insert(why);
@@ -109,7 +111,7 @@ impl CheckedNew<'_> {
     }
 }
 
-impl Ask for CheckedNew<'_> {
+impl Ask for CheckedNew {
     fn passphrase(&self, purpose: Purpose) -> Option<Passphrase> {
         if purpose != Purpose::Seal {
             return None; // the old password was proved already; it is never asked here
@@ -120,11 +122,8 @@ impl Ask for CheckedNew<'_> {
         if new.expose().chars().count() < self.rule.min() {
             return self.refuse(ChangeRefusal::TooShort);
         }
-        if self
-            .unsealer
-            .unseal(self.stored, &Fixed(new.expose().to_owned()))
-            .is_ok()
-        {
+        let probe = Fixed(Passphrase::new(new.expose().to_owned())?);
+        if self.unsealer.unseal(&self.stored, &probe).is_ok() {
             return self.refuse(ChangeRefusal::SameAsOld);
         }
         Some(new)
@@ -176,21 +175,30 @@ impl WayChanger for PasswordChange {
         if way != self.unsealer.key() {
             return Err(ChangeRefusal::NotChangeable);
         }
-        let checked = CheckedNew {
-            inner: self.ask.as_ref(),
+        let refused = Arc::new(Mutex::new(None));
+        let checked: Arc<dyn Ask> = Arc::new(CheckedNew {
+            inner: Arc::clone(&self.ask),
             rule: self.rule,
-            unsealer: self.unsealer.as_ref(),
-            stored: &stored,
-            refused: Mutex::new(None),
-        };
-        let done = self
-            .seal
-            .rewrap(&self.store, self.unsealer.as_ref(), &checked)
+            unsealer: Arc::clone(&self.unsealer),
+            stored,
+            refused: Arc::clone(&refused),
+        });
+        // The prompt runs on a thread of its own and is AWAITED: the service's runtime keeps serving (lock, other connections) while the
+        // person types (M2).
+        let sealed = Arc::clone(&self.seal)
+            .seal_off_thread(Arc::clone(&self.unsealer), checked)
             .await;
+        let done = match sealed {
+            Ok(sealed) => {
+                self.seal
+                    .replace_sealed(&self.store, self.unsealer.key(), &sealed)
+                    .await
+            }
+            Err(e) => Err(e),
+        };
         match done {
             Ok(()) => Ok(()),
-            Err(_) => Err(checked
-                .refused
+            Err(_) => Err(refused
                 .lock()
                 .ok()
                 .and_then(|slot| *slot)

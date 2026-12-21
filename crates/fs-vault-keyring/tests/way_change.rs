@@ -138,3 +138,41 @@ async fn a_way_that_proves_nothing_has_no_password_to_change() {
     );
     assert_eq!(got.err(), Some(ChangeRefusal::NotChangeable));
 }
+
+/// A new-password prompt that stays open until the test lets it go.
+struct WaitingAsk(std::sync::Mutex<std::sync::mpsc::Receiver<()>>);
+
+impl fs_vault_envelope::Ask for WaitingAsk {
+    fn passphrase(&self, _: fs_vault_envelope::Purpose) -> Option<fs_vault_envelope::Passphrase> {
+        let _ = self.0.lock().expect("a lock").recv();
+        fs_vault_envelope::Passphrase::new("a-brand-new-password".to_owned())
+    }
+}
+
+/// M2: while the person types the new password the runtime keeps serving: the future is pending (no thread blocked), and it finishes
+/// after the prompt answers.
+#[tokio::test]
+async fn the_prompt_does_not_block_the_runtime() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("vault.db");
+    let keys = MemoryKeySource::new();
+    let opened = open(&path, &keys, "old-password-1").await.unwrap();
+    let (release, wait) = std::sync::mpsc::channel();
+    let change = opened
+        .password_change(
+            Arc::new(way()),
+            Arc::new(WaitingAsk(std::sync::Mutex::new(wait))),
+            NewPasswordRule::at_least(12),
+        )
+        .unwrap();
+    let pending = change.change();
+    tokio::pin!(pending);
+    // A blocked runtime thread would hang right here, in the first poll.
+    let first = tokio::time::timeout(std::time::Duration::from_millis(300), &mut pending).await;
+    assert!(
+        first.is_err(),
+        "the change ended before the prompt answered"
+    );
+    release.send(()).unwrap();
+    assert_eq!(pending.await, Ok(()));
+}
