@@ -172,12 +172,14 @@ fn management(
     if unsealer.key() != fs_vault_keyring::PASSPHRASE_KEY {
         return None;
     }
+    let limits = ConsentLimits::standard();
     Some(ManagementKit {
         // The same way, a second object over the same data: the registry owns the first.
         unsealer: Arc::new(PassphraseUnsealer::new(profile.work())),
-        ask: Arc::new(ask.clone()),
+        // Every password prompt of management closes itself after the wait of the consent (M1).
+        ask: Arc::new(ask.clone().with_wait(limits.wait())),
         words: Arc::new(prompt_texts::parse_words(prompt_texts::SHIPPED)?),
-        limits: ConsentLimits::standard(),
+        limits,
     })
 }
 

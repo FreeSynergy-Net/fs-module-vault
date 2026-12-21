@@ -29,6 +29,7 @@ use crate::flaw::Flaws;
 use crate::fresh_proof::FreshProof;
 use crate::hygiene::SystemHygiene;
 use crate::life::DataLife;
+use crate::prompt_gate::{GatedAsk, OpenPrompt};
 use crate::wire::{Connections, Wiring};
 
 /// Where the vault file is.
@@ -101,10 +102,13 @@ impl ManagementKit {
     /// The password proof for the opened file (the stored sealed identity is read now; the store never leaves `Opened`), or the stable
     /// reason there is none.
     async fn prepare(self, opened: &Opened) -> Result<Prepared, &'static str> {
+        // ONE prompt place for the whole of management: the new-password prompt and the consent prompt never stand open together (M1).
+        let gate = Arc::new(OpenPrompt::default());
+        let gated: Arc<dyn Ask> = Arc::new(GatedAsk::new(Arc::clone(&self.ask), Arc::clone(&gate)));
         let way = opened
             .password_change(
                 Arc::clone(&self.unsealer),
-                Arc::clone(&self.ask),
+                gated,
                 crate::new_password::standard_rule(),
             )
             .map(Arc::new)
@@ -117,6 +121,7 @@ impl ManagementKit {
             proof,
             limits: self.limits,
             way,
+            gate,
         })
     }
 }
@@ -127,6 +132,8 @@ struct Prepared {
     limits: ConsentLimits,
     /// The act "change how the vault is opened": made from the opened file like the proof, handed to the core.
     way: Arc<PasswordChange>,
+    /// The one prompt place the consent and the new-password prompt share.
+    gate: Arc<OpenPrompt>,
 }
 
 impl Prepared {
@@ -137,7 +144,8 @@ impl Prepared {
             self.limits,
             Rc::new(SystemClock),
         )
-        .map_err(ManagementAbsent::code)?;
+        .map_err(ManagementAbsent::code)?
+        .with_gate(self.gate);
         Ok(Rc::new(consent))
     }
 }

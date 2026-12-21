@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use async_trait::async_trait;
@@ -18,44 +18,12 @@ use crate::consent::{Consent, Issuer, ManagementAbsent, Wanted};
 use crate::consent_limits::ConsentLimits;
 use crate::harden::Hardened;
 use crate::program_file::ProgramFile;
+use crate::prompt_gate::{OpenPrompt, Release};
 
 /// What came back from the prompt thread.
 enum Outcome {
     Answered(Option<Proved>),
     TimedOut,
-}
-
-/// The number of the prompt that is open (0 = none). Whoever ends a prompt releases only ITS number, so a late thread of an old prompt
-/// can never free the place of a newer one.
-#[derive(Debug, Default)]
-struct OpenPrompt(AtomicU64);
-
-impl OpenPrompt {
-    /// Take the place for prompt `number` (>= 1); false when another prompt is open.
-    fn take(&self, number: u64) -> bool {
-        self.0
-            .compare_exchange(0, number, Ordering::SeqCst, Ordering::SeqCst)
-            .is_ok()
-    }
-
-    /// Free the place if it is still held by prompt `number`.
-    fn release(&self, number: u64) {
-        let _ = self
-            .0
-            .compare_exchange(number, 0, Ordering::SeqCst, Ordering::SeqCst);
-    }
-}
-
-/// Frees the place of its prompt when the prompt thread ends, also when it panics (management does not stay dead until a restart).
-struct Release {
-    open: Arc<OpenPrompt>,
-    number: u64,
-}
-
-impl Drop for Release {
-    fn drop(&mut self) {
-        self.open.release(self.number);
-    }
 }
 
 /// Whom the decline limit counts: a door, and the program file behind the connection (either one reaching the limit stops the asking).
@@ -105,6 +73,13 @@ impl FreshProof {
             open: Arc::new(OpenPrompt::default()),
             declines: RefCell::new(HashMap::new()),
         }
+    }
+
+    /// The same consent over the ONE prompt place `gate`, which the other prompts of management (the new password) take too.
+    #[must_use]
+    pub(crate) fn with_gate(mut self, gate: Arc<OpenPrompt>) -> Self {
+        self.open = gate;
+        self
     }
 
     /// Management over `proof` in THIS process: the system is asked whether it is hardened.

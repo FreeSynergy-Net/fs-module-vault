@@ -27,6 +27,7 @@ pub mod life;
 pub mod new_password;
 pub mod program;
 pub mod program_file;
+mod prompt_gate;
 pub mod prompt_texts;
 pub mod root;
 pub mod served;

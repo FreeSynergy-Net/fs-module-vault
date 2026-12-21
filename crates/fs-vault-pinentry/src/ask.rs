@@ -16,13 +16,27 @@ use crate::texts::PromptTexts;
 pub struct PinentryAsk {
     program: PinentryPath,
     texts: PromptTexts,
+    /// How long a password prompt stays open before it closes itself; none = the program's own default.
+    wait: Option<Duration>,
 }
 
 impl PinentryAsk {
     /// Asks through the program at `program`, with the words of `texts` (resolved by the caller in the person's language).
     #[must_use]
     pub fn new(program: PinentryPath, texts: PromptTexts) -> Self {
-        Self { program, texts }
+        Self {
+            program,
+            texts,
+            wait: None,
+        }
+    }
+
+    /// The same prompt, but every password prompt (also setting a new one) closes itself after `wait`: no question stays on the screen
+    /// for ever and none holds a thread for ever.
+    #[must_use]
+    pub fn with_wait(mut self, wait: Duration) -> Self {
+        self.wait = Some(wait);
+        self
     }
 }
 
@@ -37,6 +51,9 @@ impl Ask for PinentryAsk {
         input
             .with_description(description.as_str())
             .with_prompt(prompt.as_str());
+        if let Some(wait) = self.wait {
+            input.with_timeout(u16::try_from(wait.as_secs().max(1)).unwrap_or(u16::MAX));
+        }
         if purpose == Purpose::Seal {
             input.with_confirmation(t.seal_repeat.as_str(), t.seal_mismatch.as_str());
         }
