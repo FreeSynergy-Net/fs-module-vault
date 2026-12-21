@@ -7,7 +7,7 @@ use fs_types::SecretId;
 
 use crate::door::AccessName;
 
-/// The actions that always need a fresh proof (a closed set: the floor of B1; a profile may add, never remove).
+/// The actions that always need a fresh proof (a closed set: the floor of B1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Verb {
     /// Give a door consent for an entry.
@@ -28,15 +28,45 @@ pub enum Verb {
 
 /// One connection to the service (made by the transport, never said by a client).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ConnectionId(pub u64);
+pub struct ConnectionId(u64);
+
+impl ConnectionId {
+    /// The connection the transport measured (the service makes it from its own accept, never from anything a client sends).
+    #[must_use]
+    pub fn new(number: u64) -> Self {
+        Self(number)
+    }
+}
 
 /// A moment, in milliseconds since the epoch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct At(pub i64);
+pub struct At(i64);
+
+impl At {
+    /// The moment the service's own clock read.
+    #[must_use]
+    pub fn from_millis(millis: i64) -> Self {
+        Self(millis)
+    }
+
+    /// Milliseconds since the epoch.
+    #[must_use]
+    pub fn millis(self) -> i64 {
+        self.0
+    }
+}
 
 /// The number of one challenge: used once, never twice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ChallengeId(pub u64);
+pub struct ChallengeId(u64);
+
+impl ChallengeId {
+    /// The next number of the service's own counter (never taken from a caller).
+    #[must_use]
+    pub fn new(number: u64) -> Self {
+        Self(number)
+    }
+}
 
 /// What is asked.
 #[derive(Clone, Debug, PartialEq, Eq)]

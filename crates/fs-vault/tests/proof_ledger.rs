@@ -7,8 +7,8 @@ mod common;
 use common::{account, door, me, runner};
 use fs_types::SecretId;
 use fs_vault::{
-    At, Challenge, ChallengeId, ConnectionId, Ledger, LedgerFlaw, ProofKind, ProofRefusal, Proved,
-    Verb,
+    At, Challenge, ChallengeId, ConnectionId, Ledger, LedgerFlaw, PresenceProof, ProofKind,
+    ProofRefusal, Proved, Verb, ask,
 };
 
 const LIFE: i64 = 5_000;
@@ -19,27 +19,37 @@ fn entry(n: u128) -> SecretId {
 
 fn asked(id: u64) -> Challenge {
     Challenge {
-        id: ChallengeId(id),
+        id: ChallengeId::new(id),
         verb: Verb::Allow,
         entry: entry(1),
         door: runner().name().unwrap().clone(),
-        connection: ConnectionId(7),
-        asked_at: At(1_000),
+        connection: ConnectionId::new(7),
+        asked_at: At::from_millis(1_000),
+    }
+}
+
+/// A kind of proof that always says yes: the person "proved presence" for whatever challenge it is asked about. The only way to a `Proved`
+/// is `ask`, so a proof for another action is made by asking about that other action.
+struct Says(bool);
+
+impl PresenceProof for Says {
+    fn kind(&self) -> ProofKind {
+        ProofKind::Passphrase
+    }
+    fn prove(&self, _: &Challenge) -> bool {
+        self.0
     }
 }
 
 fn proved(c: &Challenge) -> Proved {
-    Proved {
-        challenge: c.clone(),
-        kind: ProofKind::Passphrase,
-    }
+    ask(&Says(true), c).expect("the person said yes")
 }
 
 /// Every row; returns the rows that failed (empty = the ledger keeps all its rules).
 fn rows(flaw: LedgerFlaw) -> Vec<&'static str> {
     let mut bad = Vec::new();
     let ledger = |()| Ledger::with_flaw(LIFE, flaw);
-    let now = At(2_000);
+    let now = At::from_millis(2_000);
     let c = asked(1);
 
     if ledger(()).consume(&c, Some(&proved(&c)), now).is_err() {
@@ -69,11 +79,12 @@ fn rows(flaw: LedgerFlaw) -> Vec<&'static str> {
         bad.push("a proof for another door does not count");
     }
     let mut other = c.clone();
-    other.connection = ConnectionId(8);
+    other.connection = ConnectionId::new(8);
     if ledger(()).consume(&c, Some(&proved(&other)), now) != Err(ProofRefusal::WrongConnection) {
         bad.push("a proof from another connection does not count");
     }
-    if ledger(()).consume(&c, Some(&proved(&c)), At(1_000 + LIFE + 1)) != Err(ProofRefusal::Expired)
+    if ledger(()).consume(&c, Some(&proved(&c)), At::from_millis(1_000 + LIFE + 1))
+        != Err(ProofRefusal::Expired)
     {
         bad.push("an old proof does not count");
     }
@@ -107,12 +118,23 @@ fn a_refused_proof_does_not_use_up_the_challenge() {
     let c = asked(1);
     let mut wrong = c.clone();
     wrong.verb = Verb::Rotate;
-    assert!(l.consume(&c, Some(&proved(&wrong)), At(2_000)).is_err());
-    assert!(l.consume(&c, Some(&proved(&c)), At(2_000)).is_ok());
+    assert!(
+        l.consume(&c, Some(&proved(&wrong)), At::from_millis(2_000))
+            .is_err()
+    );
+    assert!(
+        l.consume(&c, Some(&proved(&c)), At::from_millis(2_000))
+            .is_ok()
+    );
 }
 
 #[test]
 fn the_codes_are_stable_words() {
     assert_eq!(ProofRefusal::Replayed.code(), "proof-replayed");
     assert_eq!(ProofRefusal::Expired.code(), "proof-expired");
+}
+
+#[test]
+fn a_proof_that_did_not_run_does_not_exist() {
+    assert!(ask(&Says(false), &asked(1)).is_none());
 }

@@ -9,4 +9,4 @@ mod ledger;
 
 pub use challenge::{At, Challenge, ChallengeId, ConnectionId, Verb};
 pub use kind::{PresenceProof, ProofKind};
-pub use ledger::{Ledger, LedgerFlaw, ProofRefusal, Proved};
+pub use ledger::{Ledger, LedgerFlaw, ProofRefusal, Proved, ask};

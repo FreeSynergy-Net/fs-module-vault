@@ -3,11 +3,11 @@
 //! Pattern: Specification + Ledger - the proof must name exactly the challenge that was asked (verb, entry, door, connection),
 //! must be young enough, and may be used once. The life is data with a floor in code.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use super::challenge::{At, Challenge, ChallengeId};
-use super::kind::ProofKind;
+use super::kind::{PresenceProof, ProofKind};
 
 /// Why a proof did not count; a stable word, never a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,13 +47,37 @@ impl ProofRefusal {
     }
 }
 
-/// What a kind of proof gives back: the challenge it showed the person, and the kind.
+/// What a proof that really ran gives back: the challenge the person confirmed, and the kind. It is a capability: its fields are
+/// private and the ONLY place that builds one is [`ask`] (which builds it only after [`PresenceProof::prove`] said yes), so no code can
+/// make a proof up, and a caller can hand over no proof at all.
+///
+/// ```compile_fail
+/// use fs_vault::{Challenge, ProofKind, Proved};
+/// fn forge(challenge: Challenge) -> Proved {
+///     Proved { challenge, kind: ProofKind::Passphrase }
+/// }
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Proved {
-    /// The challenge the person confirmed, as it was shown.
-    pub challenge: Challenge,
-    /// The kind of proof.
-    pub kind: ProofKind,
+    challenge: Challenge,
+    kind: ProofKind,
+}
+
+impl Proved {
+    /// The kind of proof that ran.
+    #[must_use]
+    pub fn kind(&self) -> ProofKind {
+        self.kind
+    }
+}
+
+/// Run `proof` for `challenge` NOW and keep the result: `Some` only when the person proved presence for exactly this challenge.
+#[must_use]
+pub fn ask(proof: &dyn PresenceProof, challenge: &Challenge) -> Option<Proved> {
+    proof.prove(challenge).then(|| Proved {
+        challenge: challenge.clone(),
+        kind: proof.kind(),
+    })
 }
 
 /// The one rule a ledger under test breaks on purpose (a mutant every row of the kit must catch); only the feature `testing` can switch
@@ -82,7 +106,7 @@ pub enum LedgerFlaw {
 /// The ledger of used challenges and the life of a proof.
 #[derive(Debug)]
 pub struct Ledger {
-    used: Mutex<HashSet<ChallengeId>>,
+    used: Mutex<HashMap<ChallengeId, At>>,
     life_millis: i64,
     #[cfg(any(test, feature = "testing"))]
     flaw: LedgerFlaw,
@@ -94,7 +118,7 @@ impl Ledger {
     #[must_use]
     pub fn new(life_millis: i64) -> Self {
         Self {
-            used: Mutex::new(HashSet::new()),
+            used: Mutex::new(HashMap::new()),
             life_millis: life_millis.max(1),
             #[cfg(any(test, feature = "testing"))]
             flaw: LedgerFlaw::None,
@@ -152,13 +176,18 @@ impl Ledger {
         if given.connection != asked.connection && !self.flawed(LedgerFlaw::IgnoresConnection) {
             return Err(ProofRefusal::WrongConnection);
         }
-        if now.0.saturating_sub(asked.asked_at.0) > self.life_millis
+        if now.millis().saturating_sub(asked.asked_at.millis()) > self.life_millis
             && !self.flawed(LedgerFlaw::IgnoresAge)
         {
             return Err(ProofRefusal::Expired);
         }
         let mut used = self.used.lock().map_err(|_| ProofRefusal::NoProof)?;
-        if !used.insert(asked.id) && !self.flawed(LedgerFlaw::IgnoresReplay) {
+        // An id older than the life can never count again (it is expired), so it is dropped: the ledger does not grow for ever.
+        let life = self.life_millis;
+        used.retain(|_, at| now.millis().saturating_sub(at.millis()) <= life);
+        if used.insert(asked.id, asked.asked_at).is_some()
+            && !self.flawed(LedgerFlaw::IgnoresReplay)
+        {
             return Err(ProofRefusal::Replayed);
         }
         Ok(())

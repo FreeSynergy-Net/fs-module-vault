@@ -43,7 +43,7 @@ pub use open::{OpenError, Opened, open_or_init, open_or_init_within, open_within
 pub use policy::DoorRules;
 pub use proof::{
     At, Challenge, ChallengeId, ConnectionId, Ledger, LedgerFlaw, PresenceProof, ProofKind,
-    ProofRefusal, Proved, Verb,
+    ProofRefusal, Proved, Verb, ask,
 };
 pub use refusal::Refusal;
 pub use repository::EntryRepository;
