@@ -12,11 +12,12 @@ use fs_kernel_interfaces::vault::{StampClock, VaultSettings};
 use fs_kernel_interfaces::vault_capnp::vault;
 use fs_rpc::{Caller, PerConnection};
 use fs_types::PersonRef;
-use fs_vault::VaultCore;
+use fs_vault::{ConnectionId, VaultCore};
 
 use super::root::WireRoot;
 use super::stamp::ServiceStamp;
 use crate::catalog::CatalogLook;
+use crate::consent::Consent;
 use crate::flaw::Flaws;
 use crate::hygiene::HygieneSource;
 use crate::life::PermitLife;
@@ -39,23 +40,31 @@ pub struct Wiring {
     pub hygiene: Rc<dyn HygieneSource>,
     /// The switch of the flaws (empty in a service build).
     pub flaws: Flaws,
+    /// What confirms a consent or a change with a fresh proof (`NoManagement` = those verbs are absent).
+    pub consent: Rc<dyn Consent>,
 }
 
 /// Pattern: Factory - the root of each new connection.
 pub struct Connections {
     wiring: Wiring,
+    /// The service's own count of accepted connections (the number a challenge is bound to).
+    accepted: u64,
 }
 
 impl Connections {
     /// The factory over `wiring`.
     #[must_use]
     pub fn new(wiring: Wiring) -> Self {
-        Self { wiring }
+        Self {
+            wiring,
+            accepted: 0,
+        }
     }
 }
 
 impl PerConnection for Connections {
     fn bootstrap(&mut self, caller: &Caller) -> Client {
+        self.accepted = self.accepted.wrapping_add(1);
         let w = &self.wiring;
         let root = ServedRoot::with_flaws(
             w.core.clone(),
@@ -65,7 +74,8 @@ impl PerConnection for Connections {
             VaultSettings::standard(),
             w.hygiene.look(caller),
             w.flaws,
-        );
+        )
+        .with_consent(w.consent.clone(), ConnectionId::new(self.accepted));
         let stamp = ServiceStamp::of_connection(
             caller.id(),
             caller.name(),

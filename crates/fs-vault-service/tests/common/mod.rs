@@ -12,9 +12,11 @@ use fs_objects::v5::Clock;
 use fs_types::CheckedName;
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret, SecretId, Utc};
 use fs_vault::testing::RecordingAudit;
-use fs_vault::{DoorRules, EntryMeta, EntryRepository, EntryState, Kind, Label, VaultCore};
-use fs_vault_service::fakes::{FakeCatalog, FixedLife, HandClock, MemoryEntries};
-use fs_vault_service::{Flaws, ProgramFile, ServeFlaw, ServedRoot};
+use fs_vault::{
+    ConnectionId, DoorRules, EntryMeta, EntryRepository, EntryState, Kind, Label, VaultCore,
+};
+use fs_vault_service::fakes::{FakeCatalog, FixedLife, HandClock, MemoryEntries, ScriptedProof};
+use fs_vault_service::{Flaws, FreshProof, ProgramFile, ServeFlaw, ServedRoot};
 
 pub const START: i64 = 1_800_000_000_000;
 pub const LIFE_SECONDS: u64 = 30;
@@ -39,15 +41,28 @@ pub struct Served {
 impl Served {
     /// A new connection root to this vault.
     pub fn connection(&self) -> Rc<ServedRoot> {
-        Rc::new(ServedRoot::with_flaws(
+        // The kit tests the access contract, not consent: here the person always proves presence (the proof itself is tested in
+        // wire_serve.rs and in the keyring crate).
+        let consent = FreshProof::new(
             self.core.clone(),
-            self.catalog.clone(),
-            Rc::new(FixedLife(LIFE_SECONDS)),
+            Box::new(ScriptedProof(true)),
+            60_000,
             Rc::new(self.clock.clone()),
-            VaultSettings::standard(),
-            Some(ProgramFile::new("module:broadcast").unwrap()),
-            self.flaws,
-        ))
+            true,
+        )
+        .unwrap();
+        Rc::new(
+            ServedRoot::with_flaws(
+                self.core.clone(),
+                self.catalog.clone(),
+                Rc::new(FixedLife(LIFE_SECONDS)),
+                Rc::new(self.clock.clone()),
+                VaultSettings::standard(),
+                Some(ProgramFile::new("module:broadcast").unwrap()),
+                self.flaws,
+            )
+            .with_consent(Rc::new(consent), ConnectionId::new(1)),
+        )
     }
 }
 

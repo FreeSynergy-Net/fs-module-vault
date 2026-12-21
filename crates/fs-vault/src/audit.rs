@@ -45,6 +45,10 @@ pub enum Action {
     Lock,
     /// A connection introduced itself as an access (once per connection).
     Introduce,
+    /// The person was asked to prove presence with the vault password and the answer is told (`outcome_hint` is empty when it counted).
+    ProofPassphrase,
+    /// The same for the operating system's login check.
+    ProofOsPresence,
 }
 
 impl Action {
@@ -68,6 +72,8 @@ impl Action {
             Self::Allow => "allow",
             Self::Lock => "lock",
             Self::Introduce => "introduce",
+            Self::ProofPassphrase => "proof-passphrase",
+            Self::ProofOsPresence => "proof-os-presence",
         }
     }
 }

@@ -18,9 +18,10 @@ use fs_kernel_interfaces::vault::{
     Purpose, SecretField, StampClock, VaultAccess, VaultAction, VaultDenied,
 };
 use fs_types::{Secret as WireSecret, SecretId as WireId};
-use fs_vault::VaultCore;
+use fs_vault::{ConnectionId, VaultCore, Verb};
 
 use crate::bridge;
+use crate::consent::{Consent, Wanted};
 use crate::field::{InputSink, RotateSink};
 use crate::flaw::Flaws;
 use crate::lease_source::{EndsAt, OneUse};
@@ -37,6 +38,10 @@ pub struct Shared {
     pub clock: Rc<dyn StampClock>,
     /// The switch of the flaws (empty in a service build).
     pub flaws: Flaws,
+    /// What confirms a consent or a change with a fresh proof of presence (`NoManagement` when there is none: those verbs are absent).
+    pub consent: Rc<dyn Consent>,
+    /// This connection, as the service's own accept numbered it (never said by a client).
+    pub connection: ConnectionId,
 }
 
 /// Pattern: Proxy (Capability) - one access, for one resolved kind.
@@ -65,6 +70,36 @@ impl ServedAccess {
         } else {
             Err(VaultDenied::no_access())
         }
+    }
+
+    /// A fresh proof of presence for `verb` on the entry `id`: the person sees the verb, the entry label and `door` (the door that is
+    /// given consent for `allow`, else the door that asks). Nothing is asked of a door the vault would refuse anyway (`meta` first).
+    async fn confirmed(
+        &self,
+        verb: Verb,
+        id: &WireId,
+        door: Option<&AccessName>,
+    ) -> Result<(), VaultDenied> {
+        let meta = self
+            .shared
+            .core
+            .meta(&self.access, bridge::id_in(id))
+            .await
+            .map_err(|e| bridge::denied(&e))?;
+        let door = door
+            .or_else(|| self.access.name())
+            .ok_or_else(VaultDenied::no_access)?
+            .clone();
+        self.shared
+            .consent
+            .require(Wanted {
+                verb,
+                entry: bridge::id_in(id),
+                label: meta.label,
+                door,
+                connection: self.shared.connection,
+            })
+            .await
     }
 
     fn sink(&self, id: Option<WireId>, new: Option<fs_vault::NewEntry>) -> crate::field::Parts {
@@ -144,6 +179,7 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn rotate(&self, id: &WireId, _: &Stamped) -> Result<SecretField, VaultDenied> {
+        self.confirmed(Verb::Rotate, id, None).await?;
         let core = &self.shared.core;
         core.rotate(&self.access, bridge::id_in(id))
             .await
@@ -166,6 +202,7 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn disable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+        self.confirmed(Verb::Disable, id, None).await?;
         let done = self
             .shared
             .core
@@ -175,6 +212,7 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn enable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+        self.confirmed(Verb::Enable, id, None).await?;
         let done = self
             .shared
             .core
@@ -184,6 +222,7 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn forget(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+        self.confirmed(Verb::Forget, id, None).await?;
         let done = self
             .shared
             .core
@@ -218,6 +257,7 @@ impl VaultAccess for ServedAccess {
         access: &AccessName,
         _: &Stamped,
     ) -> Result<(), VaultDenied> {
+        self.confirmed(Verb::Allow, id, Some(access)).await?;
         let done = self
             .shared
             .core

@@ -195,3 +195,17 @@ impl EntryRepository for MemoryEntries {
         Ok(())
     }
 }
+
+/// Pattern: Fake - a proof of presence that answers the same every time (the person "typed" the right password, or declined).
+#[derive(Clone, Copy, Debug)]
+pub struct ScriptedProof(pub bool);
+
+impl fs_vault::PresenceProof for ScriptedProof {
+    fn kind(&self) -> fs_vault::ProofKind {
+        fs_vault::ProofKind::Passphrase
+    }
+
+    fn prove(&self, _challenge: &fs_vault::Challenge) -> bool {
+        self.0
+    }
+}

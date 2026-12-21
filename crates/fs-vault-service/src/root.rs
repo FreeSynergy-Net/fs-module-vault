@@ -15,9 +15,10 @@ use async_trait::async_trait;
 use fs_kernel_interfaces::vault::{
     AccessKind, AccessKinds, StampClock, VaultAccess, VaultDenied, VaultRoot, VaultSettings,
 };
-use fs_vault::{Refusal, VaultCore};
+use fs_vault::{ConnectionId, Refusal, VaultCore};
 
 use crate::catalog::CatalogLook;
+use crate::consent::{Consent, NoManagement};
 use crate::flaw::{Flaws, ServeFlaw};
 use crate::hygiene::screen_seen;
 use crate::life::PermitLife;
@@ -101,12 +102,22 @@ impl ServedRoot {
                 life,
                 clock,
                 flaws,
+                consent: Rc::new(NoManagement),
+                connection: ConnectionId::new(0),
             },
             catalog,
             edge: SpecEdge::standard(settings),
             seen,
             spent: Cell::new(false),
         }
+    }
+
+    /// The same root where a consent or a change is confirmed by `consent`, on the connection the transport numbered `connection`.
+    #[must_use]
+    pub fn with_consent(mut self, consent: Rc<dyn Consent>, connection: ConnectionId) -> Self {
+        self.shared.consent = consent;
+        self.shared.connection = connection;
+        self
     }
 
     /// What the wire calls: parse the spec once, then introduce.

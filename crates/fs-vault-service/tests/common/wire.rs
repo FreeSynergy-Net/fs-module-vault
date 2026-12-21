@@ -17,10 +17,11 @@ use fs_kernel_interfaces::vault::VaultSettings;
 use fs_kernel_interfaces::vault::conformance::{VaultWorld, standard_world};
 use fs_kernel_interfaces::vault_capnp::{secret_id, vault, vault_access};
 use fs_types::{BasicValue, CheckedName, PersonArt, PersonRef, Reference};
-use fs_vault_service::fakes::{FakeSource, FixedLife};
+use fs_vault_service::fakes::{FakeSource, FixedLife, ScriptedProof};
 use fs_vault_service::wire::problem::word_of;
 use fs_vault_service::{
-    Connections, FixedHygiene, Flaws, ProgramFile, ReaderLook, ServeFlaw, Wiring, serve_until,
+    Connections, Consent, FixedHygiene, Flaws, FreshProof, NoManagement, ProgramFile, ReaderLook,
+    ServeFlaw, Wiring, serve_until,
 };
 use serde_json::json;
 use tokio::sync::oneshot;
@@ -99,6 +100,16 @@ impl WireServer {
         Self::start_in(private_dir(), flaw)
     }
 
+    /// The same where management is confirmed by a person who always answers `proves` (a fresh proof for every verb).
+    pub fn start_consenting(flaw: ServeFlaw, proves: bool) -> Self {
+        Self::start_with_consent(
+            private_dir(),
+            flaw,
+            Some(ProgramFile::new("module:test").unwrap()),
+            Some(proves),
+        )
+    }
+
     /// The same where hygiene sees `program` on the other end of every connection (`None` = a stranger).
     pub fn start_seeing(flaw: ServeFlaw, program: Option<ProgramFile>) -> Self {
         Self::start_with(private_dir(), flaw, program)
@@ -110,6 +121,15 @@ impl WireServer {
     }
 
     fn start_with(dir: PathBuf, flaw: ServeFlaw, program: Option<ProgramFile>) -> Self {
+        Self::start_with_consent(dir, flaw, program, None)
+    }
+
+    fn start_with_consent(
+        dir: PathBuf,
+        flaw: ServeFlaw,
+        program: Option<ProgramFile>,
+        proves: Option<bool>,
+    ) -> Self {
         let socket = socket_in(&dir);
         let (stop, stopped) = oneshot::channel::<()>();
         let path = socket.clone();
@@ -122,6 +142,19 @@ impl WireServer {
             local.block_on(&runtime, async move {
                 let world = standard_world();
                 let served = super::serve(&world, flaw);
+                let consent: Rc<dyn Consent> = match proves {
+                    Some(yes) => Rc::new(
+                        FreshProof::new(
+                            served.core.clone(),
+                            Box::new(ScriptedProof(yes)),
+                            60_000,
+                            Rc::new(served.clock.clone()),
+                            true,
+                        )
+                        .unwrap(),
+                    ),
+                    None => Rc::new(NoManagement),
+                };
                 let wiring = Wiring {
                     core: served.core.clone(),
                     catalog: Rc::new(ReaderLook::standard(
@@ -133,6 +166,7 @@ impl WireServer {
                     person: contract_person(),
                     hygiene: Rc::new(FixedHygiene(program)),
                     flaws: Flaws::with(flaw),
+                    consent,
                 };
                 serve_until(&path, Connections::new(wiring), async move {
                     let _ = stopped.await;

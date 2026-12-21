@@ -7,6 +7,7 @@
 
 pub mod bridge;
 pub mod catalog;
+pub mod consent;
 pub mod errors;
 #[cfg(any(test, feature = "testing"))]
 pub mod fakes;
@@ -25,6 +26,7 @@ pub mod start;
 pub mod wire;
 
 pub use catalog::{CatalogLook, CatalogSource, Declared, NoCatalogs, ReaderLook};
+pub use consent::{Consent, FreshProof, Issuer, ManagementAbsent, NoManagement, Wanted};
 pub use errors::RpcCode;
 pub use flaw::{Flaws, ServeFlaw};
 pub use harden::{HardenError, harden_process, is_hardened};

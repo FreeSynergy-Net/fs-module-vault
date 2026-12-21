@@ -52,7 +52,9 @@ impl Action {
             Self::Meta => VaultAction::Meta,
             Self::List => VaultAction::List,
             Self::Allow => VaultAction::Allow,
-            Self::Lock | Self::Introduce => return None,
+            Self::Lock | Self::Introduce | Self::ProofPassphrase | Self::ProofOsPresence => {
+                return None;
+            }
         })
     }
 }

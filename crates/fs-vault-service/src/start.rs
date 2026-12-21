@@ -20,6 +20,7 @@ use fs_vault::{Create, KeyAccount, OpenError, RootKeySource, VaultCore, open_wit
 use fs_vault_envelope::{Ask, Unsealer};
 
 use crate::catalog::{NoCatalogs, ReaderLook};
+use crate::consent::NoManagement;
 use crate::flaw::Flaws;
 use crate::hygiene::SystemHygiene;
 use crate::life::DataLife;
@@ -112,5 +113,6 @@ pub async fn open_connections(
         person,
         hygiene: Rc::new(SystemHygiene::standard()),
         flaws: Flaws::default(),
+        consent: Rc::new(NoManagement),
     }))
 }
