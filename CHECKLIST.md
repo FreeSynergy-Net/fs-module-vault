@@ -164,6 +164,10 @@ These are the open items for this repo.
 - [ ] The proof life comes from the permit profile (60 s is a test value).
 - [ ] Also refuse Unassigned (Cn) and PrivateUse (Co) characters in `spoofs` (fs-vault/src/proof/words.rs; both advisors, 21.12.2026).
 - [x] (21.12.2026) P3d-2b: management is composed in the binary (`ManagementKit` in start.rs, `management()` in program.rs: the passphrase way only; `Hardened` observed; shipped words; `ConsentLimits::standard()`), tests tests/management_hardened.rs and management_unhardened.rs. Open: `change_way` and `show_once` (no verb in the service yet); a real pinentry end to end by hand; the limits from the permit profile (card above); the audit line carries no verb column.
+- [ ] The timer thread of the prompt re-parks to the full deadline even after an answer: add a done flag (advisor 1, 21.12.2026).
+- [ ] A program could introduce itself under several door names and so reset its decline count: also count per peer program before V1 (advisor 1).
+- [ ] BEFORE THE NEXT VAULT TAG: a by-hand run with the real pinentry, one GUI flavour and tty/curses, showing three things: the sentence, the self-closing timeout, and that a refused door makes no prompt. A flavour that ignores SETTIMEOUT is listed as unsupported (advisors 1 + 2).
+- [ ] A pinentry that ignores SETTIMEOUT can sit beside a new prompt: kill the old process, or say so in the new sentence (advisor 2 K8).
 - [ ] The fence quotes of the prompt (now a fixed set in fs-vault/src/proof/words.rs) become the set the shipped templates use, checked at `TemplateWords::new`, so a translated template with the marks of its language is covered (advisor 1, 21.12.2026).
 - [ ] Homoglyph door names belong to the door-name rules, before V1 (advisors 1 + 2, 21.12.2026). The door name does not go through `shown`; `AccessName` stays strict (test `a_door_name_never_holds_a_quote_or_a_format_character`).
 - [ ] The confirm templates in fs-vault-service/data/prompt-texts.toml become text objects in all languages (CLAUDE.md 7a.12); `{door}` is the transport identity, never client-said (Issuer card).
