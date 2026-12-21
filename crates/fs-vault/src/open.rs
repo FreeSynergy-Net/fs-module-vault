@@ -56,6 +56,23 @@ pub enum OpenError {
 }
 
 impl OpenError {
+    /// Every stable code, in one place: whoever carries a code across a border (the service's exit reason) reads this list instead of
+    /// copying it. A test makes every variant's code appear here.
+    pub const CODES: [&'static str; 12] = [
+        "key-missing",
+        "vault-missing",
+        "key-wrong",
+        "busy",
+        "values-not-sealed",
+        "identity-not-sealed",
+        "way-differs",
+        "unseal",
+        "file-not-encrypted",
+        "key-source",
+        "io",
+        "store",
+    ];
+
     /// The stable code.
     #[must_use]
     pub const fn code(&self) -> &'static str {

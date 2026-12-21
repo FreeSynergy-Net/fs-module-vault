@@ -82,3 +82,26 @@ async fn a_file_removed_while_the_open_waits_for_the_lock_is_refused_under_the_l
     assert!(!path.exists(), "nothing was made at the place");
     assert!(keys.fetch(&account()).unwrap().is_none(), "no key was made");
 }
+
+#[test]
+fn every_open_code_is_in_the_one_list() {
+    use fs_vault_envelope::UnsealRefusal;
+    let all = [
+        OpenError::KeyMissing,
+        OpenError::KeyWrong,
+        OpenError::Plaintext,
+        OpenError::PlainValues,
+        OpenError::PlainIdentity,
+        OpenError::WayDiffers,
+        OpenError::Unseal(UnsealRefusal::NoPerson),
+        OpenError::Busy,
+        OpenError::Source(fs_vault::SourceError::Unavailable("x".into())),
+        OpenError::Missing,
+        OpenError::Io("x".into()),
+        OpenError::Store("x".into()),
+    ];
+    for e in &all {
+        assert!(OpenError::CODES.contains(&e.code()), "{}", e.code());
+    }
+    assert_eq!(OpenError::CODES.len(), all.len());
+}

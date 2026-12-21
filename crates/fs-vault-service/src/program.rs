@@ -14,7 +14,7 @@ use std::path::PathBuf;
 
 use fs_rpc::ServerIdentity;
 use fs_types::{BasicValue, PersonArt, PersonRef, Reference};
-use fs_vault::KeyAccount;
+use fs_vault::{KeyAccount, OpenError};
 use fs_vault_keyring::{OsKeyring, RawProfile, UnsealProfile, Unsealers};
 use fs_vault_pinentry::{PinentryAsk, PinentryPath};
 
@@ -108,27 +108,13 @@ pub fn serve() -> Result<(), NotStarted> {
     .map_err(|e| NotStarted::Failed(known_code(&e.to_string())))
 }
 
-/// The codes a start may end with, from the message of the error of the open (a closed set of fixed words; anything else is `failed`).
+/// The codes a start may end with: the open's own list (`OpenError::CODES`, defined once in fs-vault) and the two this program
+/// adds; anything else, including text that looks like a value, is `failed`.
 fn known_code(message: &str) -> &'static str {
-    const KNOWN: [&str; 15] = [
-        "no-key-store",
-        "no-unseal-way",
-        "vault-missing",
-        "key-missing",
-        "key-wrong",
-        "busy",
-        "values-not-sealed",
-        "identity-not-sealed",
-        "way-differs",
-        "unseal",
-        "file-not-encrypted",
-        "key-source",
-        "io",
-        "store",
-        "failed",
-    ];
-    KNOWN
+    const OWN: [&str; 2] = ["no-key-store", "no-unseal-way"];
+    OpenError::CODES
         .iter()
+        .chain(OWN.iter())
         .copied()
         .find(|code| *code == message)
         .unwrap_or("failed")
