@@ -35,59 +35,109 @@ impl PinentryPath {
         &self.0
     }
 
-    /// The same path only when nobody but the system can replace the program: the real file and every directory above it belong to
-    /// root and are writable by neither group nor others (a program of the same user, or of the group, could otherwise put its own
-    /// prompt there and see the passphrase). Where the system gives no such facts (not unix) there is no trusted path: `None`.
+    /// The program as it really is, only when the system's check says nobody but the system can replace it: below a system place, no
+    /// link on the way, owned by the system, writable by nobody else (`fs_trusted_path::SystemPlaces::check`: owner and mode or ACL, one
+    /// check for every program of ours). A link at the given path (an alternatives link) is followed ONCE here and the REAL path is what
+    /// is checked AND what is started, so nothing can be swapped between the check and the start.
+    #[must_use]
+    pub fn trusted_in(self, places: &fs_trusted_path::SystemPlaces) -> Option<Self> {
+        let real = std::fs::canonicalize(&self.0).ok()?;
+        places.check(&real).ok()?;
+        Some(Self(real))
+    }
+
+    /// [`Self::trusted_in`] over the real system places.
     #[must_use]
     pub fn trusted(self) -> Option<Self> {
-        #[cfg(unix)]
-        {
-            is_system_owned(&self.0).then_some(self)
-        }
-        #[cfg(not(unix))]
-        {
-            None
-        }
+        self.trusted_in(&fs_trusted_path::SystemPlaces::standard())
     }
-}
-
-/// The real file and each directory above it: owned by root, no write bit for group or others.
-#[cfg(unix)]
-fn is_system_owned(path: &std::path::Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    let Ok(real) = std::fs::canonicalize(path) else {
-        return false;
-    };
-    real.ancestors()
-        .all(|part| std::fs::metadata(part).is_ok_and(|m| m.uid() == 0 && m.mode() & 0o022 == 0))
 }
 
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
+    use fs_trusted_path::SystemPlaces;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    /// A folder of the test user as "the system": the places are that folder, the system owner is the test user.
+    fn places_in(dir: &std::path::Path) -> SystemPlaces {
+        let uid = std::fs::metadata(dir).unwrap().uid();
+        SystemPlaces::for_test_uid(vec![dir.to_path_buf()], uid)
+    }
+
     #[test]
-    fn a_program_of_the_user_is_not_a_trusted_prompt() {
-        // A file in a directory the test user made is owned by that user: never trusted.
+    fn a_program_the_system_owns_and_nobody_else_writes_is_trusted_as_its_real_path() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("pinentry");
+        let real = dir.path().canonicalize().unwrap();
+        let file = real.join("pinentry");
         std::fs::write(&file, "#!/bin/sh\n").unwrap();
-        assert!(PinentryPath::new(&file).unwrap().trusted().is_none());
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let got = PinentryPath::new(&file)
+            .unwrap()
+            .trusted_in(&places_in(&real));
+        assert_eq!(got.unwrap().as_path(), file);
+    }
+
+    #[test]
+    fn a_program_others_can_write_a_link_and_a_stranger_place_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().canonicalize().unwrap();
+        let places = places_in(&real);
+        let file = real.join("pinentry");
+        std::fs::write(&file, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o757)).unwrap();
         assert!(
-            PinentryPath::new(dir.path().join("missing"))
+            PinentryPath::new(&file)
                 .unwrap()
-                .trusted()
+                .trusted_in(&places)
+                .is_none(),
+            "writable by others"
+        );
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o775)).unwrap();
+        assert!(
+            PinentryPath::new(&file)
+                .unwrap()
+                .trusted_in(&places)
+                .is_none(),
+            "writable by the group"
+        );
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // outside the system places
+        let other = tempfile::tempdir().unwrap();
+        assert!(
+            PinentryPath::new(other.path().join("x"))
+                .unwrap()
+                .trusted_in(&places)
+                .is_none()
+        );
+        // a missing file
+        assert!(
+            PinentryPath::new(real.join("missing"))
+                .unwrap()
+                .trusted_in(&places)
                 .is_none()
         );
     }
 
     #[test]
-    fn a_system_program_is_trusted_where_the_system_owns_every_step() {
-        // /usr/bin/env exists on every unix the tests run on; if the machine has it owned by someone else, the row is not applicable.
-        let env = std::path::Path::new("/usr/bin/env");
-        if env.exists() && super::is_system_owned(env) {
-            assert!(PinentryPath::new(env).unwrap().trusted().is_some());
-        }
+    fn a_link_given_is_checked_and_started_as_its_real_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().canonicalize().unwrap();
+        let target = real.join("pinentry-gtk");
+        std::fs::write(&target, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let link = real.join("pinentry");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let got = PinentryPath::new(&link)
+            .unwrap()
+            .trusted_in(&places_in(&real))
+            .unwrap();
+        assert_eq!(
+            got.as_path(),
+            target,
+            "the REAL path is the one that is returned and started"
+        );
     }
 
     #[test]
