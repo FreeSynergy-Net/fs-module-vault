@@ -31,6 +31,17 @@ Attackers: another person on the device; a same-user program (outside the threat
 | K-17 | Reveal, lease and show-once have a rate limit and a cooldown floor no profile can lower (cut §4.7) | `consent_limits.rs`, `consent.rs` (proof prompts only) | PARTIAL: lease rate limit MISSING |
 | K-18 | `change_way` re-keys: a leaked old passphrase does not open the new file, also not from a copy of the old file (cut §9 K3; the S3 review card) | `change_way.rs` (the way changes, the same identity) | MISSING (re-key) |
 
+## The rows by facet (Advisor 2, 23.12.: the same rows become the facet kits; vault entries are the first user)
+
+| Facet (parent kind that only sets existing knobs) | Rows |
+|---|---|
+| Sensitive (labels, names, counts never in logs, errors, feeds) | K-04, K-13, K-14 |
+| OwnerOnly | K-01, K-13, K-16 (use counts), K-03 |
+| Secret (extends Sensitive: a value that is never stored or served by the host) | K-06, K-07, K-15, K-17 |
+| NoAi | K-01, K-13 |
+| HumanOnly (a person-started command only) | K-12, K-16, K-17 |
+| Forgettable (defined by its guarantee: no copy anywhere) | K-05, K-09, K-18 |
+
 ## Honest limit
 
 In-memory zeroizing is not provable by a test. The types that hold a secret are named (`Secret<T>` of fs-types, `Passphrase` of fs-vault-envelope, `SecretString` in the pinentry session, the typed-input entries of `core_input.rs`); each wipes on drop and none implements `Debug` with its content. A memory reader on a running process (same user: ptrace, `/proc/<pid>/mem`, a core dump) is OUT of scope; the vault service hardens against dumps where the system allows it (`is_hardened`), nothing more.
