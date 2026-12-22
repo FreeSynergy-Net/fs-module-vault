@@ -6,6 +6,9 @@
 use crate::audit::Action;
 use crate::core::VaultCore;
 use crate::core::{GENERATED_CEILING, GENERATED_FLOOR};
+
+/// The length in bytes of the cipher key a bound (store) key is: exactly this many bytes are made.
+const BOUND_KEY_BYTES: usize = 32;
 use crate::door::AccessKind;
 use crate::kind_rules::EntryKindRules;
 use crate::meta::EntryMeta;
@@ -82,7 +85,13 @@ impl VaultCore {
         new: NewEntry,
         bytes: usize,
     ) -> Result<SecretId, VaultError> {
-        if !(GENERATED_FLOOR..=GENERATED_CEILING).contains(&bytes) {
+        // A bound key is a cipher key: exactly the cipher's key length, never shorter and never longer (a floor, not a setting).
+        let (floor, ceiling) = if self.is_bound_kind(&new.kind) {
+            (BOUND_KEY_BYTES, BOUND_KEY_BYTES)
+        } else {
+            (GENERATED_FLOOR, GENERATED_CEILING)
+        };
+        if !(floor..=ceiling).contains(&bytes) {
             let denied = Err(Refusal::BadInput);
             self.gate(Action::Generate, door, None, None, denied)
                 .await?;
@@ -129,16 +138,5 @@ impl VaultCore {
             door: door.clone(),
             purpose,
         })
-    }
-
-    /// The kind and the stamped properties of an entry, for the service's own checks (no audit line: nothing leaves).
-    ///
-    /// # Errors
-    /// [`VaultError`].
-    pub async fn kind_and_props(
-        &self,
-        id: SecretId,
-    ) -> Result<Option<(crate::meta::Kind, crate::kind_rules::KindProps)>, VaultError> {
-        Ok(self.repo.meta(id).await?.map(|m| (m.kind, m.props)))
     }
 }

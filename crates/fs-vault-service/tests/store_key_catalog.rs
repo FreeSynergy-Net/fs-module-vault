@@ -181,12 +181,24 @@ fn a_package_removed_or_changed_after_the_binding_gets_no_lease() {
 }
 
 #[test]
-fn a_door_with_no_right_to_allow_hears_the_same_for_a_bound_key_and_a_plain_entry() {
+fn a_door_with_no_right_to_allow_hears_the_same_for_a_bound_key_a_plain_entry_and_an_unknown_id() {
     let vault = serve(&world(), ServeFlaw::None);
     futures::executor::block_on(async {
         let person = access(&vault, &manager()).await;
         let bound = person.generate(&new_key(), 32, &stamp()).await.unwrap();
-        let plain = fs_types::SecretId::new(fs_types::ObjectId([2; 16]));
+        // A real plain entry (a password the person made), and an id that is none.
+        let plain = person
+            .generate(
+                &NewEntry::new(
+                    EntryKind::parse("password").unwrap(),
+                    fs_kernel_interfaces::vault::EntryLabel::parse("plain one").unwrap(),
+                ),
+                32,
+                &stamp(),
+            )
+            .await
+            .unwrap();
+        let unknown = fs_types::SecretId::new(fs_types::ObjectId([2; 16]));
         let survey = access(&vault, &module("fs-module-survey")).await;
         let name = fs_vault::consent_name("runner:fs-module-survey").unwrap();
         let for_bound = survey
@@ -199,10 +211,34 @@ fn a_door_with_no_right_to_allow_hears_the_same_for_a_bound_key_and_a_plain_entr
             .await
             .err()
             .map(|d| d.reason());
+        let for_unknown = survey
+            .allow(&unknown, &name, &stamp())
+            .await
+            .err()
+            .map(|d| d.reason());
         assert!(for_bound.is_some());
         assert_eq!(
             for_bound, for_plain,
             "the answer must not tell a bound key from a plain entry"
         );
+        assert_eq!(
+            for_plain, for_unknown,
+            "nor a real entry from an id that is none"
+        );
+    });
+}
+
+#[test]
+fn a_store_key_of_any_other_length_than_the_cipher_key_is_refused_and_the_exact_one_is_made() {
+    let vault = serve(&world(), ServeFlaw::None);
+    futures::executor::block_on(async {
+        let person = access(&vault, &manager()).await;
+        for short in [16, 24, 31, 33, 64, 1024] {
+            assert!(
+                person.generate(&new_key(), short, &stamp()).await.is_err(),
+                "{short} bytes"
+            );
+        }
+        assert!(person.generate(&new_key(), 32, &stamp()).await.is_ok());
     });
 }
