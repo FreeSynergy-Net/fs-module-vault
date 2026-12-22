@@ -254,23 +254,23 @@ impl VaultAccess for ServedAccess {
         access: &AccessName,
         _: &Stamped,
     ) -> Result<(), VaultDenied> {
-        // A key bound to one door may be bound only to a module the catalog grants with this kind (before the person is asked).
-        if let Some((kind, props)) = self
+        // The door's own right first (a door with none learns nothing of the entry, bound or not), then the catalog, then the person.
+        let meta = self
             .shared
             .core
-            .kind_and_props(bridge::id_in(id))
+            .preview(Verb::Allow, &self.access, bridge::id_in(id))
             .await
-            .map_err(|e| bridge::denied(&e))?
-        {
-            let kind = fs_vault::entry_kind(kind.as_str()).ok_or_else(VaultDenied::no_access)?;
-            if props.bound_door()
-                && !crate::bound_door::still_granted(
-                    &*self.shared.catalog,
-                    &self.shared.edge,
-                    access,
-                    &kind,
-                )
-            {
+            .map_err(|e| bridge::denied(&e))?;
+        if meta.props.bound_door() {
+            // A key bound to one door may be bound only to a module the catalog grants with this kind.
+            let kind =
+                fs_vault::entry_kind(meta.kind.as_str()).ok_or_else(VaultDenied::no_access)?;
+            if !crate::bound_door::still_granted(
+                &*self.shared.catalog,
+                &self.shared.edge,
+                access,
+                &kind,
+            ) {
                 return Err(VaultDenied::no_access());
             }
         }

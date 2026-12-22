@@ -61,7 +61,11 @@ async fn the_bound_door_leases_for_the_store_key_purpose() {
     let id = make(&e).await;
     let survey = module("fs-module-survey");
     bind(&e, id, &survey).await;
-    let lease = e.core.lease(&survey, id, p("store-key")).await.unwrap();
+    let lease = e
+        .core
+        .lease_bound(&survey, id, p("store-key"), &|_| true)
+        .await
+        .unwrap();
     assert_eq!(
         e.core.material(&lease).await.unwrap().expose_secret().len(),
         32
@@ -75,7 +79,11 @@ async fn another_purpose_is_refused_for_a_store_key() {
     let survey = module("fs-module-survey");
     bind(&e, id, &survey).await;
     assert_eq!(
-        refused(e.core.lease(&survey, id, p("deploy.start")).await),
+        refused(
+            e.core
+                .lease_bound(&survey, id, p("deploy.start"), &|_| true)
+                .await
+        ),
         Refusal::NotAllowed
     );
 }
@@ -99,7 +107,11 @@ async fn module_b_cannot_lease_the_key_of_module_a() {
     let other = module("fs-module-other");
     // not agreed: the person has not said yes to it
     assert_eq!(
-        refused(e.core.lease(&other, id, p("store-key")).await),
+        refused(
+            e.core
+                .lease_bound(&other, id, p("store-key"), &|_| true)
+                .await
+        ),
         Refusal::NotYet
     );
 }
@@ -217,4 +229,33 @@ async fn a_proof_for_another_kind_or_another_door_makes_nothing() {
 async fn an_ordinary_kind_is_generated_without_a_proof_as_before() {
     let e = env().await;
     assert!(e.core.generate(&door(), new_entry()).await.is_ok());
+}
+
+#[tokio::test]
+async fn the_plain_lease_refuses_a_bound_key() {
+    let e = env().await;
+    let id = make(&e).await;
+    let survey = module("fs-module-survey");
+    bind(&e, id, &survey).await;
+    // even the bound door cannot lease it without the service's catalog check
+    assert_eq!(
+        refused(e.core.lease(&survey, id, p("store-key")).await),
+        Refusal::NotAllowed
+    );
+}
+
+#[tokio::test]
+async fn the_bound_lease_refuses_when_the_catalog_no_longer_grants() {
+    let e = env().await;
+    let id = make(&e).await;
+    let survey = module("fs-module-survey");
+    bind(&e, id, &survey).await;
+    assert_eq!(
+        refused(
+            e.core
+                .lease_bound(&survey, id, p("store-key"), &|_| false)
+                .await
+        ),
+        Refusal::NotAllowed
+    );
 }

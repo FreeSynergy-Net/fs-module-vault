@@ -28,6 +28,10 @@ impl VaultCore {
     ) -> Result<Lease, VaultError> {
         let _turn = self.turn().await;
         let coupled = |m: &EntryMeta| {
+            // An entry bound to one door is leased only through `lease_bound` (the service's catalog check): fail closed here.
+            if m.props.bound_door() {
+                return Err(Refusal::NotAllowed);
+            }
             PurposeCoupling.check(&LeaseCase {
                 meta: m,
                 purpose: &purpose,
