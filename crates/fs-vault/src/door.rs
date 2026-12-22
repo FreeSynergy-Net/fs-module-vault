@@ -41,7 +41,8 @@ impl Action {
     pub const fn power(self) -> Option<VaultAction> {
         Some(match self {
             Self::Generate => VaultAction::Generate,
-            Self::Input => VaultAction::Input,
+            // Cancel and expiry are the dialog's own capability and the vault's own clock, never a door's power: they only reuse the word.
+            Self::Input | Self::CancelInput | Self::ExpireInput => VaultAction::Input,
             Self::Lease | Self::Material => VaultAction::Lease,
             Self::Rotate | Self::Submit => VaultAction::Rotate,
             Self::Confirm => VaultAction::Confirm,
@@ -55,8 +56,6 @@ impl Action {
             Self::Allow => VaultAction::Allow,
             Self::ChangeWay => VaultAction::ChangeWay,
             Self::ClaimInput => VaultAction::ClaimInput,
-            // Cancel and expiry are the dialog's own capability and the vault's own clock, never a door's power.
-            Self::CancelInput | Self::ExpireInput => VaultAction::Input,
             Self::Lock | Self::Introduce | Self::ProofPassphrase | Self::ProofOsPresence => {
                 return None;
             }
