@@ -3,7 +3,7 @@
 //!
 //! Pattern: Mutation test - the rows run against `open_connections`, and the file system says whether anything was made.
 
-use fs_types::{BasicValue, PersonArt, PersonRef, Reference};
+use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference};
 use fs_vault::KeyAccount;
 use fs_vault::testing::{MemoryKeySource, TestUnsealer};
 use fs_vault_envelope::NoPerson;

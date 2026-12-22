@@ -2,7 +2,7 @@
 
 mod common;
 use common::*;
-use fs_types::CheckedName;
+use fs_kernel_types::CheckedName;
 use fs_vault::Spent;
 use fs_vault::Verb;
 use fs_vault::testing::spent;
@@ -14,7 +14,7 @@ fn store_key() -> NewEntry {
         label: Label::new("survey store").unwrap(),
     }
 }
-async fn make(e: &Env) -> fs_types::SecretId {
+async fn make(e: &Env) -> fs_kernel_types::SecretId {
     let proof = Spent::for_tests_kind(
         Verb::Generate,
         Kind::new("store-key").unwrap(),
@@ -42,7 +42,7 @@ fn refused<T: std::fmt::Debug>(r: Result<T, VaultError>) -> Refusal {
         other => panic!("expected a refusal, got {other:?}"),
     }
 }
-async fn bind(e: &Env, id: fs_types::SecretId, who: &AccessKind) {
+async fn bind(e: &Env, id: fs_kernel_types::SecretId, who: &AccessKind) {
     let name = who.name().unwrap().clone();
     e.core
         .allow(

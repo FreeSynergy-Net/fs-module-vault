@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use fs_kernel_interfaces::vault::{AccessKind, FieldSink, PendingInput, PendingSink, VaultDenied};
-use fs_types::{Secret as WireSecret, SecretId as WireId};
+use fs_kernel_types::{Secret as WireSecret, SecretId as WireId};
 use fs_vault::{NewEntry, PendingTarget, VaultCore};
 
 use crate::bridge;
@@ -88,7 +88,7 @@ impl InputSink {
 /// Pattern: Capability - the cancel of ONE waiting typed secret; held by the dialog that made it, so no id is looked up for a caller.
 struct CancelInput {
     core: Rc<VaultCore>,
-    id: fs_types::SecretId,
+    id: fs_kernel_types::SecretId,
     /// Whether the secret waits for a module (an entry made at once has nothing to cancel).
     waiting: bool,
 }

@@ -4,7 +4,7 @@
 
 use capnp::message::{Builder, ReaderOptions};
 use capnp::serialize;
-use fs_types::{ObjectId, Secret, SecretId};
+use fs_kernel_types::{ObjectId, Secret, SecretId};
 use zeroize::Zeroizing;
 
 use crate::binding::{Binding, EntryVersion};

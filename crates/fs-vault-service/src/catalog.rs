@@ -7,7 +7,7 @@
 use fs_kernel_interfaces::vault::{
     AccessKind, CatalogReader, EntryKind, FieldName, StandardCatalogReader, VaultSettings,
 };
-use fs_types::{CheckedName, ProviderName};
+use fs_kernel_types::{CheckedName, ProviderName};
 use serde_json::Value;
 
 /// Pattern: Value Object - what the catalog declares for an access: the entry kinds it runs with (empty for a person field).

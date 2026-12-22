@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use fs_kernel_interfaces::vault::VaultAction;
-use fs_types::SecretId;
+use fs_kernel_types::SecretId;
 
 use crate::audit::Action;
 use crate::core::VaultCore;

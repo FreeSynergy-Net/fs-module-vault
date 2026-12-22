@@ -1,6 +1,6 @@
 //! The one place where the types of the core and the types of the contract are turned into each other.
 //!
-//! Pattern: Adapter (the core and the contract now share ONE copy of `fs-types` from the registry; the conversions stay as thin identity-shaped edges until the follow-up card removes them;
+//! Pattern: Adapter (the core and the contract now share ONE copy of `fs-kernel-types` from the registry; the conversions stay as thin identity-shaped edges until the follow-up card removes them;
 //! CHECKLIST). Every conversion checks its input once, at this edge; a refusal never carries a label, a kind or an id.
 
 use fs_kernel_interfaces::vault::{
@@ -8,8 +8,10 @@ use fs_kernel_interfaces::vault::{
     VaultDenied, VaultReason,
 };
 use fs_kernel_interfaces::vault_capnp::EntryState as WireState;
-use fs_types::{CheckedName, ObjectId as WireObjectId, Secret as WireSecret, SecretId as WireId};
-use fs_types::{ObjectId, Secret, SecretId};
+use fs_kernel_types::{
+    CheckedName, ObjectId as WireObjectId, Secret as WireSecret, SecretId as WireId,
+};
+use fs_kernel_types::{ObjectId, Secret, SecretId};
 use fs_vault::repository::RepoError;
 use fs_vault::{EntryMeta, EntryState, Kind, Label, NewEntry, Purpose, Refusal, VaultError};
 

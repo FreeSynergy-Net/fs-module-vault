@@ -5,7 +5,7 @@
 
 mod common;
 use common::{account, door, me, runner};
-use fs_types::SecretId;
+use fs_kernel_types::SecretId;
 use fs_vault::{
     At, Challenge, ChallengeId, ConnectionId, Ledger, LedgerFlaw, PresenceProof, ProofKind,
     ProofRefusal, Proved, Verb, ask,
@@ -14,7 +14,7 @@ use fs_vault::{
 const LIFE: i64 = 5_000;
 
 fn entry(n: u128) -> SecretId {
-    SecretId::new(fs_types::ObjectId(n.to_be_bytes()))
+    SecretId::new(fs_kernel_types::ObjectId(n.to_be_bytes()))
 }
 
 fn asked(id: u64) -> Challenge {

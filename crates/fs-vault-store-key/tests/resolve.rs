@@ -9,8 +9,8 @@ use fs_kernel_interfaces::vault::{
     AccessName, EntryMeta, Lease, LeaseSource, NewEntry, Purpose, SecretField, VaultAccess,
     VaultDenied, VaultReason,
 };
+use fs_kernel_types::{ObjectId, Secret, SecretId, Utc};
 use fs_objects::KeyProvider;
-use fs_types::{ObjectId, Secret, SecretId, Utc};
 use fs_vault_store_key::{StoreKeyError, StoreName, resolve};
 
 /// What the rigged vault answers to a lease.

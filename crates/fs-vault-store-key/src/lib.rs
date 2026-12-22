@@ -17,7 +17,7 @@ pub use store_name::StoreName;
 
 use fs_kernel_interfaces::object::Stamped;
 use fs_kernel_interfaces::vault::{Purpose, VaultAccess};
-use fs_types::{CheckedName, SecretId};
+use fs_kernel_types::{CheckedName, SecretId};
 
 /// The word of the purpose a store key is leased for.
 const PURPOSE: &str = "store-key";

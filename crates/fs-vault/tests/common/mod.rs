@@ -6,9 +6,9 @@ use fs_vault_envelope::NoPerson;
 use std::sync::Arc;
 
 use fs_kernel_interfaces::vault::{AccessKinds, VaultSettings};
+use fs_kernel_types::CheckedName;
+use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
 use fs_objects::v5::{Clock, Store};
-use fs_types::CheckedName;
-use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
 use fs_vault::ValueSeal;
 use fs_vault::audit_store::StoreAudit;
 use fs_vault::store_v5::V5Entries;
@@ -69,7 +69,7 @@ pub fn kinds() -> AccessKinds {
     AccessKinds::standard(VaultSettings::standard())
 }
 /// The person agrees to the runner (what the person's own surface does with the management field).
-pub async fn agree(core: &VaultCore, id: fs_types::SecretId) {
+pub async fn agree(core: &VaultCore, id: fs_kernel_types::SecretId) {
     core.allow(
         &door(),
         id,
@@ -99,7 +99,7 @@ pub fn clock() -> Clock {
 
 impl Env {
     /// The stored state of one entry, read from the file (not through the core).
-    pub async fn store_meta(&self, id: fs_types::SecretId) -> Option<fs_vault::EntryState> {
+    pub async fn store_meta(&self, id: fs_kernel_types::SecretId) -> Option<fs_vault::EntryState> {
         use fs_vault::EntryRepository as _;
         V5Entries::new(self.store.clone(), self.seal.clone())
             .meta(id)

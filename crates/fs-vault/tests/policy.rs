@@ -3,17 +3,21 @@ use common::*;
 use fs_kernel_interfaces::vault::VaultAction::{Allow, Lease, Meta};
 use fs_kernel_interfaces::vault::{EntryFacts, EntryKind, VaultAsk};
 use fs_kernel_interfaces::vault_capnp::EntryState as Wire;
-use fs_types::CheckedName;
-use fs_types::Utc;
+use fs_kernel_types::CheckedName;
+use fs_kernel_types::Utc;
 use fs_vault::door::consent_name;
 use fs_vault::policy::{
     All, EntryCase, EntryLive, KindMay, OwnerIsMe, PersonAgreed, RunsWithKind, Spec, rule_on,
 };
 use fs_vault::{AccessKind, EntryMeta, EntryState, Kind, Label, Purpose, Refusal};
 
-fn meta(state: EntryState, owner: fs_types::PersonRef, allowed: &[&AccessKind]) -> EntryMeta {
+fn meta(
+    state: EntryState,
+    owner: fs_kernel_types::PersonRef,
+    allowed: &[&AccessKind],
+) -> EntryMeta {
     EntryMeta {
-        id: fs_types::SecretId::new(fs_types::ObjectId([1; 16])),
+        id: fs_kernel_types::SecretId::new(fs_kernel_types::ObjectId([1; 16])),
         kind: Kind::new("api-key").unwrap(),
         label: Label::new("x").unwrap(),
         owner,

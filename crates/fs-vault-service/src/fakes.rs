@@ -9,8 +9,8 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use fs_kernel_interfaces::vault::{AccessKind, EntryKind, FieldName, StampClock};
-use fs_types::{CheckedName, ProviderName as CheckedProvider, SecretId as WireId};
-use fs_types::{SecretId, Utc};
+use fs_kernel_types::{CheckedName, ProviderName as CheckedProvider, SecretId as WireId};
+use fs_kernel_types::{SecretId, Utc};
 use fs_vault::repository::{RepoError, Value};
 use fs_vault::{EntryMeta, EntryRepository, EntryState};
 use serde_json::Value as Json;
@@ -108,8 +108,8 @@ impl HandClock {
 }
 
 impl StampClock for HandClock {
-    fn now(&self) -> fs_types::Utc {
-        fs_types::Utc::from_millis(self.0.get())
+    fn now(&self) -> fs_kernel_types::Utc {
+        fs_kernel_types::Utc::from_millis(self.0.get())
     }
 }
 
@@ -146,7 +146,7 @@ impl EntryRepository for MemoryEntries {
     async fn value(&self, id: SecretId) -> Result<Option<Value>, RepoError> {
         let rows = self.rows.borrow();
         let row = rows.get(&id).filter(|r| r.0.state != EntryState::Forgotten);
-        Ok(row.map(|r| fs_types::Secret::new(r.1.clone())))
+        Ok(row.map(|r| fs_kernel_types::Secret::new(r.1.clone())))
     }
     async fn allow(&self, id: SecretId, name: &fs_vault::AccessName) -> Result<(), RepoError> {
         let mut rows = self.rows.borrow_mut();

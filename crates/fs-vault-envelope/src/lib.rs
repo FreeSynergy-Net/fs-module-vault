@@ -41,7 +41,7 @@ pub use refusal::Refusal;
 pub use sealed::Sealed;
 pub use unsealer::{Proof, SealedIdentity, UnsealRefusal, Unsealer};
 
-use fs_types::Secret;
+use fs_kernel_types::Secret;
 
 /// Pattern: Adapter – one envelope for a value (standard: age v1); a new envelope kind is a new object behind this trait.
 pub trait ValueEnvelope: Send + Sync {

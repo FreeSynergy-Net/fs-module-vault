@@ -5,7 +5,7 @@
 //! introduction is refused, never guessed. The catalog states what a package CLAIMS; this look narrows, it never widens.
 
 use fs_kernel_interfaces::vault::{AccessKind, EntryKind};
-use fs_types::CheckedName;
+use fs_kernel_types::CheckedName;
 
 use crate::catalog::{CatalogLook, Declared};
 use crate::facts::Facts;

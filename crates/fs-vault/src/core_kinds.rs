@@ -19,8 +19,8 @@ use crate::repository::RepoError;
 use crate::repository::Value;
 use crate::state::EntryState;
 use crate::types::{NewEntry, VaultError};
+use fs_kernel_types::SecretId;
 use fs_objects::v5::new_id;
-use fs_types::SecretId;
 
 impl VaultCore {
     /// This core stamps new entries with the properties `kinds` names (the floors stay in force whatever the table says).

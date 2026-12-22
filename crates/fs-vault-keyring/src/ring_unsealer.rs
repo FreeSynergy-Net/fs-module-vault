@@ -5,7 +5,7 @@
 //! stays in the keyring entry (never overwritten).
 
 use fs_kernel_registry::Keyed;
-use fs_types::Secret;
+use fs_kernel_types::Secret;
 use fs_vault::KeyAccount;
 use fs_vault::root_key::SourceError;
 use fs_vault_envelope::VaultIdentity;

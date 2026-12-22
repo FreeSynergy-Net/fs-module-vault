@@ -14,7 +14,7 @@ fn refused(r: Result<impl std::fmt::Debug, VaultError>) -> Refusal {
         other => panic!("expected a refusal, got {other:?}"),
     }
 }
-async fn read(e: &Env, id: fs_types::SecretId) -> Vec<u8> {
+async fn read(e: &Env, id: fs_kernel_types::SecretId) -> Vec<u8> {
     let l = e.core.lease(&runner(), id, p("test.read")).await.unwrap();
     e.core.material(&l).await.unwrap().expose_secret().clone()
 }
@@ -178,7 +178,7 @@ async fn who_may_what() {
         Refusal::NotOwner
     );
     assert_eq!(e.core.list(&door(), &me()).await.unwrap().len(), 1);
-    let unknown = fs_types::SecretId::new(fs_types::ObjectId([9; 16]));
+    let unknown = fs_kernel_types::SecretId::new(fs_kernel_types::ObjectId([9; 16]));
     assert_eq!(
         refused(e.core.meta(&door(), unknown).await),
         Refusal::NotFound

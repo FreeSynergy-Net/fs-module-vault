@@ -1,6 +1,6 @@
 //! The age adapter runs the conformance kit, plus the age-specific rows.
 
-use fs_types::{ObjectId, Secret, SecretId};
+use fs_kernel_types::{ObjectId, Secret, SecretId};
 use fs_vault_envelope::kit::run_envelope_conformance;
 use fs_vault_envelope::{
     AgeEnvelope, Binding, EntryVersion, Recipient, Refusal, ValueEnvelope, VaultIdentity,

@@ -12,7 +12,7 @@ use fs_kernel_interfaces::vault::{
     AccessName, InputTarget, NewEntry, Purpose, VaultAccess, VaultDenied, VaultReason,
 };
 use fs_kernel_interfaces::vault_capnp::vault_access as wire;
-use fs_types::{CheckedName, CommandKey, Secret};
+use fs_kernel_types::{CheckedName, CommandKey, Secret};
 
 use super::convert::{id_in, id_out, meta_out, new_entry_in};
 use super::lease::{WireInput, WireLease};

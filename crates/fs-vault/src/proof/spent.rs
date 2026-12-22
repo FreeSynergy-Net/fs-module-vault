@@ -2,7 +2,7 @@
 //!
 //! Pattern: Capability (private constructor) - only the ledger makes one; a verb checks that it is for exactly this action.
 
-use fs_types::SecretId;
+use fs_kernel_types::SecretId;
 
 use super::challenge::Verb;
 use crate::door::AccessName;
@@ -15,7 +15,7 @@ use crate::refusal::Refusal;
 ///
 /// ```compile_fail
 /// use fs_vault::{AccessName, Spent, Verb};
-/// fn forge(entry: Option<fs_types::SecretId>, door: AccessName) -> Spent {
+/// fn forge(entry: Option<fs_kernel_types::SecretId>, door: AccessName) -> Spent {
 ///     Spent { verb: Verb::Allow, entry, door }
 /// }
 /// ```

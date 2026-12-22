@@ -6,7 +6,7 @@
 mod common;
 
 use common::*;
-use fs_types::{ObjectId, SecretId};
+use fs_kernel_types::{ObjectId, SecretId};
 use fs_vault::testing::spent;
 use fs_vault::{Action, EntryState, Refusal, VaultError, Verb};
 

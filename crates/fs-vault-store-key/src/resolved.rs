@@ -5,8 +5,8 @@
 //! fs-objects (it owns that one; honest limit: its memory is not ours to wipe).
 
 use fs_kernel_interfaces::vault::VaultDenied;
+use fs_kernel_types::Secret;
 use fs_objects::{Cipher, EncryptionKey, KeyProvider};
-use fs_types::Secret;
 
 use crate::StoreName;
 

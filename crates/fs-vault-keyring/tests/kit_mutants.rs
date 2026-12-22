@@ -75,7 +75,8 @@ impl Unsealer for Mutant {
                     .ok_or(UnsealRefusal::NoPerson)?;
                 let text =
                     String::from_utf8(s.as_bytes().to_vec()).map_err(|_| UnsealRefusal::Refused)?;
-                VaultIdentity::parse(&fs_types::Secret::new(text)).ok_or(UnsealRefusal::Refused)
+                VaultIdentity::parse(&fs_kernel_types::Secret::new(text))
+                    .ok_or(UnsealRefusal::Refused)
             }
             Flaw::RefusalDetail => {
                 if s.as_bytes().len() < 20 {

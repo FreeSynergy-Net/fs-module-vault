@@ -49,7 +49,7 @@ fn the_timer_drops_a_waiting_secret_and_writes_the_line() {
         core.input_for(
             &typing,
             new,
-            fs_types::Secret::new(b"typed".to_vec()),
+            fs_kernel_types::Secret::new(b"typed".to_vec()),
             target,
         )
         .await

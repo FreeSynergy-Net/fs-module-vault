@@ -8,13 +8,13 @@ use fs_vault::{EntryMeta, EntryRepository, EntryState, Kind, Label, Purpose};
 
 fn meta(n: u8, kind: &str, props: KindProps) -> EntryMeta {
     EntryMeta {
-        id: fs_types::SecretId::new(fs_types::ObjectId([n; 16])),
+        id: fs_kernel_types::SecretId::new(fs_kernel_types::ObjectId([n; 16])),
         kind: Kind::new(kind).unwrap(),
         label: Label::new("a key").unwrap(),
         owner: me(),
         allowed: Vec::new(),
         state: EntryState::Active,
-        created: fs_types::Utc::from_millis(1_000),
+        created: fs_kernel_types::Utc::from_millis(1_000),
         rotated: None,
         shown: false,
         props,

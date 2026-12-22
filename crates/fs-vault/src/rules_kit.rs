@@ -9,7 +9,7 @@ use fs_kernel_interfaces::vault::{
     VaultSettings, consent_needed,
 };
 use fs_kernel_interfaces::vault_capnp::EntryState;
-use fs_types::CheckedName;
+use fs_kernel_types::CheckedName;
 
 type Verdict = Ruling<Granted, VaultDenied>;
 

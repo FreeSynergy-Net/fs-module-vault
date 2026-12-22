@@ -10,7 +10,7 @@ use fs_kernel_interfaces::vault::conformance::{
 use fs_kernel_interfaces::vault::{
     AccessKind, AccessKinds, EntryKind, Purpose, VaultReason, VaultRoot, VaultSettings,
 };
-use fs_types::{CheckedName, ObjectId, SecretId};
+use fs_kernel_types::{CheckedName, ObjectId, SecretId};
 use fs_vault::Action;
 use fs_vault_service::{DataLife, PermitLife, ServeFlaw, SpecEdge, WireSpec};
 
@@ -21,7 +21,10 @@ fn purpose() -> Purpose {
     Purpose::parse("deploy.broadcast-start").unwrap()
 }
 fn stamp() -> fs_kernel_interfaces::object::Stamped {
-    sender_stamp(Sender::Person, fs_types::Utc::from_millis(common::START))
+    sender_stamp(
+        Sender::Person,
+        fs_kernel_types::Utc::from_millis(common::START),
+    )
 }
 fn broadcast() -> WireSpec<'static> {
     WireSpec {

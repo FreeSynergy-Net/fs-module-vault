@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use common::*;
-use fs_types::{SecretId, Utc};
+use fs_kernel_types::{SecretId, Utc};
 use fs_vault::Verb;
 use fs_vault::repository::{RepoError, Value};
 use fs_vault::store_v5::V5Entries;

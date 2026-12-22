@@ -39,7 +39,7 @@ impl AuditLog for StoreAudit {
                     int(e.at.millis()),
                     text(e.action.word()),
                     opt_text(e.entry.map(|s| id_text(s.object_id())).as_deref()),
-                    opt_text(e.door.as_ref().map(fs_types::CheckedName::as_str)),
+                    opt_text(e.door.as_ref().map(fs_kernel_types::CheckedName::as_str)),
                     opt_text(e.purpose.as_ref().map(crate::meta::Purpose::as_str)),
                     opt_text(e.outcome_hint.map(crate::refusal::Refusal::code)),
                 ],

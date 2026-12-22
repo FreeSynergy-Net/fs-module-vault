@@ -17,7 +17,7 @@ use fs_kernel_interfaces::vault::{
     AccessKind, AccessName, EntryMeta as WireMeta, Lease as WireLease, NewEntry as WireNew,
     Purpose, SecretField, VaultAccess, VaultAction, VaultDenied,
 };
-use fs_types::{Secret as WireSecret, SecretId as WireId};
+use fs_kernel_types::{Secret as WireSecret, SecretId as WireId};
 use fs_vault::Verb;
 
 use crate::bridge;

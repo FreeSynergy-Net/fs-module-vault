@@ -9,7 +9,7 @@ use fs_kernel_interfaces::vault::{
     EntryFacts, Granted, VaultAction, VaultAsk, VaultDenied, VaultReason, consent_needed,
 };
 use fs_kernel_interfaces::vault_capnp::EntryState as WireState;
-use fs_types::{BasicValue, PersonRef};
+use fs_kernel_types::{BasicValue, PersonRef};
 
 use crate::door::{AccessKind, AccessName, entry_kind};
 use crate::meta::EntryMeta;

@@ -17,7 +17,7 @@ use std::time::Duration;
 use fs_kernel_interfaces::vault::VaultSettings;
 use fs_kernel_interfaces::vault::conformance::{VaultWorld, standard_world};
 use fs_kernel_interfaces::vault_capnp::{secret_id, vault, vault_access};
-use fs_types::{BasicValue, CheckedName, PersonArt, PersonRef, Reference};
+use fs_kernel_types::{BasicValue, CheckedName, PersonArt, PersonRef, Reference};
 use fs_vault_service::fakes::{FakeSource, FixedLife, ScriptedProof};
 use fs_vault_service::wire::problem::word_of;
 use fs_vault_service::{

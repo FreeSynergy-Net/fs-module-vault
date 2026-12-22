@@ -10,7 +10,7 @@ use std::rc::Rc;
 use common::serve;
 use fs_kernel_interfaces::object::Stamped;
 use fs_kernel_interfaces::vault::conformance::{Sender, sender_stamp, standard_world};
-use fs_types::{CheckedName, ObjectId, SecretId};
+use fs_kernel_types::{CheckedName, ObjectId, SecretId};
 use fs_vault::{Action, ConnectionId};
 use fs_vault_service::fakes::ScriptedProof;
 use std::sync::Arc;
@@ -73,7 +73,10 @@ fn says(vault: &common::Served, yes: bool) -> Rc<fs_vault_service::ServedRoot> {
 }
 
 fn stamp() -> Stamped {
-    sender_stamp(Sender::Person, fs_types::Utc::from_millis(common::START))
+    sender_stamp(
+        Sender::Person,
+        fs_kernel_types::Utc::from_millis(common::START),
+    )
 }
 
 #[test]

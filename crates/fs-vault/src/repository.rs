@@ -4,7 +4,7 @@
 //! never goes through the change log, in the same encrypted file; the core knows only this trait.
 
 use async_trait::async_trait;
-use fs_types::{Secret, SecretId, Utc};
+use fs_kernel_types::{Secret, SecretId, Utc};
 
 use crate::door::AccessName;
 use crate::meta::EntryMeta;

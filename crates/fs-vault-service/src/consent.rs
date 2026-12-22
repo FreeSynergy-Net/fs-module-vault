@@ -17,7 +17,7 @@ use std::time::Duration;
 use crate::program_file::ProgramFile;
 use async_trait::async_trait;
 use fs_kernel_interfaces::vault::VaultDenied;
-use fs_types::SecretId;
+use fs_kernel_types::SecretId;
 use fs_vault::{AccessName, At, Challenge, ChallengeId, ConnectionId, Label, Spent, Verb};
 
 /// What a verb asks to confirm: the entry as the person knows it, and the door the sentence names.

@@ -2,7 +2,7 @@
 //!
 //! Pattern: Value Object – two meaningful parts, never a bare id and number.
 
-use fs_types::SecretId;
+use fs_kernel_types::SecretId;
 
 /// The write counter of an entry; grows by one on every write (rotate, confirm).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

@@ -6,7 +6,7 @@
 
 pub use fs_kernel_interfaces::vault::{AccessKind, AccessKinds, AccessName, VaultSettings};
 use fs_kernel_interfaces::vault::{EntryKind, VaultAction};
-use fs_types::CheckedName;
+use fs_kernel_types::CheckedName;
 
 use crate::audit::Action;
 use crate::refusal::Refusal;

@@ -14,8 +14,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use fs_kernel_interfaces::vault::SystemClock;
+use fs_kernel_types::PersonRef;
 use fs_objects::v5::Clock;
-use fs_types::PersonRef;
 use fs_vault::start_lock::DEFAULT_WAIT;
 use fs_vault::{
     ChallengeWords, ChangeRefusal, Create, KeyAccount, NoPasswordProof, OpenError, Opened,

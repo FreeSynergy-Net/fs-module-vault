@@ -15,7 +15,7 @@ use fs_kernel_interfaces::vault::{Lease, PendingInput, SecretField, VaultDenied,
 use fs_kernel_interfaces::vault_capnp::{
     lease as wire_lease, pending_input as wire_pending, secret_input as wire_input,
 };
-use fs_types::Secret;
+use fs_kernel_types::Secret;
 
 use super::convert::id_out;
 use super::problem::refused;

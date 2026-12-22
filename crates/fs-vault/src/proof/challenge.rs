@@ -3,7 +3,7 @@
 //! Pattern: Value Object (parse, don't validate) - a challenge is bound to the action it asks about, so a yes for one thing is never a
 //! yes for another.
 
-use fs_types::SecretId;
+use fs_kernel_types::SecretId;
 
 use crate::door::AccessName;
 use crate::meta::{Kind, Label};

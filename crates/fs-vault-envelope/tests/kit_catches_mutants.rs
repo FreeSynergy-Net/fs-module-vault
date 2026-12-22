@@ -1,6 +1,6 @@
 //! The kit must fail for an envelope that skips a check (the mutants are real).
 
-use fs_types::Secret;
+use fs_kernel_types::Secret;
 use fs_vault_envelope::kit::run_envelope_conformance;
 use fs_vault_envelope::{
     AgeEnvelope, Binding, Recipient, Refusal, Sealed, ValueEnvelope, VaultIdentity,
@@ -30,7 +30,7 @@ impl ValueEnvelope for IgnoresBinding {
         for n in 0..=255u8 {
             for v in 0..=3u64 {
                 let b = Binding::new(
-                    fs_types::SecretId::new(fs_types::ObjectId([n; 16])),
+                    fs_kernel_types::SecretId::new(fs_kernel_types::ObjectId([n; 16])),
                     fs_vault_envelope::EntryVersion::new(v),
                 );
                 if let Ok(value) = AgeEnvelope.open(b, sealed, with) {

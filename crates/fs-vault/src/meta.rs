@@ -2,7 +2,7 @@
 //!
 //! Pattern: Value object – the AS2 side of an entry; never the value, never a hash or prefix of it.
 
-use fs_types::{PersonRef, SecretId, Utc};
+use fs_kernel_types::{PersonRef, SecretId, Utc};
 
 use crate::door::AccessName;
 use crate::kind_rules::KindProps;

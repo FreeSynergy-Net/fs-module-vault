@@ -6,7 +6,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use age::secrecy::ExposeSecret;
-use fs_types::Secret;
+use fs_kernel_types::Secret;
 
 /// Who a value is sealed to (the public half). Not secret.
 #[derive(Clone, Debug)]

@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference};
 use fs_rpc::ServerIdentity;
-use fs_types::{BasicValue, PersonArt, PersonRef, Reference};
 use fs_vault::{KeyAccount, OpenError};
 use fs_vault_envelope::Unsealer;
 use fs_vault_keyring::{OsKeyring, PassphraseUnsealer, RawProfile, UnsealProfile, Unsealers};

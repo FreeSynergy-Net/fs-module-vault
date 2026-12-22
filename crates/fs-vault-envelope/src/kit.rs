@@ -2,7 +2,7 @@
 //!
 //! Pattern: Template Method – one fixed list of checks and mutants, run against any envelope object.
 
-use fs_types::{ObjectId, Secret, SecretId};
+use fs_kernel_types::{ObjectId, Secret, SecretId};
 
 use crate::{Binding, EntryVersion, Refusal, ValueEnvelope, VaultIdentity};
 

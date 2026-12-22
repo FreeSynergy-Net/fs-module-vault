@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use fs_types::SecretId;
+use fs_kernel_types::SecretId;
 use fs_vault::testing::{MemoryKeySource, TestUnsealer};
 use fs_vault::{
     At, Challenge, ChallengeId, ConnectionId, KeyAccount, NoPasswordProof, PassphraseProof,
@@ -23,7 +23,7 @@ fn challenge() -> Challenge {
     Challenge {
         id: ChallengeId::new(1),
         verb: Verb::Allow,
-        entry: Some(SecretId::new(fs_types::ObjectId([1; 16]))),
+        entry: Some(SecretId::new(fs_kernel_types::ObjectId([1; 16]))),
         kind: None,
         label: fs_vault::Label::new("Mail login").unwrap(),
         door: fs_vault::consent_name("runner:fs-module-broadcast").unwrap(),

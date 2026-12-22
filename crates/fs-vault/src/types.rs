@@ -7,7 +7,7 @@ use crate::door::AccessKind;
 use crate::meta::{Kind, Label, Purpose};
 use crate::refusal::Refusal;
 use crate::repository::RepoError;
-use fs_types::SecretId;
+use fs_kernel_types::SecretId;
 
 /// What an action can end in. Never holds a value.
 #[derive(Clone, Debug, PartialEq, Eq)]

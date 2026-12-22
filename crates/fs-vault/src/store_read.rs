@@ -2,11 +2,11 @@
 //!
 //! Pattern: Adapter (typed rows to `EntryMeta`); a row that cannot be read back is "damaged row", never a guess.
 
+use fs_kernel_types::{SecretId, Utc};
 use fs_objects::v5::Conn;
 use fs_objects::v5::codec::{
     Row, get_bool, get_id, get_int, get_opt_int, get_opt_text, get_text, id_text, person_of, text,
 };
-use fs_types::{SecretId, Utc};
 use turso::Value as Cell;
 
 use crate::door::{AccessName, consent_name};

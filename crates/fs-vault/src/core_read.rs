@@ -3,7 +3,7 @@
 //! Pattern: Command (each method is one audited action; `lease` and `material` both run the whole rules of the door).
 
 use fs_kernel_interfaces::vault::VaultAction;
-use fs_types::{BasicValue, PersonRef, SecretId};
+use fs_kernel_types::{BasicValue, PersonRef, SecretId};
 
 use crate::audit::Action;
 use crate::core::VaultCore;

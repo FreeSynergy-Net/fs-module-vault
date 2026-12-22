@@ -214,7 +214,7 @@ mod tests {
     use super::super::challenge::Verb;
     use super::*;
     use crate::door::AccessName;
-    use fs_types::SecretId;
+    use fs_kernel_types::SecretId;
 
     fn door() -> AccessName {
         crate::consent_name("runner:fs-test").expect("a door name")
@@ -222,7 +222,7 @@ mod tests {
 
     #[test]
     fn a_proof_without_an_entry_never_opens_an_entry_verb_and_back() {
-        let id = SecretId::new(fs_types::ObjectId([1; 16]));
+        let id = SecretId::new(fs_kernel_types::ObjectId([1; 16]));
         let about_the_vault = Spent::for_tests(Verb::ChangeWay, None, door());
         assert!(
             about_the_vault

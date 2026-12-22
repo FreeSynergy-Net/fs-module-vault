@@ -6,12 +6,15 @@ use common::serve;
 use fs_kernel_interfaces::object::Stamped;
 use fs_kernel_interfaces::vault::conformance::{Sender, sender_stamp, standard_world};
 use fs_kernel_interfaces::vault::{EntryKind, NewEntry, Purpose, VaultAccess};
-use fs_types::{CheckedName, ProviderName};
+use fs_kernel_types::{CheckedName, ProviderName};
 use fs_vault_service::{ServeFlaw, WireSpec};
 use std::rc::Rc;
 
 fn stamp() -> Stamped {
-    sender_stamp(Sender::Person, fs_types::Utc::from_millis(common::START))
+    sender_stamp(
+        Sender::Person,
+        fs_kernel_types::Utc::from_millis(common::START),
+    )
 }
 fn manager() -> WireSpec<'static> {
     WireSpec {
@@ -198,7 +201,7 @@ fn a_door_with_no_right_to_allow_hears_the_same_for_a_bound_key_a_plain_entry_an
             )
             .await
             .unwrap();
-        let unknown = fs_types::SecretId::new(fs_types::ObjectId([2; 16]));
+        let unknown = fs_kernel_types::SecretId::new(fs_kernel_types::ObjectId([2; 16]));
         let survey = access(&vault, &module("fs-module-survey")).await;
         let name = fs_vault::consent_name("runner:fs-module-survey").unwrap();
         let for_bound = survey

@@ -4,7 +4,7 @@
 //! cannot be written, the action does not run.
 
 use async_trait::async_trait;
-use fs_types::{SecretId, Utc};
+use fs_kernel_types::{SecretId, Utc};
 
 use crate::door::AccessName;
 use crate::meta::Purpose;

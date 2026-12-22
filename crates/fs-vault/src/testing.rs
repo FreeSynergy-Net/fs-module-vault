@@ -134,7 +134,7 @@ impl fs_vault_envelope::Unsealer for TestUnsealer {
     ) -> Result<fs_vault_envelope::VaultIdentity, fs_vault_envelope::UnsealRefusal> {
         let text = String::from_utf8(sealed.as_bytes().to_vec())
             .map_err(|_| fs_vault_envelope::UnsealRefusal::Refused)?;
-        fs_vault_envelope::VaultIdentity::parse(&fs_types::Secret::new(text))
+        fs_vault_envelope::VaultIdentity::parse(&fs_kernel_types::Secret::new(text))
             .ok_or(fs_vault_envelope::UnsealRefusal::Refused)
     }
 }
@@ -149,7 +149,7 @@ impl fs_vault_envelope::Unsealer for TestUnsealer {
 #[must_use]
 pub fn spent(
     verb: crate::Verb,
-    id: fs_types::SecretId,
+    id: fs_kernel_types::SecretId,
     door: &crate::AccessKind,
     target: Option<&crate::AccessName>,
 ) -> crate::Spent {

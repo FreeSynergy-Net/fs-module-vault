@@ -9,7 +9,7 @@
 use fs_kernel_interfaces::module::{Actor, Caller, Context};
 use fs_kernel_interfaces::object::{Command, Stamped};
 use fs_kernel_interfaces::vault::StampClock;
-use fs_types::{CheckedName, CommandKey, KindName, PersonRef};
+use fs_kernel_types::{CheckedName, CommandKey, KindName, PersonRef};
 
 /// Pattern: Factory - the stamp of one connection, made once, from what the system measured.
 pub struct ServiceStamp {

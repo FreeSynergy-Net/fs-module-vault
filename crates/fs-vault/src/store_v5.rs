@@ -9,11 +9,11 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use fs_kernel_types::{SecretId, Utc};
 use fs_objects::v5::Store;
 use fs_objects::v5::codec::{
     boolean, id_text, id_value, int, opt_int, opt_text, person_values, text,
 };
-use fs_types::{SecretId, Utc};
 use fs_vault_envelope::{Binding, EntryVersion, Sealed};
 use turso::Value as Cell;
 

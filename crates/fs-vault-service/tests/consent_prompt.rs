@@ -11,7 +11,7 @@ use std::time::Duration;
 use common::serve;
 use fs_kernel_interfaces::object::Stamped;
 use fs_kernel_interfaces::vault::conformance::{Sender, sender_stamp, standard_world};
-use fs_types::{ObjectId, SecretId};
+use fs_kernel_types::{ObjectId, SecretId};
 use fs_vault::{Action, ConnectionId, PresenceProof};
 use fs_vault_service::fakes::SlowProof;
 use fs_vault_service::{ConsentLimits, FreshProof, Hardened, ServeFlaw, WireSpec};
@@ -58,7 +58,10 @@ fn fresh(
 }
 
 fn stamp() -> Stamped {
-    sender_stamp(Sender::Person, fs_types::Utc::from_millis(common::START))
+    sender_stamp(
+        Sender::Person,
+        fs_kernel_types::Utc::from_millis(common::START),
+    )
 }
 
 fn limits(wait_ms: u64, max_declines: u32) -> ConsentLimits {

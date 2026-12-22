@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use fs_types::Secret;
+use fs_kernel_types::Secret;
 use fs_vault::root_key::SourceError;
 use fs_vault::{KeyAccount, RootKey, RootKeySource};
 use keyring_core::{CredentialStore, Entry, Error};

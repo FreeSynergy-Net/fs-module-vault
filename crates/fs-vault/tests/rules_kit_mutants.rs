@@ -5,7 +5,7 @@
 use fs_kernel_decision::{Decide, NeedKey, Needed, Pending, Ruling};
 use fs_kernel_interfaces::vault::{Granted, VaultAction, VaultAsk, VaultDenied};
 use fs_kernel_interfaces::vault_capnp::EntryState;
-use fs_types::CheckedName;
+use fs_kernel_types::CheckedName;
 use fs_vault::DoorRules;
 use fs_vault::rules_kit::failed_rows;
 

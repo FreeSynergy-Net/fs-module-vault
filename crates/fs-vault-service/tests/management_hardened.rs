@@ -5,7 +5,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use fs_types::{BasicValue, PersonArt, PersonRef, Reference};
+use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference};
 use fs_vault::KeyAccount;
 use fs_vault::testing::{MemoryKeySource, TestUnsealer};
 use fs_vault_envelope::NoPerson;

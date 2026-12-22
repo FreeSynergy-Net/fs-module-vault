@@ -26,7 +26,7 @@ fn p() -> Purpose {
     Purpose::new("test.read").unwrap()
 }
 
-async fn typed(e: &Env) -> fs_types::SecretId {
+async fn typed(e: &Env) -> fs_kernel_types::SecretId {
     e.core
         .input_for(&plain_field(), new_entry(), secret(b"typed"), target())
         .await

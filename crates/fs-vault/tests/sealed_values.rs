@@ -10,9 +10,9 @@ use fs_vault_envelope::NoPerson;
 use std::sync::Arc;
 
 use common::*;
+use fs_kernel_types::SecretId;
 use fs_objects::v5::Store;
 use fs_objects::v5::codec::{get_int, get_text, id_value, text};
-use fs_types::SecretId;
 use fs_vault::repository::RepoError;
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::RecordingAudit;

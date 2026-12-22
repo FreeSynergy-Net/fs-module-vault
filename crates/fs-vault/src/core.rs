@@ -5,8 +5,8 @@
 
 use std::cell::Cell;
 
+use fs_kernel_types::{PersonRef, SecretId, Utc};
 use fs_objects::v5::Clock;
-use fs_types::{PersonRef, SecretId, Utc};
 
 use crate::audit::{Action, AuditEvent, AuditLog};
 use crate::audit_store::StoreAudit;

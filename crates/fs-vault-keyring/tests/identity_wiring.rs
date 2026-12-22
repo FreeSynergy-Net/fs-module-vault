@@ -8,8 +8,8 @@
 use std::path::Path;
 use std::sync::Mutex;
 
+use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
 use fs_objects::v5::{Clock, Store};
-use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
 use fs_vault::Verb;
 use fs_vault::rules_kit::{manager, runner};
 use fs_vault::testing::spent;
@@ -53,7 +53,7 @@ async fn read_back(
     keys: &MemoryKeySource,
     unsealer: &dyn Unsealer,
     ask: &dyn Ask,
-    id: fs_types::SecretId,
+    id: fs_kernel_types::SecretId,
 ) -> Result<Vec<u8>, OpenError> {
     let opened = open_or_init(path, &account(), keys, unsealer, ask, 9).await?;
     let core = VaultCore::open(opened, me(), Clock::system());
@@ -74,7 +74,7 @@ async fn put(
     keys: &MemoryKeySource,
     unsealer: &dyn Unsealer,
     ask: &dyn Ask,
-) -> fs_types::SecretId {
+) -> fs_kernel_types::SecretId {
     let opened = open_or_init(path, &account(), keys, unsealer, ask, 1)
         .await
         .unwrap();

@@ -8,7 +8,7 @@ use fs_kernel_interfaces::vault::{
     EntryKind, EntryLabel, EntryMeta, NewEntry, VaultDenied, VaultReason,
 };
 use fs_kernel_interfaces::vault_capnp::{entry_meta, secret_id};
-use fs_types::{CheckedName, ObjectId, SecretId};
+use fs_kernel_types::{CheckedName, ObjectId, SecretId};
 
 fn bad() -> VaultDenied {
     VaultDenied::because(VaultReason::BadInput)

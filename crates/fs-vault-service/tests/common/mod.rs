@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use fs_kernel_interfaces::vault::conformance::{OpenVault, VaultFixture, VaultWorld};
 use fs_kernel_interfaces::vault::{VaultRoot, VaultSettings};
+use fs_kernel_types::CheckedName;
+use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference, Secret, SecretId, Utc};
 use fs_objects::v5::Clock;
-use fs_types::CheckedName;
-use fs_types::{BasicValue, PersonArt, PersonRef, Reference, Secret, SecretId, Utc};
 use fs_vault::testing::RecordingAudit;
 use fs_vault::{
     ConnectionId, DoorRules, EntryMeta, EntryRepository, EntryState, Kind, Label, VaultCore,
@@ -83,7 +83,7 @@ pub fn serve(world: &VaultWorld, flaw: ServeFlaw) -> Served {
     let repo = MemoryEntries::default();
     for e in &world.entries {
         let meta = EntryMeta {
-            id: SecretId::new(fs_types::ObjectId(e.id.object_id().0)),
+            id: SecretId::new(fs_kernel_types::ObjectId(e.id.object_id().0)),
             kind: Kind::new(e.kind.as_str()).unwrap(),
             label: Label::new("a world entry").unwrap(),
             owner: me(),

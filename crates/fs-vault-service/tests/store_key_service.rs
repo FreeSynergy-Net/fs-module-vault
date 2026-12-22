@@ -8,12 +8,15 @@ use common::serve;
 use fs_kernel_interfaces::object::Stamped;
 use fs_kernel_interfaces::vault::conformance::{Sender, sender_stamp, standard_world};
 use fs_kernel_interfaces::vault::{EntryKind, NewEntry, Purpose, VaultAccess, VaultReason};
-use fs_types::{CheckedName, ProviderName};
+use fs_kernel_types::{CheckedName, ProviderName};
 use fs_vault_service::{ServeFlaw, WireSpec};
 use std::rc::Rc;
 
 fn stamp() -> Stamped {
-    sender_stamp(Sender::Person, fs_types::Utc::from_millis(common::START))
+    sender_stamp(
+        Sender::Person,
+        fs_kernel_types::Utc::from_millis(common::START),
+    )
 }
 fn manager() -> WireSpec<'static> {
     WireSpec {

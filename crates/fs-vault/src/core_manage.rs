@@ -2,7 +2,7 @@
 //!
 //! Pattern: Command (each method is one audited step along the table of `EntryState`).
 
-use fs_types::SecretId;
+use fs_kernel_types::SecretId;
 
 use crate::audit::Action;
 use crate::core::VaultCore;
