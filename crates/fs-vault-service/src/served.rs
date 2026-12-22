@@ -15,38 +15,17 @@ use async_trait::async_trait;
 use fs_kernel_interfaces::object::Stamped;
 use fs_kernel_interfaces::vault::{
     AccessKind, AccessName, EntryMeta as WireMeta, Lease as WireLease, NewEntry as WireNew,
-    Purpose, SecretField, StampClock, VaultAccess, VaultAction, VaultDenied,
+    Purpose, SecretField, VaultAccess, VaultAction, VaultDenied,
 };
 use fs_types::{Secret as WireSecret, SecretId as WireId};
-use fs_vault::{ConnectionId, Spent, VaultCore, Verb};
+use fs_vault::{Spent, Verb};
 
 use crate::bridge;
-use crate::consent::{Consent, Wanted};
+use crate::consent::Wanted;
 use crate::field::{InputSink, RotateSink};
-use crate::flaw::Flaws;
 use crate::lease_source::{EndsAt, OneUse};
-use crate::life::PermitLife;
-use crate::program_file::ProgramFile;
 
-/// Pattern: Parameter Object - what an introduced access shares with the root that made it.
-#[derive(Clone)]
-pub struct Shared {
-    /// The core every access of this vault asks.
-    pub core: Rc<VaultCore>,
-    /// The active permit profile's life of a lease.
-    pub life: Rc<dyn PermitLife>,
-    /// The service's own clock.
-    pub clock: Rc<dyn StampClock>,
-    /// The switch of the flaws (empty in a service build).
-    pub flaws: Flaws,
-    /// What confirms a consent or a change with a fresh proof of presence (`NoManagement` when there is none: those verbs are absent).
-    pub consent: Rc<dyn Consent>,
-    /// This connection, as the service's own accept numbered it (never said by a client).
-    pub connection: ConnectionId,
-    /// The program file hygiene saw on the other end (the decline limit counts per program too, so a program that introduces itself
-    /// under another door name does not start again).
-    pub peer: Option<ProgramFile>,
-}
+pub use crate::shared::Shared;
 
 /// Pattern: Proxy (Capability) - one access, for one resolved kind.
 pub struct ServedAccess {

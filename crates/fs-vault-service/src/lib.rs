@@ -33,6 +33,7 @@ mod prompt_gate;
 pub mod prompt_texts;
 pub mod root;
 pub mod served;
+mod shared;
 pub mod start;
 pub mod wire;
 
