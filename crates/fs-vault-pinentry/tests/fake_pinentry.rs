@@ -218,3 +218,24 @@ fn a_helper_left_behind_by_a_clean_leave_is_ended() {
         "the helper is gone: {stat}"
     );
 }
+
+/// A terminal pinentry puts the terminal right when it is told TERM: it gets the chance before the kill.
+#[test]
+fn the_polite_signal_comes_before_the_kill() {
+    let _one = serial();
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("restored");
+    let script = format!(
+        "#!/bin/sh\ntrap 'echo done > {0}; exit 0' TERM\necho 'OK hi'\nwhile read -r line; do\n  case \"$line\" in\n    GETPIN*) echo 'D x'; echo OK ;;\n    BYE*) sleep 5 & wait ;;\n    *) echo OK ;;\n  esac\ndone\n",
+        marker.display()
+    );
+    let path = dir.path().join("pinentry-terminal");
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let ask = PinentryAsk::new(PinentryPath::new(path).unwrap(), test_texts());
+    assert!(ask.passphrase(Purpose::Unseal).is_some());
+    assert!(
+        marker.exists(),
+        "the program was told to leave before it was killed"
+    );
+}

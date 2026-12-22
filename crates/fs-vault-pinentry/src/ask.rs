@@ -14,6 +14,9 @@ use crate::texts::PromptTexts;
 /// The default time a prompt gets after its own timeout before it is ended.
 pub const DEFAULT_GRACE: Duration = Duration::from_secs(3);
 
+/// The default time a prompt gets between the polite signal and the kill.
+pub const DEFAULT_COURTESY: Duration = Duration::from_millis(150);
+
 /// Pattern: Adapter – asks the person through pinentry. `None` when the person cancels, types nothing, or no prompt can be started.
 #[derive(Clone, Debug)]
 pub struct PinentryAsk {
@@ -23,6 +26,8 @@ pub struct PinentryAsk {
     wait: Option<Duration>,
     /// How long after its own timeout a prompt that is still there is ended (data; the default is [`DEFAULT_GRACE`]).
     grace: Duration,
+    /// How long a prompt gets to put its terminal right after the polite signal before it is killed (data; default [`DEFAULT_COURTESY`]).
+    courtesy: Duration,
 }
 
 impl PinentryAsk {
@@ -34,6 +39,7 @@ impl PinentryAsk {
             texts,
             wait: None,
             grace: DEFAULT_GRACE,
+            courtesy: DEFAULT_COURTESY,
         }
     }
 
@@ -41,6 +47,13 @@ impl PinentryAsk {
     #[must_use]
     pub fn with_grace(mut self, grace: Duration) -> Self {
         self.grace = grace;
+        self
+    }
+
+    /// The same prompt, but a prompt that is ended gets `courtesy` after the polite signal before the kill.
+    #[must_use]
+    pub fn with_courtesy(mut self, courtesy: Duration) -> Self {
+        self.courtesy = courtesy;
         self
     }
 
@@ -69,7 +82,7 @@ impl PinentryAsk {
         let deadline = dialog
             .timeout
             .map(|seconds| Duration::from_secs(u64::from(seconds)) + self.grace);
-        let mut session = Session::open(self.program.as_path(), deadline).ok()?;
+        let mut session = Session::open(self.program.as_path(), deadline, self.courtesy).ok()?;
         let typed = Self::converse(&mut session, dialog).ok()??;
         Passphrase::new(typed.expose_secret().to_string())
     }
