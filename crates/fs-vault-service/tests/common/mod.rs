@@ -92,6 +92,7 @@ pub fn serve(world: &VaultWorld, flaw: ServeFlaw) -> Served {
             created: Utc::from_millis(START),
             rotated: None,
             shown: false,
+            props: fs_vault::kind_rules::KindProps::default(),
         };
         futures::executor::block_on(repo.insert(&meta, Secret::new(world.canary.clone()))).unwrap();
     }

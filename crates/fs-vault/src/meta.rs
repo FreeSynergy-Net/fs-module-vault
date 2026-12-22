@@ -5,6 +5,7 @@
 use fs_types::{PersonRef, SecretId, Utc};
 
 use crate::door::AccessName;
+use crate::kind_rules::KindProps;
 use crate::refusal::Refusal;
 use crate::state::EntryState;
 
@@ -125,4 +126,6 @@ pub struct EntryMeta {
     pub rotated: Option<Utc>,
     /// Whether the value was shown once (set by `show_once`, never cleared).
     pub shown: bool,
+    /// The properties of its kind, stamped when it was made (plain for an entry that has none).
+    pub props: KindProps,
 }

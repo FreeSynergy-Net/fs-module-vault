@@ -218,6 +218,7 @@ impl VaultCore {
             created: self.now(),
             rotated: None,
             shown: false,
+            props: crate::kind_rules::KindProps::default(),
         })
     }
 

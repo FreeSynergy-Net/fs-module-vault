@@ -22,6 +22,7 @@ fn meta(state: EntryState, owner: fs_types::PersonRef, allowed: &[&AccessKind]) 
         created: Utc::from_millis(1),
         rotated: None,
         shown: false,
+        props: fs_vault::kind_rules::KindProps::default(),
     }
 }
 

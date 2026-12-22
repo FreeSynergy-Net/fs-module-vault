@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use fs_objects::v5::Store;
-use fs_objects::v5::codec::{boolean, id_text, id_value, int, opt_int, person_values, text};
+use fs_objects::v5::codec::{boolean, id_text, id_value, int, opt_int, opt_text, person_values, text};
 use fs_types::{SecretId, Utc};
 use fs_vault_envelope::{Binding, EntryVersion, Sealed};
 use turso::Value as Cell;
@@ -112,6 +112,18 @@ impl EntryRepository for V5Entries {
                 c.exec(
                     "INSERT INTO vault_allowed (entry, door) VALUES (?,?)",
                     vec![text(&id), text(&p.to_string())],
+                )
+                .await?;
+            }
+            if !m.props.is_plain() {
+                c.exec(
+                    "INSERT INTO vault_entry_props (entry, generated_only, bound_door, purpose) VALUES (?,?,?,?)",
+                    vec![
+                        text(&id),
+                        boolean(m.props.generated_only()),
+                        boolean(m.props.bound_door()),
+                        opt_text(m.props.purpose().map(crate::meta::Purpose::as_str)),
+                    ],
                 )
                 .await?;
             }

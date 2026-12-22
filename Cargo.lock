@@ -1439,6 +1439,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-vault-store-key"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "fs-kernel-interfaces",
+ "fs-objects",
+ "fs-types",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "funty"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

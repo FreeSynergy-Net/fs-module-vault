@@ -35,6 +35,24 @@ pub const ENTRY: Table = Table {
     indexes: &[],
 };
 
+/// The properties of an entry's kind, stamped when the entry was made (advisors 1 + 2, 22.12.2026). One row per entry that has any
+/// property; NO row means a plain entry, so the entries that exist before this table need no migration. Never rewritten: a later
+/// change of the kinds data cannot lift a property from an entry that exists.
+pub const ENTRY_PROPS: Table = Table {
+    name: "vault_entry_props",
+    cols: &[
+        Col::req("entry", Ref),
+        Col::req("generated_only", Bool),
+        Col::req("bound_door", Bool),
+        Col::opt("purpose", Text),
+    ],
+    constraints: &[
+        "PRIMARY KEY (entry)",
+        "FOREIGN KEY (entry) REFERENCES vault_entry(id) ON DELETE CASCADE",
+    ],
+    indexes: &[],
+};
+
 /// The doors the person agreed to for an entry (`runner:<module>`, `field:<package>/<field>`).
 pub const ALLOWED: Table = Table {
     name: "vault_allowed",
@@ -143,7 +161,8 @@ pub const AUDIT_V1: Table = Table {
 };
 
 static TABLES_V1: [Table; 4] = [ENTRY, ALLOWED_V1, VALUE_V1, AUDIT_V1];
-static TABLES: [Table; 5] = [ENTRY, ALLOWED, VALUE, AUDIT, IDENTITY];
+static TABLES: [Table; 6] = [ENTRY, ALLOWED, VALUE, AUDIT, IDENTITY, ENTRY_PROPS];
+static TABLES_V5: [Table; 1] = [ENTRY_PROPS];
 
 /// Step 2: the value table is made again with `sealed` and `version`, and the identity table is made. The plain `value`
 /// column goes with the old table. `open_or_init` refuses a file that still holds plain values BEFORE this step runs
@@ -176,11 +195,12 @@ fn doors_not_programs<'a>(c: &'a Conn<'_>) -> StepFuture<'a> {
     })
 }
 
-static STEPS: [Step; 4] = [
+static STEPS: [Step; 5] = [
     Step::Create(&TABLES_V1),
     Step::Code("vault-value-sealed", seal_values),
     Step::Code("vault-identity-sealed", seal_identity),
     Step::Code("vault-doors", doors_not_programs),
+    Step::Create(&TABLES_V5),
 ];
 
 /// The domain the vault registers in its file.
