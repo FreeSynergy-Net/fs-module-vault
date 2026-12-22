@@ -8,9 +8,10 @@
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use secrecy::SecretString;
 use zeroize::Zeroize;
@@ -21,8 +22,6 @@ const MAX_LINE: usize = 1000;
 const MAX_DATA: usize = 4096;
 /// The longest request line of the protocol.
 const MAX_REQUEST: usize = 1000;
-/// How long the program gets to leave by itself after `BYE` before it is ended.
-const LEAVE: Duration = Duration::from_secs(1);
 
 /// A refused request or a broken pipe.
 #[derive(Debug)]
@@ -46,10 +45,12 @@ fn locked(child: &Mutex<Child>) -> MutexGuard<'_, Child> {
 /// A running pinentry. Dropping it says `BYE`, waits a moment, then ends the program: nothing is left running.
 pub(crate) struct Session {
     child: Arc<Mutex<Child>>,
+    /// Set under the child's lock once the leader is reaped: from then on its pid may be anyone's, so nothing is signalled.
+    reaped: Arc<AtomicBool>,
     output: ChildStdin,
     input: BufReader<ChildStdout>,
     /// Dropped with the session: the watchdog sees the channel close and leaves without ending anything.
-    _release: Option<Sender<()>>,
+    release: Option<Sender<()>>,
 }
 
 impl Session {
@@ -64,12 +65,14 @@ impl Session {
         let output = child.stdin.take().ok_or(SessionError::Broken)?;
         let input = BufReader::new(child.stdout.take().ok_or(SessionError::Broken)?);
         let child = Arc::new(Mutex::new(child));
-        let release = deadline.map(|deadline| watchdog(&child, deadline));
+        let reaped = Arc::new(AtomicBool::new(false));
+        let release = deadline.map(|deadline| watchdog(&child, &reaped, deadline));
         let mut session = Self {
             child,
+            reaped,
             output,
             input,
-            _release: release,
+            release,
         };
         // The greeting: always one OK first.
         session.read_answer()?;
@@ -154,17 +157,15 @@ impl Session {
 
 impl Drop for Session {
     fn drop(&mut self) {
+        // The watchdog goes first: its sender is dropped before anything is ended, and it ends nothing once the leader is reaped.
+        self.release = None;
         let _ = self.output.write_all(b"BYE\n");
-        let until = Instant::now() + LEAVE;
         let mut child = locked(&self.child);
-        while child.try_wait().ok().flatten().is_none() {
-            if Instant::now() >= until {
-                end(&mut child);
-                let _ = child.wait();
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        // Group and leader are ended BEFORE the leader is reaped (the pid stays ours until then): a program that left by itself on
+        // `BYE` while a helper of it stays is ended too. The answer is already in; nothing is gained by waiting for a polite exit.
+        end(&mut child);
+        let _ = child.wait();
+        self.reaped.store(true, Ordering::SeqCst);
     }
 }
 
@@ -181,12 +182,16 @@ fn end(child: &mut Child) {
 }
 
 /// Ends the child when `deadline` passes before the returned sender is dropped.
-fn watchdog(child: &Arc<Mutex<Child>>, deadline: Duration) -> Sender<()> {
+fn watchdog(child: &Arc<Mutex<Child>>, reaped: &Arc<AtomicBool>, deadline: Duration) -> Sender<()> {
     let (release, wait) = mpsc::channel::<()>();
     let child = Arc::clone(child);
+    let reaped = Arc::clone(reaped);
     std::thread::spawn(move || {
         if let Err(RecvTimeoutError::Timeout) = wait.recv_timeout(deadline) {
-            end(&mut locked(&child));
+            let mut child = locked(&child);
+            if !reaped.load(Ordering::SeqCst) {
+                end(&mut child);
+            }
         }
     });
     release

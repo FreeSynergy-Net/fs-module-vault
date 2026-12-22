@@ -191,3 +191,30 @@ fn the_end_reaches_a_helper_the_prompt_started() {
         "the helper of the prompt is gone: {stat}"
     );
 }
+
+/// A pinentry that answers, leaves cleanly at BYE, but leaves a helper behind: the helper is ended with the session (K-b).
+#[test]
+fn a_helper_left_behind_by_a_clean_leave_is_ended() {
+    let _one = serial();
+    let dir = tempfile::tempdir().unwrap();
+    let pidfile = dir.path().join("helper");
+    let script = format!(
+        "#!/bin/sh\nsleep 600 >/dev/null &\necho $! > {0}\necho 'OK hi'\nwhile read -r line; do\n  case \"$line\" in\n    GETPIN*) echo 'D secret-1'; echo OK ;;\n    BYE*) echo OK; exit 0 ;;\n    *) echo OK ;;\n  esac\ndone\n",
+        pidfile.display()
+    );
+    let path = dir.path().join("pinentry-leaving");
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let ask = PinentryAsk::new(PinentryPath::new(path).unwrap(), test_texts());
+    assert_eq!(
+        ask.passphrase(Purpose::Unseal).expect("typed").expose(),
+        "secret-1"
+    );
+    let pid = std::fs::read_to_string(&pidfile).unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let stat = std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).unwrap_or_default();
+    assert!(
+        stat.is_empty() || stat.contains(") Z "),
+        "the helper is gone: {stat}"
+    );
+}
