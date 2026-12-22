@@ -15,19 +15,19 @@ testing = []
 
 [dependencies]
 # Shared types: SecretId, Secret<T>, Utc, PersonRef (no copies here).
-fs-types = { version = "0.1.15", registry = "freesynergy" }
+fs-types = { version = "0.2.1", registry = "freesynergy" }
 # The one envelope of a value (age v1, bound to entry id and version).
 fs-vault-envelope = { path = "../fs-vault-envelope" }
 # fs-objects 0.3.0 (v5 Store::open_encrypted).
-fs-objects = { version = "0.3.0", registry = "freesynergy", features = ["v5"] }
+fs-objects = { version = "0.5.0", registry = "freesynergy", features = ["v5"] }
 # The same engine and exact pin as fs-objects (rows are `turso::Value`).
 turso = { version = "=0.8.3", default-features = false }
 # The start lock is `std::fs::File::try_lock` (flock / LockFileEx); the wait needs no timer of the runtime.
 tokio = { version = "1", features = ["sync"] }
 async-trait = "0.1"
 # The vault access contract (V0-a): AccessKind, AccessName, VaultAsk, VaultRules, VaultDenied.
-fs-kernel-interfaces = { version = "0.7.16", registry = "freesynergy" }
-fs-kernel-decision = { version = "0.7.6", registry = "freesynergy" }
+fs-kernel-interfaces = { version = "0.8.1", registry = "freesynergy" }
+fs-kernel-decision = { version = "0.8.1", registry = "freesynergy" }
 # OS randomness (same major as fs-objects: one copy in the lock).
 getrandom = "0.3"
 # The Unicode general category of a character (format characters hide or reorder text in a prompt).
