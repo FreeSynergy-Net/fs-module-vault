@@ -37,7 +37,7 @@ async fn typed(e: &Env) -> fs_types::SecretId {
 async fn a_pending_entry_is_not_listed_has_no_meta_and_cannot_be_leased() {
     let e = env().await;
     let id = typed(&e).await;
-    assert!(e.core.list_mine(&door()).await.unwrap().is_empty());
+    assert_eq!(e.core.list_mine(&door()).await.unwrap().len(), 0);
     assert_eq!(
         why(&e.core.meta(&door(), id).await),
         Some(Refusal::NotFound)
