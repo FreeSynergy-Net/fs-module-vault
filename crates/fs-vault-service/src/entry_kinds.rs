@@ -30,7 +30,10 @@ pub fn parse(text: &str) -> Result<EntryKindRules, KindsProblem> {
     if let Some(listed) = table.get("kinds") {
         for (word, props) in listed.as_table().ok_or(KindsProblem::Shape)? {
             let kind = Kind::new(word).map_err(|_| KindsProblem::Shape)?;
-            kinds.insert(kind, props_of(props.as_table().ok_or(KindsProblem::Shape)?)?);
+            kinds.insert(
+                kind,
+                props_of(props.as_table().ok_or(KindsProblem::Shape)?)?,
+            );
         }
     }
     Ok(EntryKindRules::new(kinds))
@@ -48,7 +51,11 @@ fn props_of(table: &toml::Table) -> Result<KindProps, KindsProblem> {
             Some(Purpose::new(word).map_err(|_| KindsProblem::Shape)?)
         }
     };
-    Ok(KindProps::new(flag("generated-only")?, flag("bound-door")?, purpose))
+    Ok(KindProps::new(
+        flag("generated-only")?,
+        flag("bound-door")?,
+        purpose,
+    ))
 }
 
 /// The shipped default.

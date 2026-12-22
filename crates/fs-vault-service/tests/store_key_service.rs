@@ -1,0 +1,118 @@
+//! The store key on the REAL service (advisors 1 + 2, 22.12.2026): the vault makes the key through a person's management field, ONE
+//! module door leases it for its one purpose, and no module can generate, list, type in or show it. The core rows prove the shape
+//! (fs-vault/tests/store_key_rules.rs); these prove the floor through the served access.
+
+mod common;
+
+use common::serve;
+use fs_kernel_interfaces::object::Stamped;
+use fs_kernel_interfaces::vault::conformance::{Sender, sender_stamp, standard_world};
+use fs_kernel_interfaces::vault::{EntryKind, NewEntry, Purpose, VaultAccess, VaultReason};
+use fs_types::{CheckedName, ProviderName};
+use fs_vault_service::{ServeFlaw, WireSpec};
+use std::rc::Rc;
+
+fn stamp() -> Stamped {
+    sender_stamp(Sender::Person, fs_types::Utc::from_millis(common::START))
+}
+fn manager() -> WireSpec<'static> {
+    WireSpec {
+        kind: "person-field",
+        package: "fs-vaults",
+        part: "vault-list",
+    }
+}
+fn module(name: &'static str) -> WireSpec<'static> {
+    WireSpec {
+        kind: "runner",
+        package: name,
+        part: "",
+    }
+}
+fn world() -> fs_kernel_interfaces::vault::conformance::VaultWorld {
+    let mut w = standard_world();
+    let store_key = EntryKind::parse("store-key").unwrap();
+    for name in ["fs-module-survey", "fs-module-other"] {
+        w.runners.retain(|(p, _)| p.as_str() != name);
+        w.runners
+            .push((ProviderName::parse(name).unwrap(), vec![store_key.clone()]));
+    }
+    w
+}
+fn new_key() -> NewEntry {
+    NewEntry::new(
+        EntryKind::parse("store-key").unwrap(),
+        fs_kernel_interfaces::vault::EntryLabel::parse("survey store").unwrap(),
+    )
+}
+async fn access(vault: &common::Served, spec: &WireSpec<'_>) -> Rc<dyn VaultAccess> {
+    vault.connection().introduce_spec(spec).await.unwrap()
+}
+
+#[test]
+fn a_module_seat_can_neither_generate_nor_list_a_store_key() {
+    let vault = serve(&world(), ServeFlaw::None);
+    futures::executor::block_on(async {
+        let survey = access(&vault, &module("fs-module-survey")).await;
+        let made = survey.generate(&new_key(), 32, &stamp()).await;
+        assert_eq!(made.err().map(|d| d.reason()), Some(VaultReason::NoAccess));
+        let listed = survey.list(&stamp()).await;
+        assert_eq!(
+            listed.err().map(|d| d.reason()),
+            Some(VaultReason::NoAccess)
+        );
+    });
+}
+
+#[test]
+fn the_person_makes_it_and_binds_one_module_which_leases_it() {
+    let vault = serve(&world(), ServeFlaw::None);
+    futures::executor::block_on(async {
+        let person = access(&vault, &manager()).await;
+        let id = person.generate(&new_key(), 32, &stamp()).await.unwrap();
+        let survey_name = fs_vault::consent_name("runner:fs-module-survey").unwrap();
+        person.allow(&id, &survey_name, &stamp()).await.unwrap();
+        let survey = access(&vault, &module("fs-module-survey")).await;
+        let purpose = Purpose::parse("store-key").unwrap();
+        let lease = survey.lease(&id, &purpose, &stamp()).await.unwrap();
+        assert_eq!(lease.material().await.unwrap().expose_secret().len(), 32);
+    });
+}
+
+#[test]
+fn module_b_cannot_lease_the_key_bound_to_module_a() {
+    let vault = serve(&world(), ServeFlaw::None);
+    futures::executor::block_on(async {
+        let person = access(&vault, &manager()).await;
+        let id = person.generate(&new_key(), 32, &stamp()).await.unwrap();
+        let survey_name = fs_vault::consent_name("runner:fs-module-survey").unwrap();
+        person.allow(&id, &survey_name, &stamp()).await.unwrap();
+        let other = access(&vault, &module("fs-module-other")).await;
+        let purpose = Purpose::parse("store-key").unwrap();
+        let got = other.lease(&id, &purpose, &stamp()).await;
+        assert!(got.is_err(), "module B must not lease module A's key");
+    });
+}
+
+#[test]
+fn a_second_module_cannot_be_allowed_on_a_bound_key() {
+    let vault = serve(&world(), ServeFlaw::None);
+    futures::executor::block_on(async {
+        let person = access(&vault, &manager()).await;
+        let id = person.generate(&new_key(), 32, &stamp()).await.unwrap();
+        let a = fs_vault::consent_name("runner:fs-module-survey").unwrap();
+        let b = fs_vault::consent_name("runner:fs-module-other").unwrap();
+        person.allow(&id, &a, &stamp()).await.unwrap();
+        assert!(person.allow(&id, &b, &stamp()).await.is_err());
+    });
+}
+
+#[test]
+fn the_person_cannot_show_a_store_key_once() {
+    let vault = serve(&world(), ServeFlaw::None);
+    futures::executor::block_on(async {
+        let person = access(&vault, &manager()).await;
+        let id = person.generate(&new_key(), 32, &stamp()).await.unwrap();
+        assert!(person.show_once(&id, &stamp()).await.is_err());
+    });
+}

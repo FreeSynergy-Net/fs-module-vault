@@ -115,16 +115,23 @@ fn stamp() -> Stamped {
 #[tokio::test(flavor = "current_thread")]
 async fn a_lease_gives_the_key_for_its_own_store_only() {
     let vault = rig(Answer::Key(vec![7; 32]));
-    let key = resolve(&vault, &entry_id(1), survey(), &stamp()).await.expect("a key");
+    let key = resolve(&vault, &entry_id(1), survey(), &stamp())
+        .await
+        .expect("a key");
     assert!(key.key_for("survey").is_ok(), "the own store gets its key");
-    assert!(key.key_for("other").is_err(), "a key answers for its own store only");
+    assert!(
+        key.key_for("other").is_err(),
+        "a key answers for its own store only"
+    );
     assert_eq!(vault.leases.get(), 1, "one lease, no second ask");
 }
 
 #[tokio::test(flavor = "current_thread")]
 async fn the_lease_is_asked_for_the_purpose_store_key() {
     let vault = rig(Answer::Key(vec![1; 32]));
-    resolve(&vault, &entry_id(1), survey(), &stamp()).await.expect("a key");
+    resolve(&vault, &entry_id(1), survey(), &stamp())
+        .await
+        .expect("a key");
     let purpose = vault.last_purpose.take().expect("a purpose");
     assert!(purpose.contains("store-key"), "{purpose}");
 }
@@ -150,9 +157,15 @@ async fn a_value_that_is_no_key_is_refused() {
 #[tokio::test(flavor = "current_thread")]
 async fn the_key_never_shows_in_debug_or_in_an_error() {
     let vault = rig(Answer::Key(vec![0xAB; 32]));
-    let key = resolve(&vault, &entry_id(1), survey(), &stamp()).await.expect("a key");
+    let key = resolve(&vault, &entry_id(1), survey(), &stamp())
+        .await
+        .expect("a key");
     let shown = format!("{key:?}");
-    assert!(shown.contains("redacted") && !shown.contains("171") && !shown.to_lowercase().contains("ab, ab"));
+    assert!(
+        shown.contains("redacted")
+            && !shown.contains("171")
+            && !shown.to_lowercase().contains("ab, ab")
+    );
     let wrong = key.key_for("other").expect_err("refused");
     assert!(!format!("{wrong}").contains("171"));
 }

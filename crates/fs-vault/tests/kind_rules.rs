@@ -13,7 +13,10 @@ fn kind(word: &str) -> Kind {
 fn the_store_key_kind_has_its_floor_with_no_data_at_all() {
     let props = EntryKindRules::default().props_of(&kind(STORE_KEY_KIND));
     assert!(props.generated_only() && props.bound_door());
-    assert_eq!(props.purpose().map(Purpose::as_str), Some(STORE_KEY_PURPOSE));
+    assert_eq!(
+        props.purpose().map(Purpose::as_str),
+        Some(STORE_KEY_PURPOSE)
+    );
 }
 
 #[test]
@@ -25,7 +28,11 @@ fn data_cannot_take_the_floor_away() {
 
 #[test]
 fn a_kind_that_is_not_listed_has_no_property() {
-    assert!(EntryKindRules::default().props_of(&kind("password")).is_plain());
+    assert!(
+        EntryKindRules::default()
+            .props_of(&kind("password"))
+            .is_plain()
+    );
 }
 
 #[test]

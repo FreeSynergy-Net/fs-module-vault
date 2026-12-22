@@ -33,7 +33,12 @@ fn refused<T: std::fmt::Debug>(r: Result<T, VaultError>) -> Refusal {
 async fn bind(e: &Env, id: fs_types::SecretId, who: &AccessKind) {
     let name = who.name().unwrap().clone();
     e.core
-        .allow(&door(), id, &name, spent(Verb::Allow, id, &door(), Some(&name)))
+        .allow(
+            &door(),
+            id,
+            &name,
+            spent(Verb::Allow, id, &door(), Some(&name)),
+        )
         .await
         .unwrap();
 }
@@ -45,7 +50,10 @@ async fn the_bound_door_leases_for_the_store_key_purpose() {
     let survey = module("fs-module-survey");
     bind(&e, id, &survey).await;
     let lease = e.core.lease(&survey, id, p("store-key")).await.unwrap();
-    assert_eq!(e.core.material(&lease).await.unwrap().expose_secret().len(), 32);
+    assert_eq!(
+        e.core.material(&lease).await.unwrap().expose_secret().len(),
+        32
+    );
 }
 
 #[tokio::test]
@@ -92,7 +100,12 @@ async fn a_second_door_cannot_be_bound() {
     let other = module("fs-module-other").name().unwrap().clone();
     let got = e
         .core
-        .allow(&door(), id, &other, spent(Verb::Allow, id, &door(), Some(&other)))
+        .allow(
+            &door(),
+            id,
+            &other,
+            spent(Verb::Allow, id, &door(), Some(&other)),
+        )
         .await;
     assert_eq!(refused(got), Refusal::NotAllowed);
 }
@@ -122,7 +135,11 @@ async fn a_store_key_cannot_be_typed_in_nor_shown_nor_rotated_by_input() {
 #[tokio::test]
 async fn an_ordinary_kind_keeps_all_of_it() {
     let e = env().await;
-    let id = e.core.input(&door(), new_entry(), secret(b"typed")).await.unwrap();
+    let id = e
+        .core
+        .input(&door(), new_entry(), secret(b"typed"))
+        .await
+        .unwrap();
     let shown = e
         .core
         .show_once(&door(), id, spent(Verb::ShowOnce, id, &door(), None))
