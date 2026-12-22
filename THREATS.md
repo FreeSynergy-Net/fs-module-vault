@@ -32,6 +32,8 @@ Attackers: another person on the device; a same-user program (outside the threat
 | K-18 | `change_way` re-keys: the entry keys are rewrapped under the new root key in one transaction and the OLD wrapped bytes are overwritten (secure_delete, checkpoint TRUNCATE, vacuum); a leaked old passphrase then opens nothing in the new file. LIMIT until that overwrite is built and its row passes: a leaked old passphrase can still unwrap old wrapped keys from freed pages and the WAL; a copy of the OLD file stays openable by the old passphrase (cut §9 K3; the S3 review card) | `change_way.rs` (the way changes, the same identity) | MISSING (re-key) |
 | K-19 | Forget leaves no label: at most an ID-ONLY tombstone (id, state Forgotten, forgotten-at); NO label, NO kind word, NO purpose, NO counts (joint final 23.12.) | `lifecycle.rs` `wipe_leaves_neither_value_nor_pending` asserts the tombstone state only | MISSING (code change: the row below) |
 | K-20 | Describe never says whether a person has records of a facet kind (no count, no "empty") | none | MISSING (H-item, hosted words) |
+| K-21 | After Forget the record's undo units, revisions and any tombstone data beyond the id are gone too: undo finds nothing and the file has no old label (an undo unit holds the previous metadata); undo of a write never restores a value (facet cut rows 8/9) | none | MISSING |
+| K-22 | No expiry notice exists in V1. Later, at most an opt-in, label-free (no label, no kind word, no id), LOCAL notice made by the vault itself, never through an outside channel (mail, chat, push) and never through a Notifying channel; the detail only inside the unsealed vault (Advisor 2; Advisor 1 allows a label-free notice to the owner: they settle the difference) | none (the notice does not exist) | not built (a card, not a V1 row) |
 
 ## The rows by facet (FINAL 23.12.: `CUT-vault-on-object-layer.md` §10; five facets, OwnerOnly is a later card)
 
@@ -39,9 +41,9 @@ Facets are abstract kind sheets that only set existing knobs; each ships ONE con
 
 | Facet | Meaning | Rows |
 |---|---|---|
-| Sensitive | labels and metadata hidden from every seat but the owner's own in-person connection; never in logs, errors, feeds, notifications, search, export, backup | K-03, K-04, K-14, K-16 (use counts), K-20 |
+| Sensitive | labels and metadata hidden from every seat but the owner's own in-person connection; never in logs, errors, feeds, notifications, search, export, backup | K-03, K-04, K-14, K-16 (use counts), K-20, K-22 |
 | PersonsOnly (the strategy's NoAi) | an AI, bot, module or unstamped-run seat gets NotFound for every word, even while sealed | K-01, K-13 |
-| Forgettable | forget is a real erase: per-entry data keys (a required store capability), the wrapped key destroyed, no label left | K-05, K-09, K-18, K-19 |
+| Forgettable | forget is a real erase: per-entry data keys (a required store capability), the wrapped key destroyed, no label left, the undo units purged | K-05, K-09, K-18, K-19, K-21 |
 | Secret (extends Sensitive + Forgettable) | a value the host never stores or serves; typed input only; leases; refused words | K-02, K-06, K-07, K-15, K-17 |
 | HumanOnly | the words it names need a person in person (never a run) | K-12, K-16, K-17 |
 
