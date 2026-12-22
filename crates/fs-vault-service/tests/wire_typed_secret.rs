@@ -122,6 +122,66 @@ fn a_cancel_works_only_while_the_secret_waits() {
     });
 }
 
+/// M3 (advisors 1 + 2, 23.12.): the release of the cancel capability IS the cancel: a dialog that lets go (closed, dropped, its
+/// connection gone) before a module claimed leaves nothing to claim; after a claim the release changes nothing.
+#[test]
+fn letting_go_of_the_cancel_before_the_claim_cancels_and_after_the_claim_changes_nothing() {
+    let server = WireServer::start(ServeFlaw::None);
+    run(async {
+        let typing = server.connect().await;
+        let field = introduce(&typing.client, "person-field", "fs-broadcast", "stream-key")
+            .await
+            .unwrap();
+        let module = server.connect().await;
+        let door = introduce(&module.client, "runner", "fs-module-broadcast", "")
+            .await
+            .unwrap();
+        // let go before the claim: nothing to claim any more (give the service a moment to run the release)
+        let (id, keep) = typed(&field, "runner:fs-module-broadcast", COMMAND).await;
+        drop(keep);
+        // the release is run by the service on its own turn: give it a moment, then ONE claim
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        assert!(
+            claim(&door, &id, COMMAND).await.is_some(),
+            "the secret still waited after the dialog let go"
+        );
+        // let go after the claim: the module keeps what it took (nothing here errors)
+        let (id, keep) = typed(&field, "runner:fs-module-broadcast", COMMAND).await;
+        assert_eq!(claim(&door, &id, COMMAND).await, None);
+        drop(keep);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(
+            claim(&door, &id, COMMAND).await.is_some(),
+            "a claimed secret is gone, not claimable again"
+        );
+    });
+}
+
+/// M3: the entry dies with its typing connection.
+#[test]
+fn the_secret_dies_with_the_connection_that_typed_it() {
+    let server = WireServer::start(ServeFlaw::None);
+    run(async {
+        let module = server.connect().await;
+        let door = introduce(&module.client, "runner", "fs-module-broadcast", "")
+            .await
+            .unwrap();
+        let id = {
+            let typing = server.connect().await;
+            let field = introduce(&typing.client, "person-field", "fs-broadcast", "stream-key")
+                .await
+                .unwrap();
+            let (id, _keep) = typed(&field, "runner:fs-module-broadcast", COMMAND).await;
+            id
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        assert!(
+            claim(&door, &id, COMMAND).await.is_some(),
+            "the secret outlived its typing connection"
+        );
+    });
+}
+
 #[test]
 fn a_half_named_target_is_bad_input() {
     let server = WireServer::start(ServeFlaw::None);

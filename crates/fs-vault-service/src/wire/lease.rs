@@ -109,6 +109,24 @@ impl WirePending {
     }
 }
 
+impl Drop for WirePending {
+    /// The release of the capability IS the cancel (advisors, 23.12.): the dialog let go of it, or its connection ended, before any
+    /// module claimed the secret. An entry already claimed or cancelled is gone, so this then finds nothing and does nothing.
+    fn drop(&mut self) {
+        let Some(pending) = self.pending.get_mut().take() else {
+            return;
+        };
+        // The service runs on a `LocalSet`; a drop outside one (a runtime that is going down) has nothing left to cancel for: the
+        // entry dies with its connection, or at its expiry, whichever comes first.
+        let spawned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            tokio::task::spawn_local(async move {
+                let _ = pending.cancel().await;
+            })
+        }));
+        drop(spawned);
+    }
+}
+
 impl wire_pending::Server for WirePending {
     async fn cancel(
         self: CapRc<Self>,
