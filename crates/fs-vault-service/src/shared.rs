@@ -1,6 +1,6 @@
 //! What every introduced access shares with the root that made it.
 //!
-//! Pattern: Parameter Object - moved out of `served.rs` (the file limit); re-exported there under the same name.
+//! Pattern: Parameter Object - moved out of `served.rs` (the file limit); its users import it from here (no re-export).
 
 use std::rc::Rc;
 
