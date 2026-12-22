@@ -6,6 +6,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 
 use fs_vault_envelope::{Ask, ConfirmLine, Purpose};
 use fs_vault_pinentry::{PinentryAsk, PinentryPath, test_texts};
@@ -94,5 +95,31 @@ fn a_confirm_shows_the_sentence_that_names_the_action() {
     assert!(
         commands.contains("SETTIMEOUT 30"),
         "the prompt closes itself: {commands}"
+    );
+}
+
+/// A pinentry that ignores SETTIMEOUT and never answers GETPIN; it writes its own process id so the test can look whether it is gone.
+#[test]
+fn a_prompt_that_ignores_its_timeout_is_ended_at_the_deadline() {
+    let _one = serial();
+    let dir = tempfile::tempdir().unwrap();
+    let pidfile = dir.path().join("pid");
+    let script = format!(
+        "#!/bin/sh\necho $$ > {0}\necho 'OK hi'\nwhile read -r line; do\n  case \"$line\" in\n    GETPIN*) exec sleep 600 ;;\n    *) echo OK ;;\n  esac\ndone\n",
+        pidfile.display()
+    );
+    let path = dir.path().join("pinentry-stuck");
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let ask = PinentryAsk::new(PinentryPath::new(path).unwrap(), test_texts())
+        .with_wait(Duration::from_secs(1))
+        .with_grace(Duration::from_millis(300));
+    let started = std::time::Instant::now();
+    assert!(ask.passphrase(Purpose::Unseal).is_none());
+    assert!(started.elapsed() < Duration::from_secs(5), "the call returns at the deadline");
+    let pid = std::fs::read_to_string(&pidfile).unwrap();
+    assert!(
+        !Path::new(&format!("/proc/{}", pid.trim())).exists(),
+        "the child process is gone, not left on the screen"
     );
 }

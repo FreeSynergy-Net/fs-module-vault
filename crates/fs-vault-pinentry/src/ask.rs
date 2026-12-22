@@ -5,11 +5,14 @@
 use std::time::Duration;
 
 use fs_vault_envelope::{Ask, ConfirmLine, Passphrase, Purpose};
-use pinentry::PassphraseInput;
 use secrecy::ExposeSecret;
 
 use crate::path::PinentryPath;
+use crate::session::{Session, SessionError};
 use crate::texts::PromptTexts;
+
+/// The default time a prompt gets after its own timeout before it is ended.
+pub const DEFAULT_GRACE: Duration = Duration::from_secs(3);
 
 /// Pattern: Adapter – asks the person through pinentry. `None` when the person cancels, types nothing, or no prompt can be started.
 #[derive(Clone, Debug)]
@@ -18,6 +21,8 @@ pub struct PinentryAsk {
     texts: PromptTexts,
     /// How long a password prompt stays open before it closes itself; none = the program's own default.
     wait: Option<Duration>,
+    /// How long after its own timeout a prompt that is still there is ended (data; the default is [`DEFAULT_GRACE`]).
+    grace: Duration,
 }
 
 impl PinentryAsk {
@@ -28,7 +33,15 @@ impl PinentryAsk {
             program,
             texts,
             wait: None,
+            grace: DEFAULT_GRACE,
         }
+    }
+
+    /// The same prompt, but a prompt that is still on the screen `grace` after its own timeout is ended.
+    #[must_use]
+    pub fn with_grace(mut self, grace: Duration) -> Self {
+        self.grace = grace;
+        self
     }
 
     /// The same prompt, but every password prompt (also setting a new one) closes itself after `wait`: no question stays on the screen
@@ -40,6 +53,49 @@ impl PinentryAsk {
     }
 }
 
+/// What one prompt is told before the password is asked.
+struct Dialog<'a> {
+    description: &'a str,
+    prompt: &'a str,
+    /// Whole seconds after which the program closes itself (`SETTIMEOUT`).
+    timeout: Option<u16>,
+    /// The repeat prompt and its mismatch text (setting a new password).
+    repeat: Option<(&'a str, &'a str)>,
+}
+
+impl PinentryAsk {
+    /// Runs one prompt in a program of our own; when `timeout` is set the program is ended `grace` after it, if it is still there.
+    fn ask(&self, dialog: &Dialog<'_>) -> Option<Passphrase> {
+        let deadline = dialog
+            .timeout
+            .map(|seconds| Duration::from_secs(u64::from(seconds)) + self.grace);
+        let mut session = Session::open(self.program.as_path(), deadline).ok()?;
+        let typed = Self::converse(&mut session, dialog).ok()??;
+        Passphrase::new(typed.expose_secret().to_string())
+    }
+
+    fn converse(
+        session: &mut Session,
+        dialog: &Dialog<'_>,
+    ) -> Result<Option<secrecy::SecretString>, SessionError> {
+        session.request("SETDESC", Some(dialog.description))?;
+        session.request("SETPROMPT", Some(dialog.prompt))?;
+        if let Some((repeat, mismatch)) = dialog.repeat {
+            session.request("SETREPEAT", Some(repeat))?;
+            session.request("SETREPEATERROR", Some(mismatch))?;
+        }
+        if let Some(seconds) = dialog.timeout {
+            session.request("SETTIMEOUT", Some(&seconds.to_string()))?;
+        }
+        session.request("GETPIN", None)
+    }
+}
+
+/// Whole seconds, at least one, as `SETTIMEOUT` takes them.
+fn seconds(wait: Duration) -> u16 {
+    u16::try_from(wait.as_secs().max(1)).unwrap_or(u16::MAX)
+}
+
 impl Ask for PinentryAsk {
     fn passphrase(&self, purpose: Purpose) -> Option<Passphrase> {
         let t = &self.texts;
@@ -47,30 +103,23 @@ impl Ask for PinentryAsk {
             Purpose::Seal => (&t.seal_prompt, &t.seal_description),
             Purpose::Unseal => (&t.unseal_prompt, &t.unseal_description),
         };
-        let mut input = PassphraseInput::with_binary(self.program.as_path())?;
-        input
-            .with_description(description.as_str())
-            .with_prompt(prompt.as_str());
-        if let Some(wait) = self.wait {
-            input.with_timeout(u16::try_from(wait.as_secs().max(1)).unwrap_or(u16::MAX));
-        }
-        if purpose == Purpose::Seal {
-            input.with_confirmation(t.seal_repeat.as_str(), t.seal_mismatch.as_str());
-        }
-        let typed = input.interact().ok()?;
-        Passphrase::new(typed.expose_secret().to_string())
+        self.ask(&Dialog {
+            description: description.as_str(),
+            prompt: prompt.as_str(),
+            timeout: self.wait.map(seconds),
+            repeat: (purpose == Purpose::Seal)
+                .then_some((t.seal_repeat.as_str(), t.seal_mismatch.as_str())),
+        })
     }
 
     fn confirm(&self, what: &ConfirmLine, within: Duration) -> Option<Passphrase> {
-        let mut input = PassphraseInput::with_binary(self.program.as_path())?;
-        // The prompt closes itself (SETTIMEOUT, whole seconds, at least one): a refused question is never left on the screen.
-        let seconds = u16::try_from(within.as_secs().max(1)).unwrap_or(u16::MAX);
-        input
-            .with_description(what.as_str())
-            .with_prompt(self.texts.confirm_prompt.as_str())
-            .with_timeout(seconds);
-        let typed = input.interact().ok()?;
-        Passphrase::new(typed.expose_secret().to_string())
+        // The prompt closes itself (SETTIMEOUT): a refused question is never left on the screen; if it does not, it is ended.
+        self.ask(&Dialog {
+            description: what.as_str(),
+            prompt: self.texts.confirm_prompt.as_str(),
+            timeout: Some(seconds(within)),
+            repeat: None,
+        })
     }
 }
 

@@ -4,15 +4,18 @@
 //! passphrase prompt). The program is a fixed path given as DATA ([`PinentryPath`]), started by the service itself over its own
 //! pipe, so the service draws no screen and a passphrase typed anywhere else is never accepted (B1, user yes 21.12.2026).
 //!
+//! The program is started and ended by this crate (`session.rs`): a prompt that outlives its timeout is killed.
+//!
 //! Honest limit: the prompt is as trustworthy as the pinentry binary at that path and the display it opens on; a program of the
 //! same OS user could still read the typed text from a compromised display server. This is the proof kind that exists on
 //! Linux and macOS today; the OS presence check follows before V1.
 
 mod ask;
 mod path;
+mod session;
 mod texts;
 
-pub use ask::PinentryAsk;
+pub use ask::{DEFAULT_GRACE, PinentryAsk};
 pub use path::{DEFAULT_PINENTRY, PinentryPath};
 #[cfg(any(test, feature = "testing"))]
 pub use texts::test_texts;
