@@ -16,7 +16,7 @@ Attackers: another person on the device; a same-user program (outside the threat
 | K-02 | The words clone, merge, link, archive, export, share (and any word that copies a value) do not exist on any vault kind; a sheet cannot un-refuse them | none (the hosted kinds do not exist yet) | MISSING (V2/H4) |
 | K-03 | A sealed vault answers `vault-closed` for every word, also list, count and existence | `open_with_mock.rs`, `start_open.rs` (nothing opens without the unseal), `serve_own.rs` | PARTIAL |
 | K-04 | No value, label or username in any log line, error text, page, revision or feed | `canary_trace.rs` `no_log_line_at_trace_carries_the_value`, `no_value_out.rs`, `audit_first.rs` `refusals_are_audited_with_their_code_and_no_value`, `errors.rs` | value and LABEL covered (`canary_trace.rs`, second life with a label canary); username MISSING (no such field native yet) |
-| K-05 | Delete then restore keeps the value sealed under the same binding; Forget leaves nothing readable | `lifecycle.rs` `wipe_leaves_neither_value_nor_pending`, `races.rs` forget rows, `sealed_values.rs` | covered for the value; metadata after Forget MISSING |
+| K-05 | Delete then restore keeps the value sealed under the same binding; Forget leaves nothing readable | `lifecycle.rs` `wipe_leaves_neither_value_nor_pending`, `races.rs` forget rows, `sealed_values.rs` | covered for the value; the label after Forget: K-19 |
 | K-06 | The value never enters through a generic write word, only through the typed-input/claim path | `typed_secret.rs`, `wire_typed_secret.rs` (on the typed-secret branch) | covered on that branch |
 | K-07 | A lease is single use, bound to door and command, and ends with its life | `wire_serve.rs` `a_runner_leases_through_its_access_once`, `typed_secret` claim-once rows | covered |
 | K-08 | A kind sheet that weakens a floor is refused at load | none | MISSING (V2/V3) |
@@ -30,19 +30,20 @@ Attackers: another person on the device; a same-user program (outside the threat
 | K-16 | Disable and Enable are person-started with the lease cooldown; use counts are owner-only (cut §9 K1/K2) | `races.rs` disable/forget rows (order only) | MISSING |
 | K-17 | Reveal, lease and show-once have a rate limit and a cooldown floor no profile can lower (cut §4.7) | `consent_limits.rs`, `consent.rs` (proof prompts only) | PARTIAL: lease rate limit MISSING |
 | K-18 | `change_way` re-keys: a leaked old passphrase does not open the new file, also not from a copy of the old file (cut §9 K3; the S3 review card) | `change_way.rs` (the way changes, the same identity) | MISSING (re-key) |
+| K-19 | Forget leaves no label: the tombstone keeps only the id, owner, state Forgotten, forgotten-at and the generic kind word; label becomes a fixed word, counts and purpose nothing (joint 23.12.) | `lifecycle.rs` `wipe_leaves_neither_value_nor_pending` asserts the tombstone state only | MISSING (code change: the row below) |
+| K-20 | Describe never says whether a person has records of a facet kind (no count, no "empty") | none | MISSING (H-item, hosted words) |
 
-## The rows by facet (decided 23.12.: advisors + strategy; final text `CUT-vault-on-object-layer.md` §10)
+## The rows by facet (FINAL 23.12.: `CUT-vault-on-object-layer.md` §10; five facets, OwnerOnly is a later card)
 
-Facets are parent kinds that only set existing knobs; each ships ONE conformance kit that every extending kind must pass. `vault.entry` = Secret + OwnerOnly + PersonsOnly. The kit rows below are written implementation-agnostic, so they become the facet kits.
+Facets are abstract kind sheets that only set existing knobs; each ships ONE conformance kit that every extending kind must pass. `vault.entry` = Secret (which extends Sensitive + Forgettable) + PersonsOnly. The rows are written implementation-agnostic, so they become the facet kits.
 
 | Facet | Meaning | Rows |
 |---|---|---|
-| Sensitive | labels, names, counts never in logs, errors, feeds, notifications, search | K-04, K-14 |
-| OwnerOnly | only the owner's own person sees the record; others get NotFound, also while sealed | K-01, K-03, K-13, K-16 (use counts) |
-| PersonsOnly (synonym NoAi) | no AI, bot, module seat or run no person started: not even existence | K-01, K-13 |
-| Forgettable | defined by its guarantee: no copy anywhere after Forget | K-05, K-09, K-18 |
-| Secret (extends Sensitive + Forgettable) | a value the host never stores or serves; typed input only; leases | K-06, K-07, K-15, K-17 |
-| HumanOnly | a person-started command only (a person at the screen, never a run) | K-12, K-16, K-17 |
+| Sensitive | labels and metadata hidden from every seat but the owner's own in-person connection; never in logs, errors, feeds, notifications, search, export, backup | K-03, K-04, K-14, K-16 (use counts), K-20 |
+| PersonsOnly (the strategy's NoAi) | an AI, bot, module or unstamped-run seat gets NotFound for every word, even while sealed | K-01, K-13 |
+| Forgettable | forget is a real erase: per-entry data keys (a required store capability), the wrapped key destroyed, no label left | K-05, K-09, K-18, K-19 |
+| Secret (extends Sensitive + Forgettable) | a value the host never stores or serves; typed input only; leases; refused words | K-02, K-06, K-07, K-15, K-17 |
+| HumanOnly | the words it names need a person in person (never a run) | K-12, K-16, K-17 |
 
 ## Honest limit
 
