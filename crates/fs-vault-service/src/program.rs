@@ -97,7 +97,11 @@ pub fn serve() -> Result<(), NotStarted> {
     let data: PathBuf = fs_rpc::default_data_dir("vault").ok_or(NotStarted::NoPlace)?;
     let file = VaultFile::standard(data.join("vault.db"));
     let texts = prompt_texts::parse(prompt_texts::SHIPPED).ok_or(NotStarted::NoTexts)?;
-    let ask = PinentryAsk::new(prompt_path().ok_or(NotStarted::NoPrompt)?, texts);
+    // The prompt of the unseal at start ends like every other: it closes itself after the wait and is ended after the grace (K2).
+    let limits = ConsentLimits::standard();
+    let ask = PinentryAsk::new(prompt_path().ok_or(NotStarted::NoPrompt)?, texts)
+        .with_wait(limits.wait())
+        .with_grace(limits.grace());
     let profile = UnsealProfile::parse(&RawProfile::default()).map_err(|_| NotStarted::NoWay)?;
     // One person, one key account: made from the parsed identity, never from the raw text (two spellings of one person).
     let account = KeyAccount::of(&me.id.canonical());
