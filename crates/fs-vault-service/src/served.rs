@@ -99,7 +99,7 @@ impl VaultAccess for ServedAccess {
             }
         };
         let lease = core
-            .lease_bound(&self.access, bridge::id_in(id), purpose, &granted)
+            .lease_bound(&self.access, *id, purpose, &granted)
             .await
             .map_err(|e| bridge::denied(&e))?;
         let life = self.shared.life.life().millis();
@@ -125,7 +125,7 @@ impl VaultAccess for ServedAccess {
         let value = self
             .shared
             .core
-            .show_once(&self.access, bridge::id_in(id), proof)
+            .show_once(&self.access, *id, proof)
             .await
             .map_err(|e| bridge::denied(&e))?;
         Ok(bridge::secret_out(&value))
@@ -162,13 +162,13 @@ impl VaultAccess for ServedAccess {
                 .await
         }
         .map_err(|e| bridge::denied(&e))?;
-        Ok(bridge::id_out(made))
+        Ok(made)
     }
 
     async fn rotate(&self, id: &WireId, _: &Stamped) -> Result<SecretField, VaultDenied> {
         let proof = self.confirmed(Verb::Rotate, id, None).await?;
         let core = &self.shared.core;
-        core.rotate(&self.access, bridge::id_in(id), proof)
+        core.rotate(&self.access, *id, proof)
             .await
             .map_err(|e| bridge::denied(&e))?;
         Ok(SecretField::from_sink(Box::new(RotateSink::new(
@@ -178,43 +178,31 @@ impl VaultAccess for ServedAccess {
 
     async fn confirm(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
         let core = &self.shared.core;
-        let done = core.confirm(&self.access, bridge::id_in(id)).await;
+        let done = core.confirm(&self.access, *id).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn cancel_rotate(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
         let core = &self.shared.core;
-        let done = core.cancel_rotate(&self.access, bridge::id_in(id)).await;
+        let done = core.cancel_rotate(&self.access, *id).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn disable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
         let proof = self.confirmed(Verb::Disable, id, None).await?;
-        let done = self
-            .shared
-            .core
-            .disable(&self.access, bridge::id_in(id), proof)
-            .await;
+        let done = self.shared.core.disable(&self.access, *id, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn enable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
         let proof = self.confirmed(Verb::Enable, id, None).await?;
-        let done = self
-            .shared
-            .core
-            .enable(&self.access, bridge::id_in(id), proof)
-            .await;
+        let done = self.shared.core.enable(&self.access, *id, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn forget(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
         let proof = self.confirmed(Verb::Forget, id, None).await?;
-        let done = self
-            .shared
-            .core
-            .forget(&self.access, bridge::id_in(id), proof)
-            .await;
+        let done = self.shared.core.forget(&self.access, *id, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
@@ -232,7 +220,7 @@ impl VaultAccess for ServedAccess {
         let meta = self
             .shared
             .core
-            .meta(&self.access, bridge::id_in(id))
+            .meta(&self.access, *id)
             .await
             .map_err(|e| bridge::denied(&e))?;
         bridge::meta_out(&meta).ok_or_else(VaultDenied::no_access)
@@ -258,7 +246,7 @@ impl VaultAccess for ServedAccess {
         let meta = self
             .shared
             .core
-            .preview(Verb::Allow, &self.access, bridge::id_in(id))
+            .preview(Verb::Allow, &self.access, *id)
             .await
             .map_err(|e| bridge::denied(&e))?;
         if meta.props.bound_door() {
@@ -278,7 +266,7 @@ impl VaultAccess for ServedAccess {
         let done = self
             .shared
             .core
-            .allow(&self.access, bridge::id_in(id), access, proof)
+            .allow(&self.access, *id, access, proof)
             .await;
         done.map_err(|e| bridge::denied(&e))
     }

@@ -126,7 +126,7 @@ impl MemoryEntries {
     /// The id of the contract as a key of this store.
     #[must_use]
     pub fn key(id: &WireId) -> SecretId {
-        crate::bridge::id_in(id)
+        *id
     }
 }
 

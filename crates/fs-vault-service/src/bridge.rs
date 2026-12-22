@@ -1,41 +1,27 @@
 //! The one place where the types of the core and the types of the contract are turned into each other.
 //!
-//! Pattern: Adapter (the core and the contract now share ONE copy of `fs-kernel-types` from the registry; the conversions stay as thin identity-shaped edges until the follow-up card removes them;
-//! CHECKLIST). Every conversion checks its input once, at this edge; a refusal never carries a label, a kind or an id.
+//! Pattern: Adapter (the core and the contract share ONE copy of `fs-kernel-types`, so ids need no conversion: they are the same type on both
+//! sides; what stays here is what really differs: kinds, labels and purposes the core checks again, the state words, and a refusal as a closed word).
+//! Every conversion checks its input once, at this edge; a refusal never carries a label, a kind or an id.
 
 use fs_kernel_interfaces::vault::{
     EntryKind, EntryLabel, EntryMeta as WireMeta, NewEntry as WireNew, Purpose as WirePurpose,
     VaultDenied, VaultReason,
 };
 use fs_kernel_interfaces::vault_capnp::EntryState as WireState;
-use fs_kernel_types::{
-    CheckedName, ObjectId as WireObjectId, Secret as WireSecret, SecretId as WireId,
-};
-use fs_kernel_types::{ObjectId, Secret, SecretId};
+use fs_kernel_types::{CheckedName, Secret};
 use fs_vault::repository::RepoError;
 use fs_vault::{EntryMeta, EntryState, Kind, Label, NewEntry, Purpose, Refusal, VaultError};
 
-/// The id of the contract as the core knows it.
-#[must_use]
-pub fn id_in(id: &WireId) -> SecretId {
-    SecretId::new(ObjectId(id.object_id().0))
-}
-
-/// The id of the core as the contract knows it.
-#[must_use]
-pub fn id_out(id: SecretId) -> WireId {
-    WireId::new(WireObjectId(id.object_id().0))
-}
-
 /// A value of the core as the contract carries it (moved, the old copy is wiped when it drops).
 #[must_use]
-pub fn secret_out(value: &Secret<Vec<u8>>) -> WireSecret<Vec<u8>> {
-    WireSecret::new(value.expose_secret().clone())
+pub fn secret_out(value: &Secret<Vec<u8>>) -> Secret<Vec<u8>> {
+    Secret::new(value.expose_secret().clone())
 }
 
 /// A value of the contract as the core takes it.
 #[must_use]
-pub fn secret_in(value: &WireSecret<Vec<u8>>) -> Secret<Vec<u8>> {
+pub fn secret_in(value: &Secret<Vec<u8>>) -> Secret<Vec<u8>> {
     Secret::new(value.expose_secret().clone())
 }
 
@@ -81,7 +67,7 @@ fn state_out(state: EntryState) -> WireState {
 #[must_use]
 pub fn meta_out(meta: &EntryMeta) -> Option<WireMeta> {
     Some(WireMeta::new(
-        id_out(meta.id),
+        meta.id,
         EntryKind::parse(meta.kind.as_str()).ok()?,
         EntryLabel::parse(meta.label.as_str()).ok()?,
         state_out(meta.state),

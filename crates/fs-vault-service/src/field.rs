@@ -50,11 +50,7 @@ impl FieldSink for InputSink {
         let core = Rc::clone(&self.0.core);
         let (id, waiting) = self.store(value).await?;
         // The cancel exists only for a secret that waits for a module; any other new entry has nothing to cancel.
-        let cancel: Box<dyn PendingSink> = Box::new(CancelInput {
-            core,
-            id: bridge::id_in(&id),
-            waiting,
-        });
+        let cancel: Box<dyn PendingSink> = Box::new(CancelInput { core, id, waiting });
         Ok((id, PendingInput::from_sink(cancel)))
     }
 }
@@ -75,11 +71,11 @@ impl InputSink {
             Some(target) => core
                 .input_for(&access, new, value, target)
                 .await
-                .map(|made| (bridge::id_out(made), true)),
+                .map(|made| (made, true)),
             None => core
                 .input(&access, new, value)
                 .await
-                .map(|made| (bridge::id_out(made), false)),
+                .map(|made| (made, false)),
         }
         .map_err(|e| bridge::denied(&e))
     }
@@ -124,7 +120,7 @@ impl FieldSink for RotateSink {
             core, access, id, ..
         } = self.0;
         let id = id.ok_or_else(VaultDenied::no_access)?;
-        core.submit(&access, bridge::id_in(&id), bridge::secret_in(&value))
+        core.submit(&access, id, bridge::secret_in(&value))
             .await
             .map_err(|e| bridge::denied(&e))?;
         Ok(id)

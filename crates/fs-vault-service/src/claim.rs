@@ -26,7 +26,7 @@ pub(crate) async fn claimed(
     }
     shared
         .core
-        .claim_input(access, bridge::id_in(id), &stamped.command().what.command)
+        .claim_input(access, *id, &stamped.command().what.command)
         .await
         .map_err(|e| bridge::denied(&e))
 }

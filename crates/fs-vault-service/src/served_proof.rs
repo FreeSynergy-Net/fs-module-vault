@@ -23,7 +23,7 @@ impl ServedAccess {
         let meta = self
             .shared
             .core
-            .preview(verb, &self.access, bridge::id_in(id))
+            .preview(verb, &self.access, *id)
             .await
             .map_err(|e| bridge::denied(&e))?;
         let door = door
@@ -34,7 +34,7 @@ impl ServedAccess {
             .consent
             .require(Wanted {
                 verb,
-                entry: Some(bridge::id_in(id)),
+                entry: Some(*id),
                 kind: None,
                 label: meta.label,
                 door,
