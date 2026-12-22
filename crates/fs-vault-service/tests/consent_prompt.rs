@@ -207,6 +207,7 @@ fn wanted(door: &str, peer: &str) -> fs_vault_service::Wanted {
     fs_vault_service::Wanted {
         verb: fs_vault::Verb::Disable,
         entry: Some(entry(1)),
+        kind: None,
         label: fs_vault::Label::new("Mail login").unwrap(),
         door: fs_vault::consent_name(door).unwrap(),
         connection: ConnectionId::new(1),

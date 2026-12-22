@@ -22,6 +22,7 @@ fn asked(id: u64) -> Challenge {
         id: ChallengeId::new(id),
         verb: Verb::Allow,
         entry: Some(entry(1)),
+        kind: None,
         label: fs_vault::Label::new("Mail login").unwrap(),
         door: runner().name().unwrap().clone(),
         connection: ConnectionId::new(7),
@@ -75,6 +76,14 @@ fn rows(flaw: LedgerFlaw) -> Vec<&'static str> {
     if ledger(()).consume(&c, Some(&proved(&other)), now) != Err(ProofRefusal::WrongEntry) {
         bad.push("a proof for another entry does not count");
     }
+    let mut a_new_key = c.clone();
+    a_new_key.entry = None;
+    a_new_key.kind = Some(fs_vault::Kind::new("store-key").unwrap());
+    let mut other = a_new_key.clone();
+    other.kind = Some(fs_vault::Kind::new("api-key").unwrap());
+    if ledger(()).consume(&a_new_key, Some(&proved(&other)), now) != Err(ProofRefusal::WrongKind) {
+        bad.push("a proof for another kind of new entry does not count");
+    }
     let mut other = c.clone();
     other.door = door().name().unwrap().clone();
     if ledger(()).consume(&c, Some(&proved(&other)), now) != Err(ProofRefusal::WrongDoor) {
@@ -106,6 +115,7 @@ fn every_broken_rule_is_caught_by_its_row() {
         LedgerFlaw::IgnoresReplay,
         LedgerFlaw::IgnoresVerb,
         LedgerFlaw::IgnoresEntry,
+        LedgerFlaw::IgnoresKind,
         LedgerFlaw::IgnoresDoor,
         LedgerFlaw::IgnoresConnection,
         LedgerFlaw::IgnoresAge,

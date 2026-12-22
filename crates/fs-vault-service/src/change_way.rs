@@ -26,6 +26,7 @@ pub(crate) async fn confirmed(shared: &Shared, access: &AccessKind) -> Result<Sp
         .require(Wanted {
             verb: Verb::ChangeWay,
             entry: None,
+            kind: None,
             label,
             door: door.clone(),
             connection: shared.connection,

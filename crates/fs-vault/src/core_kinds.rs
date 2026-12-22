@@ -3,10 +3,16 @@
 //! Pattern: Factory (the metadata of a new entry, stamped with the properties of its kind) + Builder (`with_kinds`). The properties
 //! are stamped ONCE, here, and the rules read the stamp on the entry (advisors 1 + 2, 22.12.2026).
 
+use crate::audit::Action;
 use crate::core::VaultCore;
+use crate::core::{GENERATED_CEILING, GENERATED_FLOOR};
+use crate::door::AccessKind;
 use crate::kind_rules::EntryKindRules;
 use crate::meta::EntryMeta;
+use crate::proof::{Spent, Verb};
+use crate::refusal::Refusal;
 use crate::repository::RepoError;
+use crate::repository::Value;
 use crate::state::EntryState;
 use crate::types::{NewEntry, VaultError};
 use fs_objects::v5::new_id;
@@ -39,5 +45,52 @@ impl VaultCore {
             shown: false,
             props,
         })
+    }
+
+    /// Whether new entries of `kind` are bound to one door (they are made only with `generate_with`).
+    #[must_use]
+    pub fn is_bound_kind(&self, kind: &crate::meta::Kind) -> bool {
+        self.kinds.props_of(kind).bound_door()
+    }
+
+    /// A new entry with `bytes` random bytes the vault makes, for a kind that is bound to one door: ONLY with a fresh presence proof
+    /// of exactly this verb, this kind and this door, spent here (a replay or another kind or door is refused).
+    ///
+    /// # Errors
+    /// [`VaultError`]; `not-yet` when the proof is not for exactly this.
+    pub async fn generate_with(
+        &self,
+        door: &AccessKind,
+        new: NewEntry,
+        bytes: usize,
+        proof: Spent,
+    ) -> Result<SecretId, VaultError> {
+        let _turn = self.turn().await;
+        let decision = proof
+            .check(Verb::Generate, None, door.name())
+            .and_then(|()| proof.check_kind(&new.kind));
+        self.gate(Action::Generate, door, None, None, decision)
+            .await?;
+        self.make(door, new, bytes).await
+    }
+
+    /// The range of `bytes`, the randomness and the creation of a generated entry (the caller holds the turn and has decided).
+    pub(crate) async fn make(
+        &self,
+        door: &AccessKind,
+        new: NewEntry,
+        bytes: usize,
+    ) -> Result<SecretId, VaultError> {
+        if !(GENERATED_FLOOR..=GENERATED_CEILING).contains(&bytes) {
+            let denied = Err(Refusal::BadInput);
+            self.gate(Action::Generate, door, None, None, denied)
+                .await?;
+            return Err(VaultError::Refused(Refusal::BadInput));
+        }
+        let mut b = vec![0_u8; bytes];
+        getrandom::fill(&mut b)
+            .map_err(|_| VaultError::Repo(RepoError::Store("no OS randomness".into())))?;
+        self.create(Action::Generate, door, new, Value::new(b))
+            .await
     }
 }

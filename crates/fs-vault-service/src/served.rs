@@ -18,10 +18,9 @@ use fs_kernel_interfaces::vault::{
     Purpose, SecretField, VaultAccess, VaultAction, VaultDenied,
 };
 use fs_types::{Secret as WireSecret, SecretId as WireId};
-use fs_vault::{Spent, Verb};
+use fs_vault::Verb;
 
 use crate::bridge;
-use crate::consent::Wanted;
 use crate::field::{InputSink, RotateSink};
 use crate::lease_source::{EndsAt, OneUse};
 
@@ -29,8 +28,8 @@ use crate::shared::Shared;
 
 /// Pattern: Proxy (Capability) - one access, for one resolved kind.
 pub struct ServedAccess {
-    shared: Shared,
-    access: AccessKind,
+    pub(crate) shared: Shared,
+    pub(crate) access: AccessKind,
     /// Set when this access is dropped: every lease it made ends with it.
     closed: Rc<Cell<bool>>,
 }
@@ -53,43 +52,6 @@ impl ServedAccess {
         } else {
             Err(VaultDenied::no_access())
         }
-    }
-
-    /// A fresh proof of presence for `verb` on the entry `id`: the person sees the verb, the entry label and `door` (the door that is
-    /// given consent for `allow`, else the door that asks). The door's own right for the verb is checked FIRST (a dry run, no line, no
-    /// change), so a door the vault would refuse never makes the person type the password.
-    async fn confirmed(
-        &self,
-        verb: Verb,
-        id: &WireId,
-        door: Option<&AccessName>,
-    ) -> Result<Spent, VaultDenied> {
-        let meta = self
-            .shared
-            .core
-            .preview(verb, &self.access, bridge::id_in(id))
-            .await
-            .map_err(|e| bridge::denied(&e))?;
-        let door = door
-            .or_else(|| self.access.name())
-            .ok_or_else(VaultDenied::no_access)?
-            .clone();
-        self.shared
-            .consent
-            .require(Wanted {
-                verb,
-                entry: Some(bridge::id_in(id)),
-                label: meta.label,
-                door,
-                connection: self.shared.connection,
-                peer: self.shared.peer.clone(),
-                asker: self
-                    .access
-                    .name()
-                    .ok_or_else(VaultDenied::no_access)?
-                    .clone(),
-            })
-            .await
     }
 
     fn sink(&self, id: Option<WireId>, new: Option<fs_vault::NewEntry>) -> crate::field::Parts {
@@ -173,12 +135,22 @@ impl VaultAccess for ServedAccess {
         _: &Stamped,
     ) -> Result<WireId, VaultDenied> {
         let new = bridge::new_entry_in(entry)?;
-        let made = self
-            .shared
-            .core
-            .generate_of(&self.access, new, usize::from(bytes))
-            .await
-            .map_err(|e| bridge::denied(&e))?;
+        let core = &self.shared.core;
+        let made = if core.is_bound_kind(&new.kind) {
+            // A key bound to one door is made only after the person proves presence for exactly this kind and door (single use).
+            let door = self
+                .access
+                .name()
+                .ok_or_else(VaultDenied::no_access)?
+                .clone();
+            let proof = self.confirmed_new(&new, door).await?;
+            core.generate_with(&self.access, new, usize::from(bytes), proof)
+                .await
+        } else {
+            core.generate_of(&self.access, new, usize::from(bytes))
+                .await
+        }
+        .map_err(|e| bridge::denied(&e))?;
         Ok(bridge::id_out(made))
     }
 

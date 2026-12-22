@@ -27,6 +27,8 @@ pub struct Wanted {
     pub verb: Verb,
     /// The entry; `None` for an action on the vault itself (change the password).
     pub entry: Option<SecretId>,
+    /// The kind of a NEW entry (a `generate` is bound to it); `None` for every other verb.
+    pub kind: Option<fs_vault::Kind>,
     /// Its label.
     pub label: Label,
     /// The door the sentence names (for `allow` the door that is given consent, else the door that asks).
@@ -103,6 +105,7 @@ impl Issuer {
             id: ChallengeId::new(number),
             verb: wanted.verb,
             entry: wanted.entry,
+            kind: wanted.kind,
             label: wanted.label,
             door: wanted.door,
             connection: wanted.connection,

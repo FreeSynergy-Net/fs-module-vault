@@ -6,7 +6,7 @@
 use fs_types::SecretId;
 
 use crate::door::AccessName;
-use crate::meta::Label;
+use crate::meta::{Kind, Label};
 
 /// The actions that always need a fresh proof (a closed set: the floor of B1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -25,11 +25,13 @@ pub enum Verb {
     ChangeWay,
     /// Show a value once.
     ShowOnce,
+    /// Make a key of a kind that is bound to one door.
+    Generate,
 }
 
 impl Verb {
     /// Every verb (the words of the prompt must exist for each one).
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Allow,
         Self::Forget,
         Self::Rotate,
@@ -37,6 +39,7 @@ impl Verb {
         Self::Enable,
         Self::ChangeWay,
         Self::ShowOnce,
+        Self::Generate,
     ];
 
     /// The stable word (the key of its prompt text).
@@ -50,6 +53,7 @@ impl Verb {
             Self::Enable => "enable",
             Self::ChangeWay => "change-way",
             Self::ShowOnce => "show-once",
+            Self::Generate => "generate",
         }
     }
 }
@@ -111,6 +115,8 @@ pub struct Challenge {
     pub verb: Verb,
     /// The entry it is about; `None` for an action on the vault itself (change the password): such a proof never opens an entry verb.
     pub entry: Option<SecretId>,
+    /// The kind of a NEW entry (for `generate` the proof is bound to it), else `None`.
+    pub kind: Option<Kind>,
     /// The label of that entry, as the person knows it (shown in the prompt; the id above is what the ledger matches).
     pub label: Label,
     /// The door that asks (consent is for one door: a yes for door X is no yes for door Y).

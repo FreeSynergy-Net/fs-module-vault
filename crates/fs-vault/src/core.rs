@@ -15,7 +15,7 @@ use crate::meta::{EntryMeta, Purpose};
 use crate::open::Opened;
 use crate::policy::{EntryCase, NotByInput, rule_on};
 use crate::refusal::Refusal;
-use crate::repository::{EntryRepository, RepoError, Value};
+use crate::repository::{EntryRepository, Value};
 use crate::start_lock::StartLock;
 use crate::store_v5::V5Entries;
 pub use crate::types::{Lease, NewEntry, VaultError};
@@ -204,7 +204,7 @@ impl VaultCore {
         }
     }
 
-    async fn create(
+    pub(crate) async fn create(
         &self,
         action: Action,
         door: &AccessKind,
@@ -249,17 +249,14 @@ impl VaultCore {
         bytes: usize,
     ) -> Result<SecretId, VaultError> {
         let _turn = self.turn().await;
-        if !(GENERATED_FLOOR..=GENERATED_CEILING).contains(&bytes) {
-            let denied = Err(Refusal::BadInput);
+        if self.kinds.props_of(&new.kind).bound_door() {
+            // A key bound to one door is made only with a fresh proof: `generate_with`.
+            let denied = Err(Refusal::NotYet);
             self.gate(Action::Generate, door, None, None, denied)
                 .await?;
-            return Err(VaultError::Refused(Refusal::BadInput));
+            return Err(VaultError::Refused(Refusal::NotYet));
         }
-        let mut b = vec![0_u8; bytes];
-        getrandom::fill(&mut b)
-            .map_err(|_| VaultError::Repo(RepoError::Store("no OS randomness".into())))?;
-        self.create(Action::Generate, door, new, Value::new(b))
-            .await
+        self.make(door, new, bytes).await
     }
 
     /// A new entry with the value a person typed (the service calls this from `SecretInput.submit`).

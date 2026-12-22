@@ -41,7 +41,8 @@ fn proven(verb: Verb) -> Option<(Action, Rule)> {
             EntryState::Rotating => Err(Refusal::Rotating),
             EntryState::Forgotten => Err(Refusal::Forgotten),
         }),
-        Verb::ChangeWay => return None, // not an entry verb: `VaultCore::change_way`
+        // not entry verbs: `VaultCore::change_way`, and `VaultCore::generate_with` (no entry yet)
+        Verb::ChangeWay | Verb::Generate => return None,
     })
 }
 

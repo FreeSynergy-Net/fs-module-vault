@@ -6,12 +6,9 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use fs_types::SecretId;
-
-use super::challenge::{At, Challenge, ChallengeId, Verb};
+use super::challenge::{At, Challenge, ChallengeId};
 use super::kind::{PresenceProof, ProofKind};
-use crate::door::AccessName;
-use crate::refusal::Refusal;
+use super::spent::Spent;
 
 /// Why a proof did not count; a stable word, never a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +23,8 @@ pub enum ProofRefusal {
     WrongVerb,
     /// It was given for another entry.
     WrongEntry,
+    /// It was given for a new entry of another kind.
+    WrongKind,
     /// It was given for another door.
     WrongDoor,
     /// It was given on another connection.
@@ -44,6 +43,7 @@ impl ProofRefusal {
             Self::WrongChallenge => "proof-wrong-challenge",
             Self::WrongVerb => "proof-wrong-verb",
             Self::WrongEntry => "proof-wrong-entry",
+            Self::WrongKind => "proof-wrong-kind",
             Self::WrongDoor => "proof-wrong-door",
             Self::WrongConnection => "proof-wrong-connection",
             Self::Expired => "proof-expired",
@@ -84,49 +84,6 @@ pub fn ask(proof: &dyn PresenceProof, challenge: &Challenge) -> Option<Proved> {
     })
 }
 
-/// A proof that counted and is used up: the capability of ONE action (this verb on this entry for this door). Its fields are private and
-/// only [`Ledger::consume`] makes one, so no code can make a proof up; the vault's own verbs take it by value, so it is spent by the
-/// action it was given for and cannot be used twice.
-///
-/// ```compile_fail
-/// use fs_vault::{AccessName, Spent, Verb};
-/// fn forge(entry: Option<fs_types::SecretId>, door: AccessName) -> Spent {
-///     Spent { verb: Verb::Allow, entry, door }
-/// }
-/// ```
-#[derive(Debug, PartialEq, Eq)]
-pub struct Spent {
-    verb: Verb,
-    entry: Option<SecretId>,
-    door: AccessName,
-}
-
-impl Spent {
-    /// Whether this proof was given for exactly `verb` on `entry` for `door`.
-    ///
-    /// # Errors
-    /// `NotYet`: the person has not proved presence for this action.
-    pub(crate) fn check(
-        &self,
-        verb: Verb,
-        entry: Option<SecretId>,
-        door: Option<&AccessName>,
-    ) -> Result<(), Refusal> {
-        if self.verb == verb && self.entry == entry && door == Some(&self.door) {
-            Ok(())
-        } else {
-            Err(Refusal::NotYet)
-        }
-    }
-
-    /// A proof for tests of the core (never in a service build).
-    #[cfg(any(test, feature = "testing"))]
-    #[must_use]
-    pub fn for_tests(verb: Verb, entry: Option<SecretId>, door: AccessName) -> Self {
-        Self { verb, entry, door }
-    }
-}
-
 /// The one rule a ledger under test breaks on purpose (a mutant every row of the kit must catch); only the feature `testing` can switch
 /// one on, so it is `None` in every service build.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -142,6 +99,8 @@ pub enum LedgerFlaw {
     IgnoresVerb,
     /// Another entry's proof counts.
     IgnoresEntry,
+    /// A proof for another kind of new entry counts.
+    IgnoresKind,
     /// Another door's proof counts.
     IgnoresDoor,
     /// Another connection's proof counts.
@@ -207,6 +166,7 @@ impl Ledger {
         let spent = || Spent {
             verb: asked.verb,
             entry: asked.entry,
+            kind: asked.kind.clone(),
             door: asked.door.clone(),
         };
         if self.flawed(LedgerFlaw::GrantsWithoutProof) {
@@ -221,6 +181,9 @@ impl Ledger {
         }
         if given.entry != asked.entry && !self.flawed(LedgerFlaw::IgnoresEntry) {
             return Err(ProofRefusal::WrongEntry);
+        }
+        if given.kind != asked.kind && !self.flawed(LedgerFlaw::IgnoresKind) {
+            return Err(ProofRefusal::WrongKind);
         }
         if given.door != asked.door && !self.flawed(LedgerFlaw::IgnoresDoor) {
             return Err(ProofRefusal::WrongDoor);
@@ -248,7 +211,10 @@ impl Ledger {
 
 #[cfg(test)]
 mod tests {
+    use super::super::challenge::Verb;
     use super::*;
+    use crate::door::AccessName;
+    use fs_types::SecretId;
 
     fn door() -> AccessName {
         crate::consent_name("runner:fs-test").expect("a door name")

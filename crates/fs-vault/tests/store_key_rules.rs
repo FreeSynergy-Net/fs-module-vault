@@ -3,6 +3,7 @@
 mod common;
 use common::*;
 use fs_types::CheckedName;
+use fs_vault::Spent;
 use fs_vault::Verb;
 use fs_vault::testing::spent;
 use fs_vault::{AccessKind, Kind, Label, NewEntry, Purpose, Refusal, VaultError};
@@ -12,6 +13,17 @@ fn store_key() -> NewEntry {
         kind: Kind::new("store-key").unwrap(),
         label: Label::new("survey store").unwrap(),
     }
+}
+async fn make(e: &Env) -> fs_types::SecretId {
+    let proof = Spent::for_tests_kind(
+        Verb::Generate,
+        Kind::new("store-key").unwrap(),
+        door().name().unwrap().clone(),
+    );
+    e.core
+        .generate_with(&door(), store_key(), 32, proof)
+        .await
+        .unwrap()
 }
 fn module(name: &str) -> AccessKind {
     kinds()
@@ -46,7 +58,7 @@ async fn bind(e: &Env, id: fs_types::SecretId, who: &AccessKind) {
 #[tokio::test]
 async fn the_bound_door_leases_for_the_store_key_purpose() {
     let e = env().await;
-    let id = e.core.generate(&door(), store_key()).await.unwrap();
+    let id = make(&e).await;
     let survey = module("fs-module-survey");
     bind(&e, id, &survey).await;
     let lease = e.core.lease(&survey, id, p("store-key")).await.unwrap();
@@ -59,7 +71,7 @@ async fn the_bound_door_leases_for_the_store_key_purpose() {
 #[tokio::test]
 async fn another_purpose_is_refused_for_a_store_key() {
     let e = env().await;
-    let id = e.core.generate(&door(), store_key()).await.unwrap();
+    let id = make(&e).await;
     let survey = module("fs-module-survey");
     bind(&e, id, &survey).await;
     assert_eq!(
@@ -82,7 +94,7 @@ async fn the_store_key_purpose_is_refused_for_any_other_kind() {
 #[tokio::test]
 async fn module_b_cannot_lease_the_key_of_module_a() {
     let e = env().await;
-    let id = e.core.generate(&door(), store_key()).await.unwrap();
+    let id = make(&e).await;
     bind(&e, id, &module("fs-module-survey")).await;
     let other = module("fs-module-other");
     // not agreed: the person has not said yes to it
@@ -95,7 +107,7 @@ async fn module_b_cannot_lease_the_key_of_module_a() {
 #[tokio::test]
 async fn a_second_door_cannot_be_bound() {
     let e = env().await;
-    let id = e.core.generate(&door(), store_key()).await.unwrap();
+    let id = make(&e).await;
     bind(&e, id, &module("fs-module-survey")).await;
     let other = module("fs-module-other").name().unwrap().clone();
     let got = e
@@ -116,7 +128,7 @@ async fn a_store_key_cannot_be_typed_in_nor_shown_nor_rotated_by_input() {
     // typed in: refused at the birth
     let typed = e.core.input(&door(), store_key(), secret(b"typed")).await;
     assert_eq!(refused(typed), Refusal::NotAllowed);
-    let id = e.core.generate(&door(), store_key()).await.unwrap();
+    let id = make(&e).await;
     // shown once: refused
     let shown = e
         .core
@@ -146,4 +158,63 @@ async fn an_ordinary_kind_keeps_all_of_it() {
         .await
         .unwrap();
     assert_eq!(shown.expose_secret(), b"typed");
+}
+
+#[tokio::test]
+async fn a_store_key_is_not_made_without_a_proof() {
+    let e = env().await;
+    assert_eq!(
+        refused(e.core.generate(&door(), store_key()).await),
+        Refusal::NotYet
+    );
+}
+
+#[tokio::test]
+async fn a_proof_for_another_kind_or_another_door_makes_nothing() {
+    let e = env().await;
+    let other_kind = Spent::for_tests_kind(
+        Verb::Generate,
+        Kind::new("api-key").unwrap(),
+        door().name().unwrap().clone(),
+    );
+    assert_eq!(
+        refused(
+            e.core
+                .generate_with(&door(), store_key(), 32, other_kind)
+                .await
+        ),
+        Refusal::NotYet
+    );
+    let other_door = Spent::for_tests_kind(
+        Verb::Generate,
+        Kind::new("store-key").unwrap(),
+        runner().name().unwrap().clone(),
+    );
+    assert_eq!(
+        refused(
+            e.core
+                .generate_with(&door(), store_key(), 32, other_door)
+                .await
+        ),
+        Refusal::NotYet
+    );
+    let another_verb = Spent::for_tests_kind(
+        Verb::Allow,
+        Kind::new("store-key").unwrap(),
+        door().name().unwrap().clone(),
+    );
+    assert_eq!(
+        refused(
+            e.core
+                .generate_with(&door(), store_key(), 32, another_verb)
+                .await
+        ),
+        Refusal::NotYet
+    );
+}
+
+#[tokio::test]
+async fn an_ordinary_kind_is_generated_without_a_proof_as_before() {
+    let e = env().await;
+    assert!(e.core.generate(&door(), new_entry()).await.is_ok());
 }

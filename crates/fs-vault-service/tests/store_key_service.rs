@@ -116,3 +116,35 @@ fn the_person_cannot_show_a_store_key_once() {
         assert!(person.show_once(&id, &stamp()).await.is_err());
     });
 }
+
+#[test]
+fn a_store_key_is_not_made_when_the_person_does_not_prove_presence() {
+    let vault = serve(&world(), ServeFlaw::None);
+    // the same vault, a connection whose person answers "no"
+    let consent = fs_vault_service::FreshProof::new(
+        vault.core.clone(),
+        std::sync::Arc::new(fs_vault_service::fakes::ScriptedProof(false)),
+        fs_vault_service::ConsentLimits::standard(),
+        Rc::new(vault.clock.clone()),
+        fs_vault_service::Hardened::for_tests(),
+    );
+    let root = Rc::new(
+        fs_vault_service::ServedRoot::with_flaws(
+            vault.core.clone(),
+            vault.catalog.clone(),
+            Rc::new(fs_vault_service::fakes::FixedLife(30)),
+            Rc::new(vault.clock.clone()),
+            fs_kernel_interfaces::vault::VaultSettings::standard(),
+            Some(fs_vault_service::ProgramFile::new("module:test").unwrap()),
+            vault.flaws,
+        )
+        .with_consent(Rc::new(consent), fs_vault::ConnectionId::new(2)),
+    );
+    futures::executor::block_on(async {
+        let person = root.introduce_spec(&manager()).await.unwrap();
+        let before = person.list(&stamp()).await.unwrap().len();
+        assert!(person.generate(&new_key(), 32, &stamp()).await.is_err());
+        let after = person.list(&stamp()).await.unwrap().len();
+        assert_eq!(before, after, "nothing was made");
+    });
+}

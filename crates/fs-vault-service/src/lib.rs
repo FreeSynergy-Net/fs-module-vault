@@ -34,6 +34,7 @@ mod prompt_gate;
 pub mod prompt_texts;
 pub mod root;
 pub mod served;
+mod served_proof;
 mod shared;
 pub mod start;
 pub mod wire;
