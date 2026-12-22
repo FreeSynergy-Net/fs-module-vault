@@ -83,6 +83,24 @@ async fn a_file_removed_while_the_open_waits_for_the_lock_is_refused_under_the_l
     assert!(keys.fetch(&account()).unwrap().is_none(), "no key was made");
 }
 
+/// A `match` WITHOUT a wildcard: a new `OpenError` variant does not compile until it has a row here (and so a code in the list).
+fn row_of(e: &OpenError) -> usize {
+    match e {
+        OpenError::KeyMissing => 0,
+        OpenError::KeyWrong => 1,
+        OpenError::Plaintext => 2,
+        OpenError::PlainValues => 3,
+        OpenError::PlainIdentity => 4,
+        OpenError::WayDiffers => 5,
+        OpenError::Unseal(_) => 6,
+        OpenError::Busy => 7,
+        OpenError::Source(_) => 8,
+        OpenError::Missing => 9,
+        OpenError::Io(_) => 10,
+        OpenError::Store(_) => 11,
+    }
+}
+
 #[test]
 fn every_open_code_is_in_the_one_list() {
     use fs_vault_envelope::UnsealRefusal;
@@ -104,4 +122,8 @@ fn every_open_code_is_in_the_one_list() {
         assert!(OpenError::CODES.contains(&e.code()), "{}", e.code());
     }
     assert_eq!(OpenError::CODES.len(), all.len());
+    // one row each: the hand-made list above has every variant exactly once
+    let mut rows: Vec<usize> = all.iter().map(row_of).collect();
+    rows.sort_unstable();
+    assert_eq!(rows, (0..all.len()).collect::<Vec<_>>());
 }

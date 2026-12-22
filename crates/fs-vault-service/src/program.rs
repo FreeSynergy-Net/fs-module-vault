@@ -80,8 +80,9 @@ fn person(iri: &str) -> Option<PersonRef> {
 /// The prompt program: a fixed absolute path (data), only where one exists.
 #[allow(clippy::unnecessary_wraps)] // `None` on a system without a prompt program (not unix)
 fn prompt_path() -> Option<PinentryPath> {
+    // The program that sees the passphrase must be one nobody but the system can replace (never found through a search path).
     #[cfg(unix)]
-    return Some(PinentryPath::standard());
+    return PinentryPath::standard().trusted();
     #[cfg(not(unix))]
     return None;
 }
