@@ -7,7 +7,7 @@ use fs_kernel_interfaces::vault::{VaultAction, VaultDenied};
 use fs_vault::{AccessKind, Spent, Verb};
 
 use crate::consent::Wanted;
-use crate::served::Shared;
+use crate::shared::Shared;
 
 /// The person confirms the change NOW, or it is refused. The door's own power is checked FIRST: a door that may not change the way never
 /// makes the person type the password.

@@ -8,7 +8,7 @@ use fs_kernel_interfaces::vault::{AccessKind, VaultAction, VaultDenied};
 use fs_types::SecretId as WireId;
 
 use crate::bridge;
-use crate::served::Shared;
+use crate::shared::Shared;
 
 /// The door `access` claims `id` for the command of `stamped` (the host's stamped command key, which the wire carries). A door without the
 /// power learns nothing.

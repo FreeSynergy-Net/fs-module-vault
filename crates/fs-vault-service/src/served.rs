@@ -25,7 +25,7 @@ use crate::consent::Wanted;
 use crate::field::{InputSink, RotateSink};
 use crate::lease_source::{EndsAt, OneUse};
 
-pub use crate::shared::Shared;
+use crate::shared::Shared;
 
 /// Pattern: Proxy (Capability) - one access, for one resolved kind.
 pub struct ServedAccess {
