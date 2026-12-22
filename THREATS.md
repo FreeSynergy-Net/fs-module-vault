@@ -1,0 +1,50 @@
+# Threats of the vault, per part and per kind
+
+Written 22/23.12.2026 by the AI helper of the vault repo (Claude, c4) from the joint cut `CUT-vault-on-object-layer.md` (§4, §5) and the repo's own tests. English. This file is the threat model (V1 of the cut); the floors below are the rows of the conformance kit: each row names the test that proves it TODAY (native vault) or says `MISSING` (a card in `CHECKLIST.md`). The hosted vault must pass the same rows (Strangler Fig): a row is stated in words of the contract, never of the implementation.
+
+## Assets and attackers
+
+Assets: the plaintext value; the root key and the way the vault opens; the existence, label, kind and use counts of an entry; the allow list (which doors may use what); the audit trail.
+
+Attackers: another person on the device; a same-user program (outside the threat model for plaintext, but it must never find a SHORTCUT: no prompt spoofing, no door that skips consent); an AI seat, a bot seat, a module seat, a run no person started; a hostile or broken module that declares access through the catalog; a memory or disk reader; a looping caller that spams prompts.
+
+## Floors (rows of the kit)
+
+| Row | Floor | Proved today by | State |
+|---|---|---|---|
+| K-01 | A seat that is not the owner's own person (AI, bot, module, a run no person started) gets not even existence: list, count, get, update, delete, restore and purge answer exactly what a missing entry answers | the host side decorator rows of the interfaces kit (K4/K5/K13, `HostVaultAccess`); `wire_serve.rs` `t1_every_old_root_value_method_answers_no_access` for the root | PARTIAL: no row yet for count/existence through the hosted words (card V1) |
+| K-02 | The words clone, merge, link, archive, export, share (and any word that copies a value) do not exist on any vault kind; a sheet cannot un-refuse them | none (the hosted kinds do not exist yet) | MISSING (V2/H4) |
+| K-03 | A sealed vault answers `vault-closed` for every word, also list, count and existence | `open_with_mock.rs`, `start_open.rs` (nothing opens without the unseal), `serve_own.rs` | PARTIAL |
+| K-04 | No value, label or username in any log line, error text, page, revision or feed | `canary_trace.rs` `no_log_line_at_trace_carries_the_value`, `no_value_out.rs`, `audit_first.rs` `refusals_are_audited_with_their_code_and_no_value`, `errors.rs` | value covered; label/username MISSING |
+| K-05 | Delete then restore keeps the value sealed under the same binding; Forget leaves nothing readable | `lifecycle.rs` `wipe_leaves_neither_value_nor_pending`, `races.rs` forget rows, `sealed_values.rs` | covered for the value; metadata after Forget MISSING |
+| K-06 | The value never enters through a generic write word, only through the typed-input/claim path | `typed_secret.rs`, `wire_typed_secret.rs` (on the typed-secret branch) | covered on that branch |
+| K-07 | A lease is single use, bound to door and command, and ends with its life | `wire_serve.rs` `a_runner_leases_through_its_access_once`, `typed_secret` claim-once rows | covered |
+| K-08 | A kind sheet that weakens a floor is refused at load | none | MISSING (V2/V3) |
+| K-09 | Per-entry data keys: a value is sealed under its own key wrapped by the root key; Forget destroys the wrapped key and the value cannot be read from any copy of the file (a new MUST before the first tag, joint cut §8) | `sealed_values.rs` covers the binding, not a per-entry key | MISSING |
+| K-10 | An unanswered, wrong or timed-out unseal prompt leaves the file byte for byte as it was; the next start asks again | `start_open.rs` `an_unanswered_unseal_prompt_leaves_the_vault_locked_and_the_next_start_asks_again` | covered (wrong answer byte check: card) |
+| K-11 | A prompt that ignores its timeout is ended with everything it started; a refused door makes no prompt | `fake_pinentry.rs` rows, `consent_prompt.rs` `a_door_that_may_not_forget_makes_nobody_type_a_password` | covered; the by-hand run with a real pinentry is open |
+| K-12 | A person-started command only may trigger the restart that prompts; a growing wait follows a wrong, cancelled or timed-out prompt (limits as data with a floor) | none (the starter side) | MISSING (card, starter) |
+
+## Per part
+
+| Part | Asset | Attacker | What must hold |
+|---|---|---|---|
+| entry metadata | existence, label, kind, counts | another person, AI/bot seat, a module | K-01, K-04 (labels are sensitive), K-03 |
+| value | the plaintext | all of the above, a memory reader | never in the host, never a String copy, zeroized, sealed under its binding (K-05, K-09) |
+| unseal | the root key | a prompt spoofer, a looping caller | K-10, K-11, K-12 |
+| typed input | the text a person types | the receiving module, an AI | the SecretSink musts M1-M4 (joint 23.12.), K-06 |
+| lease | one use of a value | a replaying module | K-07 |
+
+## Per entry kind
+
+The base `vault.entry` and the kinds below are data (sheets) in the hosted shape; every kind only ADDS fields and never lowers a floor.
+
+- `password` (username, url): the url is compared with the asking door's declared target, never "any"; username is as sensitive as the label.
+- `api-key` (service, scope): single-use lease bound to door and command; rotate and confirm stay native.
+- `ssh-key` (host): the private key should only SIGN (a signer object, stage 2); until then lease to the one allowed door; no show-once through a run.
+- `token` (expiry): the vault enforces the expiry, never the module; no extension by update.
+- `card` (holder, last digits): holder and digits are sensitive like labels.
+- `note`: size cap as data; never indexed or searched; same floors.
+- later folders, tags, attachments: names and member lists leak like labels; nothing shared; an attachment is a sealed value of its own, never previewed.
+
+A hosted door must refuse, beyond today's native door: a read by any seat that is not the owner's own in-person connection; every word of K-02 (answered as "unknown command"); a write of the `value` field through a generic word; a read that would make the host hold plaintext; a restore or purge of an entry already crypto-erased; any reach to the vault file except by the vault binary; a kind that declares a weaker word list than the base.
