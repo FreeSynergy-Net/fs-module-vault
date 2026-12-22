@@ -11,6 +11,7 @@
 //! Linux and macOS today; the OS presence check follows before V1.
 
 mod ask;
+mod ending;
 mod path;
 mod session;
 mod texts;

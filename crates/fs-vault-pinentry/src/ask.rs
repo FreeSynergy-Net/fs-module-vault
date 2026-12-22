@@ -53,7 +53,8 @@ impl PinentryAsk {
     /// The same prompt, but a prompt that is ended gets `courtesy` after the polite signal before the kill.
     #[must_use]
     pub fn with_courtesy(mut self, courtesy: Duration) -> Self {
-        self.courtesy = courtesy;
+        // Never longer than the ceiling: the end must not slip past the deadline.
+        self.courtesy = courtesy.min(crate::ending::COURTESY_CEILING);
         self
     }
 
@@ -147,5 +148,15 @@ mod tests {
             crate::texts::test_texts(),
         );
         assert!(ask.passphrase(Purpose::Unseal).is_none());
+    }
+
+    #[test]
+    fn a_big_courtesy_is_cut_to_the_ceiling() {
+        let ask = PinentryAsk::new(
+            PinentryPath::new("/nonexistent/pinentry").unwrap(),
+            crate::texts::test_texts(),
+        )
+        .with_courtesy(Duration::from_secs(3600));
+        assert_eq!(ask.courtesy, crate::ending::COURTESY_CEILING);
     }
 }

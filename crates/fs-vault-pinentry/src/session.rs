@@ -9,11 +9,13 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use secrecy::SecretString;
+
+use crate::ending::{end, watchdog};
 use zeroize::Zeroize;
 
 /// The longest line of the protocol (the line break included): a longer one is refused, never cut.
@@ -38,7 +40,7 @@ impl From<io::Error> for SessionError {
     }
 }
 
-fn locked(child: &Mutex<Child>) -> MutexGuard<'_, Child> {
+pub(crate) fn locked(child: &Mutex<Child>) -> MutexGuard<'_, Child> {
     child.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -174,60 +176,6 @@ impl Drop for Session {
         let _ = child.wait();
         self.reaped.store(true, Ordering::SeqCst);
     }
-}
-
-/// Ends the child and everything in its process group (a pinentry that started a helper of its own): first the polite signal, so a
-/// terminal prompt can put the person's terminal right again, then, after `courtesy` or when the leader has gone (it is not reaped
-/// here: its pid stays ours), the kill of the whole group.
-fn end(child: &mut Child, courtesy: Duration) {
-    // No process groups off unix: the leader alone is ended, at once.
-    #[cfg(not(unix))]
-    let _ = courtesy;
-    #[cfg(unix)]
-    if let Some(group) = i32::try_from(child.id())
-        .ok()
-        .and_then(rustix::process::Pid::from_raw)
-    {
-        let _ = rustix::process::kill_process_group(group, rustix::process::Signal::TERM);
-        let until = std::time::Instant::now() + courtesy;
-        while std::time::Instant::now() < until && !has_left(group) {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
-    }
-    let _ = child.kill();
-}
-
-/// The leader has exited (and is still waitable: nothing is reaped here).
-#[cfg(unix)]
-fn has_left(leader: rustix::process::Pid) -> bool {
-    use rustix::process::{WaitId, WaitIdOptions, waitid};
-    waitid(
-        WaitId::Pid(leader),
-        WaitIdOptions::EXITED | WaitIdOptions::NOWAIT | WaitIdOptions::NOHANG,
-    )
-    .is_ok_and(|status| status.is_some())
-}
-
-/// Ends the child when `deadline` passes before the returned sender is dropped.
-fn watchdog(
-    child: &Arc<Mutex<Child>>,
-    reaped: &Arc<AtomicBool>,
-    deadline: Duration,
-    courtesy: Duration,
-) -> Sender<()> {
-    let (release, wait) = mpsc::channel::<()>();
-    let child = Arc::clone(child);
-    let reaped = Arc::clone(reaped);
-    std::thread::spawn(move || {
-        if let Err(RecvTimeoutError::Timeout) = wait.recv_timeout(deadline) {
-            let mut child = locked(&child);
-            if !reaped.load(Ordering::SeqCst) {
-                end(&mut child, courtesy);
-            }
-        }
-    });
-    release
 }
 
 /// A request line: the escapes of the protocol (`%` and line breaks), a trailing backslash escaped too.
