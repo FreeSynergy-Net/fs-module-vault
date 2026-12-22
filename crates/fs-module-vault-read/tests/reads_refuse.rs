@@ -13,7 +13,7 @@ use fs_kernel_interfaces::module::{
 };
 use fs_kernel_interfaces::owner::fake::person;
 use fs_kernel_types::Utc;
-use fs_vault_module::{NoCommands, VaultModule};
+use fs_module_vault_read::{NoCommands, VaultModule};
 
 fn person_in_person() -> Context {
     let caller = Caller::Connection {

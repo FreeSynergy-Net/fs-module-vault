@@ -12,7 +12,7 @@ fn tree() -> String {
         .args([
             "tree",
             "-p",
-            "fs-vault-module",
+            "fs-module-vault-read",
             "--offline",
             "-e",
             "normal,build",
@@ -52,7 +52,7 @@ fn the_tree_names_no_crate_that_can_hold_material() {
     ] {
         assert!(
             !names.contains(&banned),
-            "`{banned}` is in the tree of fs-vault-module"
+            "`{banned}` is in the tree of fs-module-vault-read"
         );
     }
 }

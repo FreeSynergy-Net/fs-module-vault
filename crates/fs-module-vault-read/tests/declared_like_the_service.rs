@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use fs_kernel_interfaces::vault::VaultAction;
-use fs_vault_module::{VaultModule, declaration, declaration_from};
+use fs_module_vault_read::{VaultModule, declaration, declaration_from};
 
 const VERBS: &str = include_str!("../data/verbs.toml");
 

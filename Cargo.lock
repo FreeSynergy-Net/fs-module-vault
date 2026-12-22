@@ -1281,6 +1281,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-module-vault-read"
+version = "0.0.1"
+dependencies = [
+ "fs-kernel-decision",
+ "fs-kernel-interfaces",
+ "fs-kernel-types",
+ "tokio",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "fs-object-model"
 version = "0.5.1"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
@@ -1408,17 +1419,6 @@ dependencies = [
  "windows-native-keyring-store",
  "zbus-secret-service-keyring-store",
  "zeroize",
-]
-
-[[package]]
-name = "fs-vault-module"
-version = "0.0.1"
-dependencies = [
- "fs-kernel-decision",
- "fs-kernel-interfaces",
- "fs-kernel-types",
- "tokio",
- "toml 0.8.23",
 ]
 
 [[package]]

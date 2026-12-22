@@ -1,5 +1,5 @@
 [package]
-name = "fs-vault-module"
+name = "fs-module-vault-read"
 description = "FreeSynergy module vault: the read side of the module contract (ModuleRead): what the vault declares, and nothing it holds (no page, no blob, no changes, no change feed)"
 version.workspace = true
 authors.workspace = true
