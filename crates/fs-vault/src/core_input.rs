@@ -90,8 +90,11 @@ impl VaultCore {
             .values()
             .filter(|w| w.made_by.name() == door.name())
             .count();
-        let decision = if !door.may(VaultAction::Input) || waiting_here >= self.pending_cap.get() {
+        let decision = if !door.may(VaultAction::Input) {
             Err(Refusal::NotAllowed)
+        } else if waiting_here >= self.pending_cap.get() {
+            // Its own word: only the typing door hears it, and it knows its own waiting entries anyway.
+            Err(Refusal::TooManyInputs)
         } else {
             Ok(())
         };

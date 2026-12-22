@@ -166,7 +166,7 @@ async fn one_typing_door_may_not_pile_up_waiting_secrets() {
         .core
         .input_for(&plain_field(), new_entry(), secret(b"x"), target())
         .await;
-    assert_eq!(why(&third), Some(Refusal::NotAllowed));
+    assert_eq!(why(&third), Some(Refusal::TooManyInputs));
     // another typing door has its own room, and a claim frees a place
     assert!(
         e.core
