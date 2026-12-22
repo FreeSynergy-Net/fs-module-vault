@@ -15,8 +15,10 @@ use std::time::{Duration, Instant};
 use secrecy::SecretString;
 use zeroize::Zeroize;
 
-/// The longest line a server may send (a passphrase is far shorter): a runaway program cannot fill the memory.
-const MAX_LINE: u64 = 64 * 1024;
+/// The longest line of the protocol (the line break included): a longer one is refused, never cut.
+const MAX_LINE: usize = 1000;
+/// The most data one answer may carry in all its data lines (a passphrase is far shorter): a runaway program cannot fill the memory.
+const MAX_DATA: usize = 4096;
 /// The longest request line of the protocol.
 const MAX_REQUEST: usize = 1000;
 /// How long the program gets to leave by itself after `BYE` before it is ended.
@@ -89,13 +91,18 @@ impl Session {
     }
 
     fn read_answer(&mut self) -> Result<Option<SecretString>, SessionError> {
+        // Room for the most that is accepted, so growing never leaves a copy of a secret behind.
         let mut data: Option<String> = None;
-        let mut line = String::new();
+        let mut line = String::with_capacity(MAX_LINE);
         loop {
             line.zeroize();
-            let read = (&mut self.input).take(MAX_LINE).read_line(&mut line);
+            let read = (&mut self.input)
+                .take(u64::try_from(MAX_LINE).unwrap_or(u64::MAX))
+                .read_line(&mut line);
             let outcome = match read {
                 Ok(0) | Err(_) => Err(SessionError::Broken),
+                // No line break within the limit: the line is longer than the protocol allows (or the server never ends it).
+                Ok(_) if !line.ends_with('\n') => Err(SessionError::Broken),
                 Ok(_) => Self::take_line(line.trim_end_matches(['\r', '\n']), &mut data),
             };
             match outcome {
@@ -125,9 +132,17 @@ impl Session {
             Err(SessionError::Broken)
         } else if let Some(rest) = line.strip_prefix("D ") {
             let mut piece = decode(rest).ok_or(SessionError::Broken)?;
-            data.get_or_insert_with(String::new).push_str(&piece);
+            let all = data.get_or_insert_with(|| String::with_capacity(MAX_DATA));
+            let fits = all.len() + piece.len() <= MAX_DATA;
+            if fits {
+                all.push_str(&piece);
+            }
             piece.zeroize();
-            Ok(false)
+            if fits {
+                Ok(false)
+            } else {
+                Err(SessionError::Broken)
+            }
         } else {
             Ok(false)
         }
@@ -184,23 +199,35 @@ fn encode(command: &str, parameter: Option<&str>) -> String {
     line
 }
 
-/// The text of a data line with its percent escapes undone; `None` when it is not valid text.
+/// The text of a data line with its percent escapes undone; `None` when it is not valid text. Whatever was decoded is wiped on
+/// every path that does not hand it out.
 fn decode(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
     while at < bytes.len() {
         if bytes[at] == b'%' {
-            let hex = text.get(at + 1..at + 3)?;
-            out.push(u8::from_str_radix(hex, 16).ok()?);
+            let byte = text
+                .get(at + 1..at + 3)
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+            let Some(byte) = byte else {
+                out.zeroize();
+                return None;
+            };
+            out.push(byte);
             at += 3;
         } else {
             out.push(bytes[at]);
             at += 1;
         }
     }
-    let decoded = String::from_utf8(out);
-    decoded.ok()
+    match String::from_utf8(out) {
+        Ok(decoded) => Some(decoded),
+        Err(e) => {
+            e.into_bytes().zeroize();
+            None
+        }
+    }
 }
 
 #[cfg(test)]

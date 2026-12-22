@@ -116,10 +116,52 @@ fn a_prompt_that_ignores_its_timeout_is_ended_at_the_deadline() {
         .with_grace(Duration::from_millis(300));
     let started = std::time::Instant::now();
     assert!(ask.passphrase(Purpose::Unseal).is_none());
-    assert!(started.elapsed() < Duration::from_secs(5), "the call returns at the deadline");
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "the call returns at the deadline"
+    );
     let pid = std::fs::read_to_string(&pidfile).unwrap();
     assert!(
         !Path::new(&format!("/proc/{}", pid.trim())).exists(),
         "the child process is gone, not left on the screen"
     );
+}
+
+fn scripted(dir: &Path, getpin: &str) -> PinentryPath {
+    fake(dir, getpin)
+}
+
+#[test]
+fn an_over_long_data_line_is_refused_not_cut() {
+    let _one = serial();
+    let dir = tempfile::tempdir().unwrap();
+    let long = "a".repeat(1500);
+    let ask = PinentryAsk::new(
+        scripted(dir.path(), &format!("echo 'D {long}'; echo OK")),
+        test_texts(),
+    );
+    assert!(ask.passphrase(Purpose::Unseal).is_none());
+}
+
+#[test]
+fn more_data_than_the_cap_in_many_lines_is_refused() {
+    let _one = serial();
+    let dir = tempfile::tempdir().unwrap();
+    let line = "b".repeat(900);
+    let getpin = format!("for i in 1 2 3 4 5 6; do echo 'D {line}'; done; echo OK");
+    let ask = PinentryAsk::new(scripted(dir.path(), &getpin), test_texts());
+    assert!(ask.passphrase(Purpose::Unseal).is_none());
+}
+
+#[test]
+fn a_line_just_inside_the_limit_is_taken_whole() {
+    let _one = serial();
+    let dir = tempfile::tempdir().unwrap();
+    let text = "c".repeat(900);
+    let ask = PinentryAsk::new(
+        scripted(dir.path(), &format!("echo 'D {text}'; echo OK")),
+        test_texts(),
+    );
+    let got = ask.passphrase(Purpose::Unseal).expect("a passphrase");
+    assert_eq!(got.expose(), text);
 }
