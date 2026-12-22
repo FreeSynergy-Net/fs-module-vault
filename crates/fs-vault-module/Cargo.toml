@@ -1,0 +1,23 @@
+[package]
+name = "fs-vault-module"
+description = "FreeSynergy module vault: the read side of the module contract (ModuleRead): what the vault declares, and nothing it holds (no page, no blob, no changes, no change feed)"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Depends ONLY on the contract and on the data of the declaration, never on a crate that can hold material (fs-vault, fs-vault-envelope,
+# fs-vault-keyring, fs-vault-service, fs-vault-store-key, fs-objects): `tests/holds_no_material.rs` reads the dependency tree.
+[dependencies]
+fs-kernel-interfaces = { version = "0.8.6", registry = "freesynergy" }
+fs-kernel-decision = { version = "0.8.1", registry = "freesynergy" }
+fs-kernel-types = { version = "0.2.5", registry = "freesynergy" }
+toml = "0.8"
+
+[dev-dependencies]
+# `owner::fake::person`: a made-up person for the context of a test.
+fs-kernel-interfaces = { version = "0.8.6", registry = "freesynergy", features = ["fake"] }
+tokio = { version = "1", features = ["rt", "macros"] }

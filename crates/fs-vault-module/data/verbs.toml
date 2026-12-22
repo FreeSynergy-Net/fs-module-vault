@@ -1,0 +1,18 @@
+# The AS2 activity of each vault action, by the wire word of `fs_kernel_interfaces::vault::VaultAction`. Whether an action is for people
+# only or for a module seat is NOT here: that comes from the action itself (`VaultAction::is_person_work`), the one table the service
+# enforces from. `tests/declared_like_the_service.rs` keeps the two lists equal: an action without a line here does not build a module.
+lease = "Read"
+show-once = "Read"
+input = "Create"
+generate = "Create"
+rotate = "Update"
+confirm = "Update"
+cancel-rotate = "Update"
+disable = "Update"
+enable = "Update"
+forget = "Delete"
+meta = "Read"
+list = "Read"
+allow = "Update"
+change-way = "Update"
+claim-input = "Update"

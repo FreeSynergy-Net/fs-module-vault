@@ -1411,6 +1411,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-vault-module"
+version = "0.0.1"
+dependencies = [
+ "fs-kernel-decision",
+ "fs-kernel-interfaces",
+ "fs-kernel-types",
+ "tokio",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "fs-vault-pinentry"
 version = "0.0.1"
 dependencies = [
