@@ -31,16 +31,18 @@ Attackers: another person on the device; a same-user program (outside the threat
 | K-17 | Reveal, lease and show-once have a rate limit and a cooldown floor no profile can lower (cut §4.7) | `consent_limits.rs`, `consent.rs` (proof prompts only) | PARTIAL: lease rate limit MISSING |
 | K-18 | `change_way` re-keys: a leaked old passphrase does not open the new file, also not from a copy of the old file (cut §9 K3; the S3 review card) | `change_way.rs` (the way changes, the same identity) | MISSING (re-key) |
 
-## The rows by facet (Advisor 2, 23.12.: the same rows become the facet kits; vault entries are the first user)
+## The rows by facet (decided 23.12.: advisors + strategy; final text `CUT-vault-on-object-layer.md` §10)
 
-| Facet (parent kind that only sets existing knobs) | Rows |
-|---|---|
-| Sensitive (labels, names, counts never in logs, errors, feeds) | K-04, K-13, K-14 |
-| OwnerOnly | K-01, K-13, K-16 (use counts), K-03 |
-| Secret (extends Sensitive: a value that is never stored or served by the host) | K-06, K-07, K-15, K-17 |
-| NoAi | K-01, K-13 |
-| HumanOnly (a person-started command only) | K-12, K-16, K-17 |
-| Forgettable (defined by its guarantee: no copy anywhere) | K-05, K-09, K-18 |
+Facets are parent kinds that only set existing knobs; each ships ONE conformance kit that every extending kind must pass. `vault.entry` = Secret + OwnerOnly + PersonsOnly. The kit rows below are written implementation-agnostic, so they become the facet kits.
+
+| Facet | Meaning | Rows |
+|---|---|---|
+| Sensitive | labels, names, counts never in logs, errors, feeds, notifications, search | K-04, K-14 |
+| OwnerOnly | only the owner's own person sees the record; others get NotFound, also while sealed | K-01, K-03, K-13, K-16 (use counts) |
+| PersonsOnly (synonym NoAi) | no AI, bot, module seat or run no person started: not even existence | K-01, K-13 |
+| Forgettable | defined by its guarantee: no copy anywhere after Forget | K-05, K-09, K-18 |
+| Secret (extends Sensitive + Forgettable) | a value the host never stores or serves; typed input only; leases | K-06, K-07, K-15, K-17 |
+| HumanOnly | a person-started command only (a person at the screen, never a run) | K-12, K-16, K-17 |
 
 ## Honest limit
 
