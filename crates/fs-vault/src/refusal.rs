@@ -32,6 +32,8 @@ pub enum Refusal {
     Unsupported,
     /// The value was shown once already; it is never shown again.
     AlreadyShown,
+    /// The typing door has too many typed secrets waiting for their modules.
+    TooManyInputs,
 }
 
 impl Refusal {
@@ -52,6 +54,7 @@ impl Refusal {
             Self::BadInput => "bad-input",
             Self::Unsupported => "unsupported",
             Self::AlreadyShown => "already-shown",
+            Self::TooManyInputs => "too-many-inputs",
         }
     }
 }

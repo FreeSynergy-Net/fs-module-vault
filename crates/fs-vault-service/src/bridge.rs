@@ -96,6 +96,7 @@ pub fn denied(error: &VaultError) -> VaultDenied {
         VaultError::Refused(Refusal::NotYet) => VaultReason::NotYet,
         VaultError::Refused(Refusal::Locked) => VaultReason::Locked,
         VaultError::Refused(Refusal::BadInput) => VaultReason::BadInput,
+        VaultError::Refused(Refusal::TooManyInputs) => VaultReason::TooManyInputs,
         VaultError::Repo(RepoError::Mismatch) => VaultReason::Mismatch,
         _ => VaultReason::NoAccess,
     })
