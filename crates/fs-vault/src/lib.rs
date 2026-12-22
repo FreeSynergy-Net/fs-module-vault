@@ -43,7 +43,7 @@ pub use crate::core_input::{PENDING_CAP_CEILING, PENDING_LIFE_CEILING_MILLIS, Pe
 pub use crate::types::{Lease, NewEntry, VaultError};
 pub use audit::{Action, AuditEvent, AuditLog};
 pub use create::Create;
-pub use door::{AccessKind, AccessName, consent_name, no_door};
+pub use door::{AccessKind, AccessName, consent_name, entry_kind, no_door};
 pub use meta::{EntryMeta, Kind, Label, Purpose};
 pub use open::{OpenError, Opened, open_or_init, open_or_init_within, open_within};
 pub use policy::DoorRules;

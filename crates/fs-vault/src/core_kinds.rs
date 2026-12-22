@@ -9,6 +9,7 @@ use crate::core::{GENERATED_CEILING, GENERATED_FLOOR};
 use crate::door::AccessKind;
 use crate::kind_rules::EntryKindRules;
 use crate::meta::EntryMeta;
+use crate::policy::{LeaseCase, PurposeCoupling, Spec as _};
 use crate::proof::{Spent, Verb};
 use crate::refusal::Refusal;
 use crate::repository::RepoError;
@@ -92,5 +93,52 @@ impl VaultCore {
             .map_err(|_| VaultError::Repo(RepoError::Store("no OS randomness".into())))?;
         self.create(Action::Generate, door, new, Value::new(b))
             .await
+    }
+
+    /// A lease like [`VaultCore::lease`], and for an entry bound to one door ALSO `granted(entry)`: the service says whether that door is
+    /// still installed with the entry's kind in its catalog (a package that was removed, replaced or changed is `not-allowed`, fail closed).
+    ///
+    /// # Errors
+    /// [`VaultError`].
+    pub async fn lease_bound(
+        &self,
+        door: &AccessKind,
+        id: SecretId,
+        purpose: crate::meta::Purpose,
+        granted: &dyn Fn(&EntryMeta) -> bool,
+    ) -> Result<crate::types::Lease, VaultError> {
+        let _turn = self.turn().await;
+        let check = |m: &EntryMeta| {
+            PurposeCoupling
+                .check(&LeaseCase {
+                    meta: m,
+                    purpose: &purpose,
+                })
+                .and_then(|()| {
+                    if m.props.bound_door() && !granted(m) {
+                        Err(Refusal::NotAllowed)
+                    } else {
+                        Ok(())
+                    }
+                })
+        };
+        self.guarded(Action::Lease, door, id, Some(&purpose), check)
+            .await?;
+        Ok(crate::types::Lease {
+            id,
+            door: door.clone(),
+            purpose,
+        })
+    }
+
+    /// The kind and the stamped properties of an entry, for the service's own checks (no audit line: nothing leaves).
+    ///
+    /// # Errors
+    /// [`VaultError`].
+    pub async fn kind_and_props(
+        &self,
+        id: SecretId,
+    ) -> Result<Option<(crate::meta::Kind, crate::kind_rules::KindProps)>, VaultError> {
+        Ok(self.repo.meta(id).await?.map(|m| (m.kind, m.props)))
     }
 }

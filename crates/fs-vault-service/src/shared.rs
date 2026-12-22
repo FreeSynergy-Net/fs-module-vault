@@ -7,10 +7,12 @@ use std::rc::Rc;
 use fs_kernel_interfaces::vault::StampClock;
 use fs_vault::{ConnectionId, VaultCore};
 
+use crate::catalog::CatalogLook;
 use crate::consent::Consent;
 use crate::flaw::Flaws;
 use crate::life::PermitLife;
 use crate::program_file::ProgramFile;
+use crate::root::SpecEdge;
 
 /// Pattern: Parameter Object - what an introduced access shares with the root that made it.
 #[derive(Clone)]
@@ -30,4 +32,8 @@ pub struct Shared {
     /// The program file hygiene saw on the other end (the decline limit counts per program too, so a program that introduces itself
     /// under another door name does not start again).
     pub peer: Option<ProgramFile>,
+    /// The vault's own look into the installed catalog (a bound key asks it again at every lease).
+    pub catalog: Rc<dyn CatalogLook>,
+    /// How a door name becomes an access again.
+    pub edge: Rc<SpecEdge>,
 }

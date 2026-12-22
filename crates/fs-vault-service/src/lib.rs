@@ -5,6 +5,7 @@
 //! Pattern: Facade (base) – small parts the service of TS-2c-b is put together from; none of them holds a value of an entry
 //! except the lease source, which reads it through the core at the moment of use.
 
+pub mod bound_door;
 pub mod bridge;
 pub mod catalog;
 mod change_way;

@@ -87,8 +87,19 @@ impl VaultAccess for ServedAccess {
             self.access.name(),
             self.shared.clock.now().millis(),
         )?;
+        let shared = &self.shared;
+        let granted = |m: &fs_vault::EntryMeta| {
+            // A key bound to one door: the leasing door must still be installed with this kind (checked again at EVERY lease).
+            let kind = fs_vault::entry_kind(m.kind.as_str());
+            match (self.access.name(), kind) {
+                (Some(name), Some(kind)) => {
+                    crate::bound_door::still_granted(&*shared.catalog, &shared.edge, name, &kind)
+                }
+                _ => false,
+            }
+        };
         let lease = core
-            .lease(&self.access, bridge::id_in(id), purpose)
+            .lease_bound(&self.access, bridge::id_in(id), purpose, &granted)
             .await
             .map_err(|e| bridge::denied(&e))?;
         let life = self.shared.life.life().millis();
@@ -243,6 +254,26 @@ impl VaultAccess for ServedAccess {
         access: &AccessName,
         _: &Stamped,
     ) -> Result<(), VaultDenied> {
+        // A key bound to one door may be bound only to a module the catalog grants with this kind (before the person is asked).
+        if let Some((kind, props)) = self
+            .shared
+            .core
+            .kind_and_props(bridge::id_in(id))
+            .await
+            .map_err(|e| bridge::denied(&e))?
+        {
+            let kind = fs_vault::entry_kind(kind.as_str()).ok_or_else(VaultDenied::no_access)?;
+            if props.bound_door()
+                && !crate::bound_door::still_granted(
+                    &*self.shared.catalog,
+                    &self.shared.edge,
+                    access,
+                    &kind,
+                )
+            {
+                return Err(VaultDenied::no_access());
+            }
+        }
         let proof = self.confirmed(Verb::Allow, id, Some(access)).await?;
         let done = self
             .shared

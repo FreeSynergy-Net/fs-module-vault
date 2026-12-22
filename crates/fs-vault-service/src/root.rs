@@ -106,6 +106,8 @@ impl ServedRoot {
                 consent: Rc::new(NoManagement),
                 connection: ConnectionId::new(0),
                 peer: seen.clone(),
+                catalog: catalog.clone(),
+                edge: Rc::new(SpecEdge::standard(settings)),
             },
             catalog,
             edge: SpecEdge::standard(settings),
