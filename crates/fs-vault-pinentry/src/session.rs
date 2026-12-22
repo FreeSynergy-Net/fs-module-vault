@@ -57,6 +57,9 @@ impl Session {
     pub(crate) fn open(program: &Path, deadline: Option<Duration>) -> Result<Self, SessionError> {
         let mut command = Command::new(program);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
+        // Its own process group, so the end reaches what the program started too (K1).
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command.spawn()?;
         let output = child.stdin.take().ok_or(SessionError::Broken)?;
         let input = BufReader::new(child.stdout.take().ok_or(SessionError::Broken)?);
@@ -156,7 +159,7 @@ impl Drop for Session {
         let mut child = locked(&self.child);
         while child.try_wait().ok().flatten().is_none() {
             if Instant::now() >= until {
-                let _ = child.kill();
+                end(&mut child);
                 let _ = child.wait();
                 return;
             }
@@ -165,13 +168,25 @@ impl Drop for Session {
     }
 }
 
+/// Ends the child and everything in its process group (a pinentry that started a helper of its own).
+fn end(child: &mut Child) {
+    #[cfg(unix)]
+    if let Some(group) = i32::try_from(child.id())
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+    {
+        let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+    }
+    let _ = child.kill();
+}
+
 /// Ends the child when `deadline` passes before the returned sender is dropped.
 fn watchdog(child: &Arc<Mutex<Child>>, deadline: Duration) -> Sender<()> {
     let (release, wait) = mpsc::channel::<()>();
     let child = Arc::clone(child);
     std::thread::spawn(move || {
         if let Err(RecvTimeoutError::Timeout) = wait.recv_timeout(deadline) {
-            let _ = locked(&child).kill();
+            end(&mut locked(&child));
         }
     });
     release

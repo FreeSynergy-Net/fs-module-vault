@@ -19,6 +19,10 @@ fs-vault-envelope = { path = "../fs-vault-envelope" }
 zeroize = "1"
 secrecy = "0.10"
 
+[target.'cfg(unix)'.dependencies]
+# The group kill of a pinentry that forks (K1): one safe call; rustix is already in the graph.
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
+
 [dev-dependencies]
 tempfile = "3"
 fs-vault-pinentry = { path = ".", features = ["testing"] }

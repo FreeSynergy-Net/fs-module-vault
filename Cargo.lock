@@ -1384,6 +1384,7 @@ version = "0.0.1"
 dependencies = [
  "fs-vault-envelope",
  "fs-vault-pinentry",
+ "rustix 1.1.6",
  "secrecy",
  "tempfile",
  "zeroize",

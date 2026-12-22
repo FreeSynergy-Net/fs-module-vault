@@ -165,3 +165,29 @@ fn a_line_just_inside_the_limit_is_taken_whole() {
     let got = ask.passphrase(Purpose::Unseal).expect("a passphrase");
     assert_eq!(got.expose(), text);
 }
+
+/// A pinentry that starts a helper of its own (a background sleep) and then hangs: the end reaches the helper too.
+#[test]
+fn the_end_reaches_a_helper_the_prompt_started() {
+    let _one = serial();
+    let dir = tempfile::tempdir().unwrap();
+    let pidfile = dir.path().join("helper");
+    let script = format!(
+        "#!/bin/sh\nsleep 600 &\necho $! > {0}\necho 'OK hi'\nwhile read -r line; do\n  case \"$line\" in\n    GETPIN*) wait ;;\n    *) echo OK ;;\n  esac\ndone\n",
+        pidfile.display()
+    );
+    let path = dir.path().join("pinentry-forking");
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let ask = PinentryAsk::new(PinentryPath::new(path).unwrap(), test_texts())
+        .with_wait(Duration::from_secs(1))
+        .with_grace(Duration::from_millis(300));
+    assert!(ask.passphrase(Purpose::Unseal).is_none());
+    let pid = std::fs::read_to_string(&pidfile).unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let stat = std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).unwrap_or_default();
+    assert!(
+        stat.is_empty() || stat.contains(") Z "),
+        "the helper of the prompt is gone: {stat}"
+    );
+}
