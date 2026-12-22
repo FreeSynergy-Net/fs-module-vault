@@ -22,6 +22,7 @@ pub mod flaw;
 pub mod fresh_proof;
 pub mod harden;
 pub mod hygiene;
+pub mod lease_rate;
 pub mod lease_source;
 pub mod life;
 pub mod new_password;
@@ -49,6 +50,7 @@ pub use harden::{HardenError, Hardened, harden_process, is_hardened};
 #[cfg(any(test, feature = "testing"))]
 pub use hygiene::{FixedHygiene, ScriptedHygiene};
 pub use hygiene::{HygieneSource, SystemHygiene, screen, screen_seen};
+pub use lease_rate::{LeaseRate, PacedLife, RateProblem};
 pub use life::{DataLife, LeaseLife, LifeProblem, PermitLife};
 pub use program_file::{ProgramFile, ProgramLayout};
 pub use root::{ServedRoot, SpecEdge, WireSpec};

@@ -139,6 +139,12 @@ impl VaultAccess for ServedAccess {
     ) -> Result<WireLease, VaultDenied> {
         let purpose = bridge::purpose_in(purpose)?;
         let core = &self.shared.core;
+        // The pace of the door (K-17): over its count in the window it hears `not-yet`, before the vault is asked anything.
+        crate::lease_rate::within_pace(
+            &*self.shared.life,
+            self.access.name(),
+            self.shared.clock.now().millis(),
+        )?;
         let lease = core
             .lease(&self.access, bridge::id_in(id), purpose)
             .await

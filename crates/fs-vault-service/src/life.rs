@@ -35,6 +35,13 @@ impl LeaseLife {
 pub trait PermitLife {
     /// The life of a lease granted now.
     fn life(&self) -> LeaseLife;
+
+    /// Whether `door` may take one more lease now (`now_millis` on the service's own clock); a profile with a pace says no after its
+    /// count. The default says yes: no pace.
+    fn admit_lease(&self, door: &str, now_millis: i64) -> bool {
+        let _ = (door, now_millis);
+        true
+    }
 }
 
 /// What is wrong with a life text; a caller matches on it, never on words.

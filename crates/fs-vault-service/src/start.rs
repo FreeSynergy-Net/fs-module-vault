@@ -28,7 +28,6 @@ use crate::consent::{Consent, ConsentLimits, ManagementAbsent, NoManagement};
 use crate::flaw::Flaws;
 use crate::fresh_proof::FreshProof;
 use crate::hygiene::SystemHygiene;
-use crate::life::DataLife;
 use crate::prompt_gate::{GatedAsk, GatedChange, OpenPrompt};
 use crate::wire::{Connections, Wiring};
 
@@ -218,7 +217,7 @@ pub async fn open_connections(
     Ok(Connections::new(Wiring {
         core,
         catalog,
-        life: Rc::new(DataLife::standard()),
+        life: Rc::new(crate::lease_rate::PacedLife::standard()),
         clock: Rc::new(SystemClock),
         person,
         hygiene: Rc::new(SystemHygiene::standard()),

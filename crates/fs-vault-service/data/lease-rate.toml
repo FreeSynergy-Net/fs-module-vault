@@ -1,0 +1,7 @@
+# How fast one door may take leases (cut §4.7, floor K-17). DATA; the active PERMIT profile may replace it once the profile store can be read.
+# Security floors stay in code (`lease_rate.rs`): at most 600 leases per window, a window of at least 10 seconds (stricter yes, weaker never).
+
+# How many leases one door may take in one window.
+max-leases = 60
+# The window, in seconds.
+window-seconds = 60

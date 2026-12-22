@@ -253,3 +253,36 @@ fn t11_the_socket_folder_is_private_and_an_open_folder_is_refused() {
     let _ = std::fs::remove_dir_all(&open);
     assert!(refused, "a world-writable folder was accepted");
 }
+
+/// K-17 (cut §4.7): a door over its pace hears `not-yet` and gets no lease, also on a NEW connection of the same program (the count is
+/// per door name, on the service's own clock); the lease a door was granted before the pace ran out still works.
+#[test]
+fn a_door_over_its_lease_pace_hears_not_yet_even_on_a_new_connection() {
+    let server = WireServer::start_paced(ServeFlaw::None, 2, 60);
+    run(async {
+        let ask = |access: fs_kernel_interfaces::vault_capnp::vault_access::Client| async move {
+            let mut r = access.lease_request();
+            set_id(r.get().init_id(), 1);
+            r.get().set_purpose("deploy.broadcast-start");
+            let reply = r.send().promise.await.unwrap();
+            let got = reply.get().unwrap();
+            (got.has_lease(), word_of_problem(got.get_problem().unwrap()))
+        };
+        let first = server.connect().await;
+        let access = introduce(&first.client, "runner", "fs-module-broadcast", "")
+            .await
+            .unwrap();
+        assert!(ask(access.clone()).await.0, "the first lease");
+        assert!(ask(access.clone()).await.0, "the second lease");
+        let (leased, word) = ask(access).await;
+        assert!(!leased, "a third lease within the window");
+        assert_eq!(word.as_deref(), Some("not-yet"));
+        let second = server.connect().await;
+        let again = introduce(&second.client, "runner", "fs-module-broadcast", "")
+            .await
+            .unwrap();
+        let (leased, word) = ask(again).await;
+        assert!(!leased, "a new connection does not start the count again");
+        assert_eq!(word.as_deref(), Some("not-yet"));
+    });
+}

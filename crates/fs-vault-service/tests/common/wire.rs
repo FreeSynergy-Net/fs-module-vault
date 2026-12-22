@@ -24,6 +24,7 @@ use fs_vault_service::{
     Connections, Consent, ConsentLimits, FixedHygiene, Flaws, FreshProof, Hardened, NoManagement,
     ProgramFile, ReaderLook, ServeFlaw, Wiring, serve_until,
 };
+use fs_vault_service::{DataLife, LeaseRate, PacedLife};
 use serde_json::json;
 use tokio::sync::oneshot;
 
@@ -108,6 +109,7 @@ impl WireServer {
             flaw,
             Some(ProgramFile::new("module:test").unwrap()),
             Some(proves),
+            None,
         )
     }
 
@@ -122,7 +124,18 @@ impl WireServer {
     }
 
     fn start_with(dir: PathBuf, flaw: ServeFlaw, program: Option<ProgramFile>) -> Self {
-        Self::start_with_consent(dir, flaw, program, None)
+        Self::start_with_consent(dir, flaw, program, None, None)
+    }
+
+    /// The same where every door may take at most `max` leases in a window of `window_seconds` (the pace of K-17).
+    pub fn start_paced(flaw: ServeFlaw, max: u32, window_seconds: u64) -> Self {
+        Self::start_with_consent(
+            private_dir(),
+            flaw,
+            Some(ProgramFile::new("module:test").unwrap()),
+            None,
+            Some((max, window_seconds)),
+        )
     }
 
     fn start_with_consent(
@@ -130,6 +143,7 @@ impl WireServer {
         flaw: ServeFlaw,
         program: Option<ProgramFile>,
         proves: Option<bool>,
+        pace: Option<(u32, u64)>,
     ) -> Self {
         let socket = socket_in(&dir);
         let (stop, stopped) = oneshot::channel::<()>();
@@ -159,7 +173,16 @@ impl WireServer {
                         source_of(&world),
                         VaultSettings::standard(),
                     )),
-                    life: Rc::new(FixedLife(super::LIFE_SECONDS)),
+                    life: match pace {
+                        Some((max, window)) => Rc::new(PacedLife::new(
+                            DataLife::standard(),
+                            LeaseRate::parse(&format!(
+                                "max-leases = {max}\nwindow-seconds = {window}\n"
+                            ))
+                            .expect("a rate"),
+                        )),
+                        None => Rc::new(FixedLife(super::LIFE_SECONDS)),
+                    },
                     clock: Rc::new(served.clock.clone()),
                     person: contract_person(),
                     hygiene: Rc::new(FixedHygiene(program)),
