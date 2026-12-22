@@ -200,7 +200,9 @@ pub async fn open_connections(
         None => Err("no-management-kit"),
         Some(kit) => kit.prepare(&opened).await,
     };
-    let core = VaultCore::open(opened, person.clone(), Clock::system());
+    // What a new entry of a kind is stamped with: the shipped data, held to the floors in code.
+    let core = VaultCore::open(opened, person.clone(), Clock::system())
+        .with_kinds(crate::entry_kinds::standard());
     let (core, prepared) = match prepared {
         Ok(p) => (core.with_way_changer(Arc::clone(&p.way)), Ok(p)),
         Err(reason) => (core, Err(reason)),

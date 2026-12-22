@@ -8,6 +8,7 @@ use crate::audit::Action;
 use crate::core::VaultCore;
 use crate::door::{AccessKind, AccessName};
 use crate::meta::EntryMeta;
+use crate::policy::{NotByInput, OneBoundDoor};
 use crate::proof::{Spent, Verb};
 use crate::refusal::Refusal;
 use crate::repository::Value;
@@ -110,8 +111,12 @@ impl VaultCore {
         proof: Spent,
     ) -> Result<Value, VaultError> {
         let _turn = self.turn().await;
-        self.proven_step(Verb::ShowOnce, door, id, &proof, None)
+        let meta = self
+            .proven_step(Verb::ShowOnce, door, id, &proof, None)
             .await?;
+        NotByInput
+            .check(&meta, Action::ShowOnce)
+            .map_err(VaultError::Refused)?;
         self.repo.mark_shown(id).await?;
         self.repo
             .value(id)
@@ -179,6 +184,7 @@ impl VaultCore {
     ) -> Result<(), VaultError> {
         let _turn = self.turn().await;
         let rule = |m: &EntryMeta| match m.state {
+            _ if NotByInput.check(m, Action::Submit).is_err() => Err(Refusal::NotAllowed),
             EntryState::Rotating => Ok(()),
             EntryState::Forgotten => Err(Refusal::Forgotten),
             _ => Err(Refusal::NotRotating),
@@ -249,6 +255,9 @@ impl VaultCore {
         let meta = self
             .proven_step(Verb::Allow, door, id, &proof, Some(name))
             .await?;
+        OneBoundDoor
+            .check(&meta, name)
+            .map_err(VaultError::Refused)?;
         if meta.allowed.contains(name) {
             return Ok(());
         }

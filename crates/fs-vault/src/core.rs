@@ -5,7 +5,7 @@
 
 use std::cell::Cell;
 
-use fs_objects::v5::{Clock, new_id};
+use fs_objects::v5::Clock;
 use fs_types::{PersonRef, SecretId, Utc};
 
 use crate::audit::{Action, AuditEvent, AuditLog};
@@ -13,11 +13,10 @@ use crate::audit_store::StoreAudit;
 use crate::door::AccessKind;
 use crate::meta::{EntryMeta, Purpose};
 use crate::open::Opened;
-use crate::policy::{EntryCase, rule_on};
+use crate::policy::{EntryCase, NotByInput, rule_on};
 use crate::refusal::Refusal;
 use crate::repository::{EntryRepository, RepoError, Value};
 use crate::start_lock::StartLock;
-use crate::state::EntryState;
 use crate::store_v5::V5Entries;
 pub use crate::types::{Lease, NewEntry, VaultError};
 
@@ -33,7 +32,7 @@ pub struct VaultCore {
     pub(crate) repo: Box<dyn EntryRepository>,
     pub(crate) audit: Box<dyn AuditLog>,
     pub(crate) me: PersonRef,
-    clock: Clock,
+    pub(crate) clock: Clock,
     pub(crate) locked: Cell<bool>,
     /// One action at a time: check, audit and act of an action are one unit across every `await`.
     serial: tokio::sync::Mutex<()>,
@@ -47,6 +46,8 @@ pub struct VaultCore {
     pub(crate) pending_life: Cell<i64>,
     /// How many typed secrets one typing door may have waiting.
     pub(crate) pending_cap: Cell<usize>,
+    /// What a new entry of a kind is stamped with (floors in code, data from the service).
+    pub(crate) kinds: crate::kind_rules::EntryKindRules,
 }
 
 impl VaultCore {
@@ -112,6 +113,7 @@ impl VaultCore {
             waiting: crate::core_input::WaitingTable::default(),
             pending_life: Cell::new(crate::core_input::PENDING_LIFE_CEILING_MILLIS),
             pending_cap: Cell::new(8),
+            kinds: crate::kind_rules::EntryKindRules::default(),
         }
     }
 
@@ -202,26 +204,6 @@ impl VaultCore {
         }
     }
 
-    /// The metadata of a new entry: a new id, mine, active, no consent yet.
-    pub(crate) fn fresh_meta(&self, new: NewEntry) -> Result<EntryMeta, VaultError> {
-        let id = SecretId::new(
-            new_id(self.clock.now())
-                .map_err(|e| VaultError::Repo(RepoError::Store(e.to_string())))?,
-        );
-        Ok(EntryMeta {
-            id,
-            kind: new.kind,
-            label: new.label,
-            owner: self.me.clone(),
-            allowed: Vec::new(),
-            state: EntryState::Active,
-            created: self.now(),
-            rotated: None,
-            shown: false,
-            props: crate::kind_rules::KindProps::default(),
-        })
-    }
-
     async fn create(
         &self,
         action: Action,
@@ -241,6 +223,7 @@ impl VaultCore {
                 },
             )
         });
+        let decision = decision.and_then(|()| NotByInput.check(&meta, action));
         self.gate(action, door, Some(id), None, decision).await?;
         self.repo.insert(&meta, value).await?;
         Ok(id)

@@ -9,6 +9,7 @@ use crate::audit::Action;
 use crate::core::VaultCore;
 use crate::door::AccessKind;
 use crate::meta::{EntryMeta, Purpose};
+use crate::policy::{LeaseCase, PurposeCoupling, Spec as _};
 use crate::refusal::Refusal;
 use crate::repository::Value;
 use crate::types::{Lease, VaultError};
@@ -26,7 +27,13 @@ impl VaultCore {
         purpose: Purpose,
     ) -> Result<Lease, VaultError> {
         let _turn = self.turn().await;
-        self.guarded(Action::Lease, door, id, Some(&purpose), |_| Ok(()))
+        let coupled = |m: &EntryMeta| {
+            PurposeCoupling.check(&LeaseCase {
+                meta: m,
+                purpose: &purpose,
+            })
+        };
+        self.guarded(Action::Lease, door, id, Some(&purpose), coupled)
             .await?;
         Ok(Lease {
             id,
@@ -47,7 +54,12 @@ impl VaultCore {
             &lease.door,
             lease.id,
             Some(&lease.purpose),
-            |_| Ok(()),
+            |m| {
+                PurposeCoupling.check(&LeaseCase {
+                    meta: m,
+                    purpose: &lease.purpose,
+                })
+            },
         )
         .await?;
         self.repo

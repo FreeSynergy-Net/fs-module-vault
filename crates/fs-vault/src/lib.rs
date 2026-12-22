@@ -7,6 +7,7 @@ pub mod audit;
 pub mod audit_store;
 pub mod core;
 mod core_input;
+mod core_kinds;
 mod core_manage;
 mod core_proof;
 mod core_read;

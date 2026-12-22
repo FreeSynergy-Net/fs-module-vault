@@ -15,6 +15,7 @@ use crate::audit::Action;
 use crate::core::VaultCore;
 use crate::door::{AccessKind, AccessName};
 use crate::meta::EntryMeta;
+use crate::policy::NotByInput;
 use crate::refusal::Refusal;
 use crate::repository::Value;
 use crate::types::{NewEntry, VaultError};
@@ -96,7 +97,7 @@ impl VaultCore {
             // Its own word: only the typing door hears it, and it knows its own waiting entries anyway.
             Err(Refusal::TooManyInputs)
         } else {
-            Ok(())
+            NotByInput.check(&meta, Action::Input)
         };
         self.gate(Action::Input, door, Some(id), None, decision)
             .await?;

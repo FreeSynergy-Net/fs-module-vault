@@ -11,7 +11,7 @@ use fs_kernel_interfaces::vault::{
 use fs_kernel_interfaces::vault_capnp::EntryState as WireState;
 use fs_types::{BasicValue, PersonRef};
 
-use crate::door::{AccessKind, entry_kind};
+use crate::door::{AccessKind, AccessName, entry_kind};
 use crate::meta::EntryMeta;
 use crate::refusal::Refusal;
 use crate::state::EntryState;
@@ -164,4 +164,65 @@ pub fn rule_on(action: VaultAction, c: &EntryCase<'_>) -> Result<(), Refusal> {
     OwnerIsMe.check(c)?;
     let facts = facts_of(c.meta).ok_or(Refusal::NotAllowed)?;
     DoorRules::check(&VaultAsk::new(action, &facts, c.door))
+}
+
+/// An entry whose kind is generated-only (the vault makes the value) takes no typed value, shows nothing once and takes no rotation by
+/// input (advisors 1 + 2, 22.12.2026). Reads the stamp ON THE ENTRY, never the name of the kind.
+pub struct NotByInput;
+
+impl NotByInput {
+    /// `Ok` unless the entry is generated-only and `action` would put a typed value in or take the value out to a person.
+    ///
+    /// # Errors
+    /// [`Refusal::NotAllowed`] (the same word as any other no: it says nothing about the entry).
+    pub fn check(&self, meta: &EntryMeta, action: crate::audit::Action) -> Result<(), Refusal> {
+        use crate::audit::Action;
+        let by_input = matches!(action, Action::Input | Action::Submit | Action::ShowOnce);
+        if meta.props.generated_only() && by_input {
+            Err(Refusal::NotAllowed)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// A lease and the purpose it is asked for.
+pub struct LeaseCase<'a> {
+    /// The entry.
+    pub meta: &'a EntryMeta,
+    /// What the lease is for.
+    pub purpose: &'a crate::meta::Purpose,
+}
+
+/// The purpose a kind stamps on its entries is the ONLY purpose a lease of such an entry is asked for, and a purpose that only a
+/// kind may have (`store-key`) is refused on any other entry: coupled both ways.
+pub struct PurposeCoupling;
+
+impl Spec<LeaseCase<'_>> for PurposeCoupling {
+    fn check(&self, c: &LeaseCase<'_>) -> Result<(), Refusal> {
+        let reserved = crate::kind_rules::STORE_KEY_PURPOSE;
+        match c.meta.props.purpose() {
+            Some(own) if own == c.purpose => Ok(()),
+            Some(_) => Err(Refusal::NotAllowed),
+            None if c.purpose.as_str() == reserved => Err(Refusal::NotAllowed),
+            None => Ok(()),
+        }
+    }
+}
+
+/// An entry bound to one door takes exactly that door: a second, different name is refused (the first allow binds it).
+pub struct OneBoundDoor;
+
+impl OneBoundDoor {
+    /// `Ok` unless the entry is bound to a door already and `name` is another.
+    ///
+    /// # Errors
+    /// [`Refusal::NotAllowed`].
+    pub fn check(&self, meta: &EntryMeta, name: &AccessName) -> Result<(), Refusal> {
+        if meta.props.bound_door() && !meta.allowed.is_empty() && !meta.allowed.contains(name) {
+            Err(Refusal::NotAllowed)
+        } else {
+            Ok(())
+        }
+    }
 }
