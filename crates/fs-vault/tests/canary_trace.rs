@@ -135,4 +135,34 @@ async fn no_log_line_at_trace_carries_the_value() {
         "a log line carries the value:\n{}",
         String::from_utf8_lossy(&log)
     );
+
+    // K-04 (THREATS.md): the LABEL is as sensitive as the value: a second life of an entry whose label is a canary; the label may be
+    // listed to the owner, but no log line at TRACE carries it, also not in the refusals.
+    keep.0.lock().unwrap().clear();
+    let mut named = new_entry();
+    named.label = fs_vault::Label::new(LABEL_CANARY).unwrap();
+    let id = e
+        .core
+        .input(&door(), named, secret(b"another-value-1"))
+        .await
+        .unwrap();
+    agree(&e.core, id).await;
+    let _ = e
+        .core
+        .lease(&stranger(), id, Purpose::new("deploy.x").unwrap())
+        .await;
+    let listed = e.core.list(&door(), &me()).await.unwrap();
+    assert!(!listed.is_empty(), "the owner sees the entry");
+    e.core
+        .forget(&door(), id, spent(Verb::Forget, id, &door(), None))
+        .await
+        .unwrap();
+    let log = String::from_utf8_lossy(&keep.0.lock().unwrap()).into_owned();
+    assert!(
+        !log.contains(LABEL_CANARY),
+        "a log line carries the label:\n{log}"
+    );
 }
+
+/// The label canary of the K-04 row.
+const LABEL_CANARY: &str = "LABEL-5d1e-do-not-leak";

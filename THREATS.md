@@ -15,7 +15,7 @@ Attackers: another person on the device; a same-user program (outside the threat
 | K-01 | A seat that is not the owner's own person (AI, bot, module, a run no person started) gets not even existence: list, count, get, update, delete, restore and purge answer exactly what a missing entry answers | the host side decorator rows of the interfaces kit (K4/K5/K13, `HostVaultAccess`); `wire_serve.rs` `t1_every_old_root_value_method_answers_no_access` for the root | PARTIAL: no row yet for count/existence through the hosted words (card V1) |
 | K-02 | The words clone, merge, link, archive, export, share (and any word that copies a value) do not exist on any vault kind; a sheet cannot un-refuse them | none (the hosted kinds do not exist yet) | MISSING (V2/H4) |
 | K-03 | A sealed vault answers `vault-closed` for every word, also list, count and existence | `open_with_mock.rs`, `start_open.rs` (nothing opens without the unseal), `serve_own.rs` | PARTIAL |
-| K-04 | No value, label or username in any log line, error text, page, revision or feed | `canary_trace.rs` `no_log_line_at_trace_carries_the_value`, `no_value_out.rs`, `audit_first.rs` `refusals_are_audited_with_their_code_and_no_value`, `errors.rs` | value covered; label/username MISSING |
+| K-04 | No value, label or username in any log line, error text, page, revision or feed | `canary_trace.rs` `no_log_line_at_trace_carries_the_value`, `no_value_out.rs`, `audit_first.rs` `refusals_are_audited_with_their_code_and_no_value`, `errors.rs` | value and LABEL covered (`canary_trace.rs`, second life with a label canary); username MISSING (no such field native yet) |
 | K-05 | Delete then restore keeps the value sealed under the same binding; Forget leaves nothing readable | `lifecycle.rs` `wipe_leaves_neither_value_nor_pending`, `races.rs` forget rows, `sealed_values.rs` | covered for the value; metadata after Forget MISSING |
 | K-06 | The value never enters through a generic write word, only through the typed-input/claim path | `typed_secret.rs`, `wire_typed_secret.rs` (on the typed-secret branch) | covered on that branch |
 | K-07 | A lease is single use, bound to door and command, and ends with its life | `wire_serve.rs` `a_runner_leases_through_its_access_once`, `typed_secret` claim-once rows | covered |
@@ -24,6 +24,16 @@ Attackers: another person on the device; a same-user program (outside the threat
 | K-10 | An unanswered, wrong or timed-out unseal prompt leaves the file byte for byte as it was; the next start asks again | `start_open.rs` `an_unanswered_unseal_prompt_leaves_the_vault_locked_and_the_next_start_asks_again` | covered (wrong answer byte check: card) |
 | K-11 | A prompt that ignores its timeout is ended with everything it started; a refused door makes no prompt | `fake_pinentry.rs` rows, `consent_prompt.rs` `a_door_that_may_not_forget_makes_nobody_type_a_password` | covered; the by-hand run with a real pinentry is open |
 | K-12 | A person-started command only may trigger the restart that prompts; a growing wait follows a wrong, cancelled or timed-out prompt (limits as data with a floor) | none (the starter side) | MISSING (card, starter) |
+| K-13 | A non-owner seat gets NotFound EVEN WHILE SEALED, never `vault-closed` (the sealed state is not an oracle for existence; cut §9 M3) | none | MISSING |
+| K-14 | No search index, notification, export or plaintext backup of vault data exists (cut §4.4); the vault file is only ever backed up sealed | none (a negative: a test over the file system and the module's declared words) | MISSING |
+| K-15 | A secret argument through the host is refused for shared words and natives, and filter or sort on a secret field is refused (the oracle; joint H3) | none (host words do not exist yet) | MISSING (H3) |
+| K-16 | Disable and Enable are person-started with the lease cooldown; use counts are owner-only (cut §9 K1/K2) | `races.rs` disable/forget rows (order only) | MISSING |
+| K-17 | Reveal, lease and show-once have a rate limit and a cooldown floor no profile can lower (cut §4.7) | `consent_limits.rs`, `consent.rs` (proof prompts only) | PARTIAL: lease rate limit MISSING |
+| K-18 | `change_way` re-keys: a leaked old passphrase does not open the new file, also not from a copy of the old file (cut §9 K3; the S3 review card) | `change_way.rs` (the way changes, the same identity) | MISSING (re-key) |
+
+## Honest limit
+
+In-memory zeroizing is not provable by a test. The types that hold a secret are named (`Secret<T>` of fs-types, `Passphrase` of fs-vault-envelope, `SecretString` in the pinentry session, the typed-input entries of `core_input.rs`); each wipes on drop and none implements `Debug` with its content. A memory reader on a running process (same user: ptrace, `/proc/<pid>/mem`, a core dump) is OUT of scope; the vault service hardens against dumps where the system allows it (`is_hardened`), nothing more.
 
 ## Per part
 
