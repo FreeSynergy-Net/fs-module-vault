@@ -60,6 +60,14 @@ fn a_command_without_an_activity_word_does_not_build() {
 }
 
 #[test]
+fn a_word_that_is_no_action_of_the_service_is_refused() {
+    // The mutant the other way: the data has a line the service has no action for (a typo of `cancel-rotate`).
+    let with_stray = format!("{VERBS}\ncancel-rotat = \"Update\"\n");
+    let refused = declaration_from(&with_stray).expect_err("a stray word is refused");
+    assert!(refused.to_string().contains("cancel-rotat"), "{refused}");
+}
+
+#[test]
 fn the_module_builds_from_the_shipped_data() {
     assert!(VaultModule::new().is_ok());
 }

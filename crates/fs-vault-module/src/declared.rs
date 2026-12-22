@@ -41,6 +41,16 @@ pub fn declaration_from(verbs: &str) -> Result<Declaration, Unspecified> {
     let verbs: toml::Table = verbs
         .parse()
         .map_err(|e: toml::de::Error| Unspecified(e.message().to_owned()))?;
+    // The equality holds both ways: a word that is no action of the service is a line that declares nothing and hides a typo.
+    if let Some(stray) = verbs.keys().find(|word| {
+        !VaultAction::ALL
+            .iter()
+            .any(|a| a.word().as_str() == word.as_str())
+    }) {
+        return Err(Unspecified(format!(
+            "`{stray}` is no action of the service"
+        )));
+    }
     let kind = KindName::parse(KIND).map_err(|e| Unspecified(e.to_string()))?;
     let mut commands = Vec::new();
     for action in VaultAction::ALL {

@@ -13,7 +13,7 @@ publish = false
 # fs-vault-keyring, fs-vault-service, fs-vault-store-key, fs-objects): `tests/holds_no_material.rs` reads the dependency tree.
 [dependencies]
 fs-kernel-interfaces = { version = "0.8.6", registry = "freesynergy" }
-fs-kernel-decision = { version = "0.8.1", registry = "freesynergy" }
+fs-kernel-decision = { version = "0.8.6", registry = "freesynergy" }
 fs-kernel-types = { version = "0.2.5", registry = "freesynergy" }
 toml = "0.8"
 
