@@ -17,7 +17,7 @@ fn word(s: &str, max: usize, ok: impl Fn(char) -> bool) -> Result<String, Refusa
 
 /// Pattern: Value object – the open kind of an entry: a lower-case letter first, then `[a-z0-9-]`, at most 32 chars (`password`,
 /// `api-key` …); the shape the interface contract names (a door's `runs_with` is a list of these).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Kind(String);
 
 impl Kind {

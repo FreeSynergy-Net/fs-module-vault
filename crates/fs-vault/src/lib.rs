@@ -12,6 +12,7 @@ mod core_proof;
 mod core_read;
 pub mod create;
 pub mod door;
+pub mod kind_rules;
 mod hex;
 pub mod meta;
 mod old_shapes;
