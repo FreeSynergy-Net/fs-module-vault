@@ -1,0 +1,10 @@
+# What a KIND of vault entry means for the rules. DATA; the vault stamps these properties on a NEW entry of the kind, and the rules
+# read the stamp on the entry itself, so changing this file never lifts a property from an entry that exists.
+# Floors stay in code (`kind_rules.rs`): the kind `store-key` is always generated-only and bound to one door (stricter yes, weaker never).
+# When the catalog's declared kinds can say this, this file is DELETED in the same commit that switches the source (never two sources).
+
+# The key of a module's own encrypted store: made by the vault itself, leased by its one bound door, for this purpose only.
+[kinds.store-key]
+generated-only = true
+bound-door = true
+purpose = "store-key"
