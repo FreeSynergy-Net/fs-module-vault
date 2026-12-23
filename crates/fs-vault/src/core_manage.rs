@@ -90,6 +90,9 @@ impl VaultCore {
         id: SecretId,
     ) -> Result<EntryMeta, VaultError> {
         let (action, rule) = proven(verb).ok_or(VaultError::Refused(Refusal::Unsupported))?;
+        if self.locked_out.get() {
+            return Err(VaultError::Refused(Refusal::Locked));
+        }
         let meta = self.repo.meta(id).await?;
         let decision = if self.locked.get() {
             Err(Refusal::Locked)

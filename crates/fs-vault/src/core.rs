@@ -11,6 +11,7 @@ use fs_objects::v5::Clock;
 use crate::audit::{Action, AuditEvent, AuditLog};
 use crate::audit_store::StoreAudit;
 use crate::core_held::Held;
+use crate::core_shut::{ShutAudit, ShutRepo};
 use crate::door::AccessKind;
 use crate::meta::{EntryMeta, Purpose};
 use crate::open::Opened;
@@ -35,9 +36,9 @@ pub struct VaultCore {
     pub(crate) me: PersonRef,
     pub(crate) clock: Clock,
     pub(crate) locked: Cell<bool>,
-    /// Set when a password change locked this core out for good (the service ends its process after the answer).
-    pub(crate) locked_out: Cell<bool>,
-    /// One action at a time: check, audit and act of an action are one unit across every `await`.
+    /// Set once a password change locked this core out for good (shared with the shut proxies).
+    pub(crate) locked_out: crate::core_shut::Out,
+    /// One action at a time: check, audit and act are one unit across every `await`.
     serial: tokio::sync::Mutex<()>,
     /// The start lock of the vault file: held as long as this core lives (one core per file).
     _start_lock: Option<StartLock>,
@@ -45,7 +46,7 @@ pub struct VaultCore {
     pub(crate) way: Held<Option<std::sync::Arc<dyn crate::WayChanger>>>,
     /// The typed secrets that wait for the door of their module: IN MEMORY ONLY (never in the file), so a restart loses them.
     pub(crate) waiting: crate::core_input::WaitingTable,
-    /// How long such a secret waits before it is wiped, in milliseconds (never more than the ceiling in code).
+    /// How long such a secret waits before it is wiped, in ms (never more than the ceiling in code).
     pub(crate) pending_life: Cell<i64>,
     /// How many typed secrets one typing door may have waiting.
     pub(crate) pending_cap: Cell<usize>,
@@ -104,13 +105,14 @@ impl VaultCore {
         clock: Clock,
         start_lock: Option<StartLock>,
     ) -> Self {
+        let out = crate::core_shut::Out::default();
         Self {
-            repo: Held::new(repo),
-            audit: Held::new(audit),
+            repo: Held::new(Box::new(ShutRepo::new(repo, out.clone()))),
+            audit: Held::new(Box::new(ShutAudit::new(audit, out.clone()))),
             me,
             clock,
             locked: Cell::new(false),
-            locked_out: Cell::new(false),
+            locked_out: out,
             serial: tokio::sync::Mutex::new(()),
             _start_lock: start_lock,
             way: Held::new(None),
@@ -128,7 +130,7 @@ impl VaultCore {
         self
     }
 
-    /// Whether a password change locked this core out for good: the process must end after the answer (the old file is replaced).
+    /// Whether a password change locked this core out for good: the process must end after the answer.
     #[must_use]
     pub fn is_locked_out(&self) -> bool {
         self.locked_out.get()

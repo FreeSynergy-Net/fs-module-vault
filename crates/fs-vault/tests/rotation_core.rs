@@ -56,6 +56,54 @@ async fn reopen(dir: &std::path::Path, word: &'static str) -> Result<Opened, Ope
     .await
 }
 
+/// Every way into the old file passes the shut proxies (`core_shut.rs`): reads, writes, the audit sink, the proof line, the preview.
+async fn shut_everywhere(core: &VaultCore, id: fs_kernel_types::SecretId) {
+    let (d, r) = (common::door(), common::runner());
+    let purpose = || fs_vault::Purpose::new("test.read").unwrap();
+    let challenge = fs_vault::Challenge {
+        id: fs_vault::ChallengeId::new(1),
+        verb: Verb::Forget,
+        entry: Some(id),
+        kind: None,
+        label: fs_vault::Label::new("Mail login").unwrap(),
+        door: r.name().unwrap().clone(),
+        connection: fs_vault::ConnectionId::new(7),
+        asked_at: fs_vault::At::from_millis(1_000),
+        within: Duration::from_secs(60),
+    };
+    assert!(core.list_mine(&d).await.is_err());
+    assert!(core.list(&d, &common::me()).await.is_err());
+    assert!(core.meta(&d, id).await.is_err());
+    assert!(core.lease(&r, id, purpose()).await.is_err());
+    assert!(core.preview(Verb::Forget, &d, id).await.is_err());
+    assert!(
+        core.show_once(
+            &d,
+            id,
+            fs_vault::testing::spent(Verb::ShowOnce, id, &d, None)
+        )
+        .await
+        .is_err()
+    );
+    assert!(
+        core.disable(
+            &d,
+            id,
+            fs_vault::testing::spent(Verb::Disable, id, &d, None)
+        )
+        .await
+        .is_err()
+    );
+    assert!(core.confirm(&d, id).await.is_err());
+    assert!(
+        core.tell_proof(fs_vault::ProofKind::Passphrase, &challenge, true)
+            .await
+            .is_err()
+    );
+    assert!(core.lock(&d).await.is_err());
+    assert!(core.expire_inputs().await.is_err());
+}
+
 #[tokio::test]
 async fn the_verb_locks_the_core_out_swaps_the_pair_and_only_the_new_password_opens() {
     let dir = tempfile::tempdir().unwrap();
@@ -95,9 +143,7 @@ async fn the_verb_locks_the_core_out_swaps_the_pair_and_only_the_new_password_op
     // M2: in the grace after the swap the old connection stands beside the NEW file: a verb, a lock and the sweep write NOTHING there.
     let db = dir.path().join("vault.db");
     let (bytes, names) = (std::fs::read(&db).unwrap(), files(dir.path()).len());
-    assert!(core.list_mine(&common::door()).await.is_err());
-    assert!(core.lock(&common::door()).await.is_err());
-    assert!(core.expire_inputs().await.is_err());
+    shut_everywhere(&core, id).await;
     assert_eq!(
         std::fs::read(&db).unwrap(),
         bytes,

@@ -23,6 +23,9 @@ impl VaultCore {
         challenge: &crate::proof::Challenge,
         proved: bool,
     ) -> Result<(), VaultError> {
+        if self.locked_out.get() {
+            return Err(VaultError::Refused(Refusal::Locked));
+        }
         let action = match kind {
             crate::proof::ProofKind::Passphrase => Action::ProofPassphrase,
             crate::proof::ProofKind::OsPresence => Action::ProofOsPresence,

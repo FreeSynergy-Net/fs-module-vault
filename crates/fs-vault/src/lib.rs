@@ -13,6 +13,7 @@ mod core_kinds;
 mod core_manage;
 mod core_proof;
 mod core_read;
+mod core_shut;
 pub mod create;
 pub mod db_binding;
 pub mod door;
