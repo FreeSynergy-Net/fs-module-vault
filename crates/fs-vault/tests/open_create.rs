@@ -98,6 +98,10 @@ fn row_of(e: &OpenError) -> usize {
         OpenError::Missing => 9,
         OpenError::Io(_) => 10,
         OpenError::Store(_) => 11,
+        OpenError::KeyFileMissing => 12,
+        OpenError::KeyFileOrphan => 13,
+        OpenError::NeedsMigration => 14,
+        OpenError::KeyFile(_) => 15,
     }
 }
 
@@ -117,6 +121,10 @@ fn every_open_code_is_in_the_one_list() {
         OpenError::Missing,
         OpenError::Io("x".into()),
         OpenError::Store("x".into()),
+        OpenError::KeyFileMissing,
+        OpenError::KeyFileOrphan,
+        OpenError::NeedsMigration,
+        OpenError::KeyFile(fs_vault::key_file::KeyFileError::Shape),
     ];
     for e in &all {
         assert!(OpenError::CODES.contains(&e.code()), "{}", e.code());

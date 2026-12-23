@@ -22,6 +22,8 @@ pub mod kind_rules;
 pub mod meta;
 mod old_shapes;
 pub mod open;
+mod open_error;
+pub mod open_record;
 pub mod policy;
 pub mod proof;
 pub mod refusal;

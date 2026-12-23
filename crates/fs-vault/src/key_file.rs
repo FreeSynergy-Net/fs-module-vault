@@ -17,6 +17,8 @@ use fs_vault_envelope::{FILE_MAX, KeyFileText};
 
 /// The name of the record file.
 pub const KEY_FILE: &str = "vault.key";
+/// The name a NEW record has until its db exists (create, O1).
+pub const NEW_FILE: &str = "vault.key.new";
 /// The name of the pending record of a rotation (two-phase swap).
 pub const NEXT_FILE: &str = "vault.key.next";
 const TEMP_PREFIX: &str = "vault.key.tmp-";
@@ -30,6 +32,8 @@ pub enum KeyFileError {
     Shape,
     /// The file system said no.
     Io,
+    /// The db has no binding row, or the record does not name this db and generation.
+    Binding,
     /// A write-ahead log or shared-memory file of the db is still next to it: the swap would apply it to the wrong file.
     Sidecar,
 }
@@ -40,6 +44,7 @@ impl std::fmt::Display for KeyFileError {
             Self::Untrusted => "untrusted",
             Self::Shape => "shape",
             Self::Io => "io",
+            Self::Binding => "binding",
             Self::Sidecar => "sidecar",
         })
     }
@@ -109,7 +114,15 @@ impl KeyFolder {
     /// # Errors
     /// [`KeyFileError::Io`].
     pub fn promote_next(&self) -> Result<(), KeyFileError> {
-        fs::rename(self.0.join(NEXT_FILE), self.0.join(KEY_FILE)).map_err(|_| KeyFileError::Io)?;
+        self.rename(NEXT_FILE, KEY_FILE)
+    }
+
+    /// Rename `from` to `to` in the folder and flush the folder (the last step of create and of the swap).
+    ///
+    /// # Errors
+    /// [`KeyFileError::Io`].
+    pub fn rename(&self, from: &str, to: &str) -> Result<(), KeyFileError> {
+        fs::rename(self.0.join(from), self.0.join(to)).map_err(|_| KeyFileError::Io)?;
         self.sync_folder().map_err(|_| KeyFileError::Io)
     }
 

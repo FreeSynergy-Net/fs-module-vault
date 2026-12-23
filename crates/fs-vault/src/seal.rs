@@ -22,6 +22,7 @@ use crate::open::OpenError;
 use crate::repository::{RepoError, Value};
 
 mod entry;
+mod record;
 
 const SLOT: &str = "value-seal";
 

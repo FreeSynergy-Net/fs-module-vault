@@ -13,6 +13,8 @@ use fs_objects::v5::spec::{
 use fs_objects::v5::tables::ART;
 use fs_objects::v5::{Conn, Domain, Step};
 
+pub use crate::db_binding::BINDING;
+
 /// The stored states.
 pub const STATES: &[&str] = &["active", "disabled", "rotating", "forgotten"];
 
@@ -180,7 +182,8 @@ pub const AUDIT_V1: Table = Table {
 };
 
 static TABLES_V1: [Table; 4] = [ENTRY, ALLOWED_V1, VALUE_V1, AUDIT_V1];
-static TABLES: [Table; 6] = [ENTRY, ALLOWED, VALUE, AUDIT, IDENTITY, ENTRY_PROPS];
+static TABLES: [Table; 7] = [ENTRY, ALLOWED, VALUE, AUDIT, IDENTITY, ENTRY_PROPS, BINDING];
+static TABLES_V7: [Table; 1] = [BINDING];
 static TABLES_V5: [Table; 1] = [ENTRY_PROPS];
 
 /// Step 2: the value table is made again with `sealed` and `version`, and the identity table is made. The plain `value`
@@ -225,13 +228,16 @@ fn entry_keys<'a>(c: &'a Conn<'_>) -> StepFuture<'a> {
     })
 }
 
-static STEPS: [Step; 6] = [
+static STEPS: [Step; 7] = [
     Step::Create(&TABLES_V1),
     Step::Code("vault-value-sealed", seal_values),
     Step::Code("vault-identity-sealed", seal_identity),
     Step::Code("vault-doors", doors_not_programs),
     Step::Create(&TABLES_V5),
     Step::Code("vault-entry-keys", entry_keys),
+    // Step 7 (the wave (a)+(b)): the binding row of the db to its `vault.key`. The table is made here and stays EMPTY until a new vault is created or an
+    // old one is migrated; a file with a binding row is a record file (O2), one without is an old file.
+    Step::Create(&TABLES_V7),
 ];
 
 /// The domain the vault registers in its file.
