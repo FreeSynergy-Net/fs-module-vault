@@ -21,6 +21,8 @@ use crate::hex;
 use crate::open::OpenError;
 use crate::repository::{RepoError, Value};
 
+mod entry;
+
 const SLOT: &str = "value-seal";
 
 /// The identity of this vault file and the envelope that uses it. Never prints a key.
@@ -43,16 +45,6 @@ impl ValueSeal {
             identity,
             envelope: AgeEnvelope,
         }
-    }
-
-    /// Seal `value` for the vault itself under `bind`.
-    ///
-    /// # Errors
-    /// `Store` with a fixed text when the envelope refuses.
-    pub(crate) fn seal(&self, bind: Binding, value: &Value) -> Result<Sealed, RepoError> {
-        self.envelope
-            .seal(bind, value, std::slice::from_ref(&self.recipient))
-            .map_err(|_| RepoError::Store("seal refused".into()))
     }
 
     /// Open `sealed` and check it is `bind`.

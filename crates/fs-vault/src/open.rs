@@ -18,6 +18,7 @@ use crate::resolve::resolve_key;
 use crate::root_key::{KeyAccount, RootKeySource, SourceError, VaultFileKey};
 use crate::seal::ValueSeal;
 use crate::start_lock::{DEFAULT_WAIT, StartLock};
+use crate::store_v5::V5Entries;
 use crate::tables::DOMAIN;
 
 /// Why the vault file did not open.
@@ -273,9 +274,11 @@ pub async fn open_within(
         .await
         .map_err(|e| OpenError::Store(e.to_string()))?;
     let seal = ValueSeal::load_or_make(&store, unsealer, ask).await?;
-    Ok(Opened {
-        store: Arc::new(store),
-        seal: Arc::new(seal),
-        lock,
-    })
+    let (store, seal) = (Arc::new(store), Arc::new(seal));
+    // Every value gets its own key (K-09, R7): the pass runs right after the unseal, before anyone reads; a failure refuses the open.
+    V5Entries::new(store.clone(), seal.clone())
+        .reseal_legacy()
+        .await
+        .map_err(|_| OpenError::Store("entry keys: a value could not be sealed again".into()))?;
+    Ok(Opened { store, seal, lock })
 }

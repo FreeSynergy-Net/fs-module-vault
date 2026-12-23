@@ -91,7 +91,23 @@ pub const VALUE_V1: Table = Table {
     indexes: &[],
 };
 
-/// The sealed value, the sealed pending value of a rotation and the write counter of the entry (never logged).
+/// The shape of `vault_value` before the entry keys (steps 2 to 5): the sealed value, the sealed pending value of a rotation and the write counter.
+pub const VALUE_V5: Table = Table {
+    name: "vault_value",
+    cols: &[
+        Col::req("entry", Ref),
+        Col::opt("sealed", Text),
+        Col::opt("pending", Text),
+        Col::req("version", Int),
+    ],
+    constraints: &[
+        "PRIMARY KEY (entry)",
+        "FOREIGN KEY (entry) REFERENCES vault_entry(id) ON DELETE CASCADE",
+    ],
+    indexes: &[],
+};
+
+/// The sealed value, the sealed pending value of a rotation, the write counter of the entry and the wrapped keys of both values (never logged).
 pub const VALUE: Table = Table {
     name: "vault_value",
     cols: &[
@@ -99,6 +115,9 @@ pub const VALUE: Table = Table {
         Col::opt("sealed", Text),
         Col::opt("pending", Text),
         Col::req("version", Int),
+        // The entry's own key, wrapped to the vault identity (K-09): NULL only on a row made before the entry keys, until the migration after the first unseal.
+        Col::opt("wrapped", Text),
+        Col::opt("pending_wrapped", Text),
     ],
     constraints: &[
         "PRIMARY KEY (entry)",
@@ -170,7 +189,7 @@ static TABLES_V5: [Table; 1] = [ENTRY_PROPS];
 fn seal_values<'a>(c: &'a Conn<'_>) -> StepFuture<'a> {
     Box::pin(async move {
         c.run("DROP TABLE vault_value").await?;
-        c.run(&VALUE.ddl()).await?;
+        c.run(&VALUE_V5.ddl()).await?;
         c.run(&IDENTITY_V3.ddl()).await
     })
 }
@@ -195,12 +214,24 @@ fn doors_not_programs<'a>(c: &'a Conn<'_>) -> StepFuture<'a> {
     })
 }
 
-static STEPS: [Step; 5] = [
+/// Step 6 (K-09): every value gets its own key. The two columns hold the wrapped key of the value and of the pending value; a row made before this
+/// step has NULL there and is sealed again after the first unseal (`V5Entries::reseal_legacy`).
+fn entry_keys<'a>(c: &'a Conn<'_>) -> StepFuture<'a> {
+    Box::pin(async move {
+        c.run("ALTER TABLE vault_value ADD COLUMN wrapped TEXT")
+            .await?;
+        c.run("ALTER TABLE vault_value ADD COLUMN pending_wrapped TEXT")
+            .await
+    })
+}
+
+static STEPS: [Step; 6] = [
     Step::Create(&TABLES_V1),
     Step::Code("vault-value-sealed", seal_values),
     Step::Code("vault-identity-sealed", seal_identity),
     Step::Code("vault-doors", doors_not_programs),
     Step::Create(&TABLES_V5),
+    Step::Code("vault-entry-keys", entry_keys),
 ];
 
 /// The domain the vault registers in its file.

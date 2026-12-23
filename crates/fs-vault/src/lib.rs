@@ -31,6 +31,7 @@ pub mod seal;
 pub mod start_lock;
 pub mod state;
 mod store_read;
+mod store_reseal;
 mod store_tx;
 pub mod store_v5;
 pub mod tables;

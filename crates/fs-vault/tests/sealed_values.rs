@@ -36,6 +36,19 @@ async fn sealed_of(e: &Env, id: SecretId) -> String {
     get_text(&rows[0], 0).unwrap()
 }
 
+/// The wrapped key of the value (K-09), as the row holds it.
+async fn wrapped_of(e: &Env, id: SecretId) -> String {
+    let c = e.store.read().await;
+    let rows = c
+        .query(
+            "SELECT wrapped FROM vault_value WHERE entry = ?",
+            vec![id_value(id.object_id())],
+        )
+        .await
+        .unwrap();
+    get_text(&rows[0], 0).unwrap()
+}
+
 async fn version_of(e: &Env, id: SecretId) -> i64 {
     let c = e.store.read().await;
     let rows = c
@@ -74,13 +87,28 @@ async fn the_value_of_entry_a_in_the_row_of_entry_b_is_a_mismatch() {
     agree(&e.core, b).await;
     assert_eq!(material(&e, b).await.unwrap(), b"value-of-b");
     let a_sealed = sealed_of(&e, a).await;
+    let a_wrapped = wrapped_of(&e, a).await;
+    let b_wrapped = wrapped_of(&e, b).await;
+    assert_ne!(a_wrapped, b_wrapped, "every entry has its own wrapped key");
+    // The value ALONE in the row of B: B's own key does not open it (one refusal, no detail).
     exec(
         &e,
         "UPDATE vault_value SET sealed = ? WHERE entry = ?",
         vec![text(&a_sealed), id_value(b.object_id())],
     )
     .await;
-    // the same version number (1) on both rows: only the id inside the sealed bytes tells
+    assert!(matches!(
+        material(&e, b).await.unwrap_err(),
+        VaultError::Repo(RepoError::Store(_))
+    ));
+    // The value AND its wrapped key of A in the row of B (the whole transplant): only the id inside the bytes tells.
+    exec(
+        &e,
+        "UPDATE vault_value SET wrapped = ? WHERE entry = ?",
+        vec![text(&a_wrapped), id_value(b.object_id())],
+    )
+    .await;
+    // the same version number (1) on both rows
     assert_eq!(version_of(&e, a).await, version_of(&e, b).await);
     assert_eq!(
         material(&e, b).await.unwrap_err(),
@@ -100,6 +128,7 @@ async fn an_old_version_under_a_newer_row_is_a_mismatch() {
     agree(&e.core, id).await;
     assert_eq!(version_of(&e, id).await, 1);
     let old = sealed_of(&e, id).await;
+    let old_wrapped = wrapped_of(&e, id).await;
     e.core
         .rotate(&door(), id, spent(Verb::Rotate, id, &door(), None))
         .await
@@ -117,10 +146,22 @@ async fn an_old_version_under_a_newer_row_is_a_mismatch() {
         "confirm raises the version by one"
     );
     assert_eq!(material(&e, id).await.unwrap(), b"second");
+    // The old value ALONE: the current key does not open it (one refusal).
     exec(
         &e,
         "UPDATE vault_value SET sealed = ? WHERE entry = ?",
         vec![text(&old), id_value(id.object_id())],
+    )
+    .await;
+    assert!(matches!(
+        material(&e, id).await.unwrap_err(),
+        VaultError::Repo(RepoError::Store(_))
+    ));
+    // The old value WITH its own old wrapped key (a rolled-back write): the version inside tells.
+    exec(
+        &e,
+        "UPDATE vault_value SET wrapped = ? WHERE entry = ?",
+        vec![text(&old_wrapped), id_value(id.object_id())],
     )
     .await;
     assert_eq!(
