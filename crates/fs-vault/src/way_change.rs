@@ -59,6 +59,8 @@ pub enum ChangeRefusal {
     NotChangeable,
     /// The vault was locked while the new password was asked: nothing is replaced.
     Locked,
+    /// The proof was not given for exactly this act (the verb `change_way` on the vault itself for this door).
+    NoProof,
     /// The prompt did not answer within its time (and the grace after it): nothing is replaced.
     TimedOut,
     /// The way cannot be reached right now (its own refusal, not the deadline): nothing is replaced.
@@ -75,6 +77,7 @@ impl ChangeRefusal {
             Self::SameAsOld => "password-same-as-old",
             Self::Store => "store",
             Self::NotChangeable => "not-changeable",
+            Self::NoProof => "no-proof",
             Self::Locked => "locked",
             Self::TimedOut => "prompt-timed-out",
             Self::Unreachable => "way-unreachable",
@@ -95,7 +98,7 @@ pub trait WayChanger {
 
 /// Pattern: Decorator - the person's `Ask` held to the new-password rule: what is asked is only the NEW password (`Purpose::Seal`).
 /// It OWNS what it needs (`Arc`s, a copy of the stored seal) because the sealing runs on a thread of its own, off the runtime (M2).
-struct CheckedNew {
+pub(crate) struct CheckedNew {
     inner: Arc<dyn Ask>,
     rule: NewPasswordRule,
     unsealer: Arc<dyn Unsealer>,
@@ -114,6 +117,22 @@ impl Ask for Fixed {
 }
 
 impl CheckedNew {
+    pub(crate) fn new(
+        inner: Arc<dyn Ask>,
+        rule: NewPasswordRule,
+        unsealer: Arc<dyn Unsealer>,
+        stored: SealedIdentity,
+        refused: Arc<Mutex<Option<ChangeRefusal>>>,
+    ) -> Self {
+        Self {
+            inner,
+            rule,
+            unsealer,
+            stored,
+            refused,
+        }
+    }
+
     fn refuse(&self, why: ChangeRefusal) -> Option<Passphrase> {
         if let Ok(mut slot) = self.refused.lock() {
             slot.get_or_insert(why);
@@ -265,8 +284,7 @@ impl crate::Opened {
         rule: crate::NewPasswordRule,
         limit: std::time::Duration,
     ) -> Result<crate::PasswordChange, crate::ChangeRefusal> {
-        // A record vault keeps its identity in `vault.key`: this change would seal a NEW identity into the db while `vault.key` kept the old one, so
-        // the old password would still open and prove (W7). Its password change is the rotation (`rotation::prepare` + the swap), never this.
+        // W7: a record vault keeps its identity in `vault.key`; its password change is the rotation (`rotation`), never this.
         if self.record.is_some() {
             return Err(crate::ChangeRefusal::NotChangeable);
         }

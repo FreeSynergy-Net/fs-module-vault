@@ -6,7 +6,7 @@ use std::time::Duration;
 use fs_vault::key_file::{KEY_FILE, KeyFolder, NEXT_FILE};
 use fs_vault::key_swap::{finish, install_db, write_next};
 use fs_vault::open_record::open_record;
-use fs_vault::rotation::prepare;
+use fs_vault::rotation::prepare_unchecked as prepare;
 use fs_vault::{Create, OpenError, Opened, db_binding};
 use fs_vault_envelope::{
     Ask, Keyed, NoPerson, Proof, SealedIdentity, UnsealRefusal, Unsealer, VaultIdentity,

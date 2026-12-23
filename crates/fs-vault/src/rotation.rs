@@ -1,25 +1,30 @@
 //! The first half of a password change for a record vault: the NEW pair, made beside the old one (H3a package 2 of the vault wave (a)+(b)).
 //!
-//! Pattern: Copy-and-swap, first half – [`prepare`] asks the person for the new password FIRST (R4: cancel or timeout leaves every file as it
+//! Pattern: Copy-and-swap, first half – [`prepare_change`] asks the person for the new password FIRST (R4: cancel or timeout leaves every file as it
 //! was), then makes a new identity, a new file key and the record of the NEXT generation, and copies every row of the open vault into a new file
 //! `vault.db.new` (`compaction::copy_into`: the keys of the values are wrapped to the new identity, the binding row says generation + 1). It writes
 //! no `vault.key.next` and renames nothing: the swap (`key_swap::{write_next, install_db, finish}`) belongs to whoever has closed the old store (R2).
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use fs_kernel_types::Secret;
 use fs_objects::v5::Store;
-use fs_vault_envelope::{Ask, KeyFileText, KeyRecord, UnsealRefusal, Unsealer};
+use fs_vault_envelope::{Ask, KeyFileText, KeyRecord, Proof, UnsealRefusal, Unsealer};
 
 use crate::compaction::copy_into;
+use crate::door::AccessName;
 use crate::key_file::{KeyFolder, create_private};
 use crate::key_swap::{NEW_DB_FILE, finish, install_db, write_next};
 use crate::open::{OpenError, Opened, open_failed};
+use crate::proof::{Spent, Verb};
 use crate::root_key::{RootKey, VaultFileKey};
+use crate::seal::SealStop;
 use crate::seal::ValueSeal;
 use crate::store_v5::V5Entries;
 use crate::tables::DOMAIN;
+use crate::way_change::{ChangeRefusal, CheckedNew, NewPasswordRule};
 
 /// The new pair, ready for the swap: the new record text (to be written as `vault.key.next`) and the new db (`vault.db.new`, closed, log truncated).
 pub struct Prepared {
@@ -29,34 +34,103 @@ pub struct Prepared {
     pub new_db: PathBuf,
 }
 
-/// Make the new pair from an open record vault whose db is `path`. The old store stays open and untouched.
+/// The checked first half: everything the password change of the old doors holds to (JOINT 5, M1 of the row on 6184e243). Nothing is written before
+/// the new password is typed, accepted and sealed.
+///
+/// Floors, in order: the proof is for exactly this act (`Verb::ChangeWay` on the vault itself for `door`); both ways prove knowledge (a change to a
+/// way that proves nothing would be a silent downgrade); the new password meets `rule` (the floor in code) and is not the old one; the whole prompt
+/// ends within `limit`.
 ///
 /// # Errors
-/// `Unseal` when the person gave no new password or the way refused (nothing was written); `Store`/`Io` otherwise (the half-made new db is then
-/// removed again); `KeyFileMissing` for a vault that was not opened by `open_record`.
-pub async fn prepare(
+/// [`ChangeRefusal`]; every refusal leaves every file as it was.
+#[allow(clippy::too_many_arguments)]
+pub async fn prepare_change(
+    opened: &Opened,
+    path: &Path,
+    proof: Spent,
+    door: &AccessName,
+    ways: (Arc<dyn Unsealer>, Arc<dyn Unsealer>),
+    ask: Arc<dyn Ask>,
+    rule: NewPasswordRule,
+    limit: Duration,
+    now: i64,
+) -> Result<Prepared, ChangeRefusal> {
+    let (old_way, new_way) = ways;
+    if old_way.proves() < Proof::Knowledge || new_way.proves() < Proof::Knowledge {
+        return Err(ChangeRefusal::NotChangeable);
+    }
+    proof
+        .check(Verb::ChangeWay, None, Some(door))
+        .map_err(|_| ChangeRefusal::NoProof)?;
+    let text = opened.record.as_ref().ok_or(ChangeRefusal::NotChangeable)?;
+    let refused = Arc::new(Mutex::new(None));
+    let checked: Arc<dyn Ask> = Arc::new(CheckedNew::new(
+        ask,
+        rule,
+        old_way,
+        text.identity.clone(),
+        Arc::clone(&refused),
+    ));
+    let new_seal = Arc::new(ValueSeal::generate());
+    let sealed = Arc::clone(&new_seal)
+        .seal_off_thread(Arc::clone(&new_way), checked, limit)
+        .await;
+    let sealed = match sealed {
+        Ok(sealed) => sealed,
+        Err(SealStop::Timeout) => return Err(ChangeRefusal::TimedOut),
+        Err(SealStop::Failed(OpenError::Unseal(UnsealRefusal::Unavailable))) => {
+            return Err(ChangeRefusal::Unreachable);
+        }
+        Err(SealStop::Locked) => return Err(ChangeRefusal::Locked),
+        Err(SealStop::Failed(_)) => {
+            return Err(refused
+                .lock()
+                .ok()
+                .and_then(|slot| *slot)
+                .unwrap_or(ChangeRefusal::Store));
+        }
+    };
+    build(opened, path, &new_seal, sealed, new_way.key(), now)
+        .await
+        .map_err(|_| ChangeRefusal::Store)
+}
+
+/// Without the floors, for the rows of the swap and the recovery (feature `testing` only, never in a service build): the new password is asked
+/// inline through `ask`.
+///
+/// # Errors
+/// See [`build`]'s refusals; `Unseal` when the way refuses to seal.
+#[cfg(any(test, feature = "testing"))]
+pub async fn prepare_unchecked(
     opened: &Opened,
     path: &Path,
     new_way: &dyn Unsealer,
     ask: &dyn Ask,
     now: i64,
 ) -> Result<Prepared, OpenError> {
+    let new_seal = ValueSeal::generate();
+    let sealed = new_seal.seal_identity(new_way, ask)?;
+    build(opened, path, &new_seal, sealed, new_way.key(), now).await
+}
+
+/// Make the new pair from an open record vault whose db is `path` (the new identity already sealed by the new way). The old store stays open.
+async fn build(
+    opened: &Opened,
+    path: &Path,
+    new_seal: &ValueSeal,
+    sealed: fs_vault_envelope::SealedIdentity,
+    way: &str,
+    now: i64,
+) -> Result<Prepared, OpenError> {
     let refused = || OpenError::Unseal(UnsealRefusal::Refused);
     let text = opened.record.as_ref().ok_or(OpenError::KeyFileMissing)?;
     let old = opened.seal.open_record(text).map_err(|_| refused())?;
     let next_binding = old.binding().rotated().map_err(|_| refused())?;
-    // R4: the prompt for the new password runs BEFORE any file is written.
-    let new_seal = ValueSeal::generate();
-    let sealed = new_seal.seal_identity(new_way, ask)?;
     let file_key = RootKey::random().map_err(OpenError::Source)?;
-    let record = KeyRecord::new(
-        next_binding,
-        new_way.key(),
-        Secret::new(file_key.expose().to_vec()),
-    )
-    .map_err(|_| refused())?;
+    let record = KeyRecord::new(next_binding, way, Secret::new(file_key.expose().to_vec()))
+        .map_err(|_| refused())?;
     let next = KeyFileText {
-        way: new_way.key().to_owned(),
+        way: way.to_owned(),
         identity: sealed,
         payload: new_seal.seal_record(&record).map_err(|_| refused())?,
     };
@@ -65,7 +139,7 @@ pub async fn prepare(
         .ok_or_else(|| OpenError::Io("no folder".into()))?;
     let new_db = dir.join(NEW_DB_FILE);
     create_private(&new_db).map_err(|e| OpenError::Io(e.to_string()))?;
-    let made = fill(&new_db, file_key, opened, &new_seal, next_binding, now).await;
+    let made = fill(&new_db, file_key, opened, new_seal, next_binding, now).await;
     if made.is_err() {
         let _ = std::fs::remove_file(&new_db);
     }
