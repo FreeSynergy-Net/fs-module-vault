@@ -31,7 +31,7 @@ fn raw(unsealer: &str, lock: bool) -> RawProfile {
 
 fn registry(p: &UnsealProfile) -> Unsealers {
     let store: Arc<CredentialStore> = Store::new().unwrap();
-    Unsealers::standard(p, OsKeyring::with_store(store).unwrap(), account()).unwrap()
+    Unsealers::standard(p, OsKeyring::with_store(store).unwrap(), &account()).unwrap()
 }
 
 #[test]

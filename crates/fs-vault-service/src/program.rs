@@ -116,7 +116,7 @@ pub fn serve() -> Result<(), NotStarted> {
         let ways = Unsealers::standard(
             &profile,
             OsKeyring::new().map_err(|_| std::io::Error::other("no-key-store"))?,
-            account.clone(),
+            &account,
         )
         .map_err(|_| std::io::Error::other("no-unseal-way"))?;
         let unsealer = ways
