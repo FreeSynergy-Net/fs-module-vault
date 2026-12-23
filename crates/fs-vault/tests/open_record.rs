@@ -184,7 +184,7 @@ async fn a_changed_byte_in_the_record_is_refused() {
 }
 
 #[tokio::test]
-async fn a_pending_next_record_refuses_the_open_and_a_half_made_new_db_is_removed() {
+async fn a_half_made_new_db_is_removed_by_the_next_open() {
     let dir = tempfile::tempdir().unwrap();
     drop(open(dir.path(), &TestUnsealer, Create::May).await.unwrap());
     std::fs::write(dir.path().join("vault.db.new"), "half").unwrap();
@@ -196,11 +196,6 @@ async fn a_pending_next_record_refuses_the_open_and_a_half_made_new_db_is_remove
     );
     assert!(!dir.path().join("vault.db.new").exists());
     assert!(!dir.path().join("vault.db.new-wal").exists());
-    // A pending next record: refused until the rotation head repairs it, nothing is changed.
-    std::fs::copy(dir.path().join(KEY_FILE), dir.path().join("vault.key.next")).unwrap();
-    let r = open(dir.path(), &TestUnsealer, Create::Never).await;
-    assert!(matches!(r, Err(OpenError::KeyFile(KeyFileError::Binding))));
-    assert!(dir.path().join("vault.key.next").exists());
 }
 
 #[tokio::test]

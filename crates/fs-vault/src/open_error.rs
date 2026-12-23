@@ -47,12 +47,16 @@ pub enum OpenError {
     NeedsMigration,
     /// `vault.key` is not trusted, not the four lines, or does not name this db and generation (one word, no detail).
     KeyFile(crate::key_file::KeyFileError),
+    /// A password change was cut and the typed password is the OLD one while the db is already the new one: use the new password. Nothing is changed.
+    PasswordChanged,
+    /// A password change was cut before it reached the db and the typed password is the NEW one: open with the old password. Nothing is changed.
+    ChangeNotDone,
 }
 
 impl OpenError {
     /// Every stable code, in one place: whoever carries a code across a border (the service's exit reason) reads this list instead of
     /// copying it. A test makes every variant's code appear here.
-    pub const CODES: [&'static str; 16] = [
+    pub const CODES: [&'static str; 18] = [
         "key-missing",
         "vault-missing",
         "key-wrong",
@@ -69,6 +73,8 @@ impl OpenError {
         "key-file-orphan",
         "needs-migration",
         "key-file",
+        "password-changed",
+        "change-not-done",
     ];
 
     /// The stable code.
@@ -91,6 +97,8 @@ impl OpenError {
             Self::KeyFileOrphan => "key-file-orphan",
             Self::NeedsMigration => "needs-migration",
             Self::KeyFile(_) => "key-file",
+            Self::PasswordChanged => "password-changed",
+            Self::ChangeNotDone => "change-not-done",
         }
     }
 }

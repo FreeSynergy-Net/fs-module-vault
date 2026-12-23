@@ -18,7 +18,7 @@ use fs_vault_envelope::{Ask, DbBinding, KeyFileText, KeyRecord, UnsealRefusal, U
 
 use crate::create::Create;
 use crate::db_binding::{self, Verdict, judge};
-use crate::key_file::{KEY_FILE, KeyFileError, KeyFolder, NEW_FILE, NEXT_FILE, create_private};
+use crate::key_file::{KEY_FILE, KeyFileError, KeyFolder, NEW_FILE, create_private};
 use crate::key_swap::{NEW_DB_FILE, install_db};
 use crate::open::{OpenError, Opened, open_failed};
 use crate::root_key::{RootKey, VaultFileKey};
@@ -74,33 +74,13 @@ pub async fn open_record(
             folder.rename(NEW_FILE, KEY_FILE).map_err(key_file)?;
             Ok(opened)
         }
-        (Some(text), true) => settle_open(path, &folder, &text, unsealer, ask, now, lock).await,
+        (Some(text), true) => {
+            crate::open_settle::settle_open(path, &folder, &text, unsealer, ask, now, lock).await
+        }
     }
 }
 
-/// Open with `vault.key`. A `vault.key.next` beside it means a rotation was cut: the recovery (finish or clean, `key_swap::settle`) belongs to the
-/// rotation head H3, where it is tested against a real rotation; until then the open REFUSES instead of guessing (never a half-tested repair).
-async fn settle_open(
-    path: &Path,
-    folder: &KeyFolder,
-    text: &KeyFileText,
-    unsealer: &dyn Unsealer,
-    ask: &dyn Ask,
-    now: i64,
-    lock: StartLock,
-) -> Result<Opened, OpenError> {
-    if folder.read(NEXT_FILE).map_err(key_file)?.is_some() {
-        return Err(OpenError::KeyFile(KeyFileError::Binding));
-    }
-    let opened = open_with(path, text, unsealer, ask, now, lock).await?;
-    // A stop before the first rename of a rotation may have left the half-made new db: it is not part of any state (W6-M3).
-    for leftover in [NEW_DB_FILE, "vault.db.new-wal", "vault.db.new-shm"] {
-        folder.remove(leftover).map_err(key_file)?;
-    }
-    Ok(opened)
-}
-
-async fn open_with(
+pub(crate) async fn open_with(
     path: &Path,
     text: &KeyFileText,
     unsealer: &dyn Unsealer,
@@ -115,15 +95,15 @@ async fn open_with(
 }
 
 /// A db opened with the key of a record, the binding judged, the identity ready: only the lock is missing from an [`Opened`].
-struct Parts {
-    store: Arc<Store>,
-    seal: Arc<ValueSeal>,
+pub(crate) struct Parts {
+    pub(crate) store: Arc<Store>,
+    pub(crate) seal: Arc<ValueSeal>,
     /// The text of `vault.key` this open used: the sealed identity the password proof and the rotation read (the db has none).
-    text: KeyFileText,
+    pub(crate) text: KeyFileText,
 }
 
 impl Parts {
-    async fn finish(self, lock: StartLock) -> Result<Opened, OpenError> {
+    pub(crate) async fn finish(self, lock: StartLock) -> Result<Opened, OpenError> {
         V5Entries::new(self.store.clone(), self.seal.clone())
             .reseal_legacy()
             .await
@@ -143,7 +123,7 @@ impl Parts {
     }
 }
 
-async fn open_store(
+pub(crate) async fn open_store(
     path: &Path,
     text: &KeyFileText,
     unsealer: &dyn Unsealer,
@@ -196,7 +176,7 @@ async fn open_db(
 }
 
 /// The temp db of a create that was cut before its rename (and its log files): never part of any state.
-fn remove_half_made_db(folder: &KeyFolder) -> Result<(), OpenError> {
+pub(crate) fn remove_half_made_db(folder: &KeyFolder) -> Result<(), OpenError> {
     for leftover in [NEW_DB_FILE, "vault.db.new-wal", "vault.db.new-shm"] {
         folder.remove(leftover).map_err(key_file)?;
     }

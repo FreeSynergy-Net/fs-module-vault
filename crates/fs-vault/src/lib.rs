@@ -24,12 +24,14 @@ mod old_shapes;
 pub mod open;
 mod open_error;
 pub mod open_record;
+mod open_settle;
 pub mod policy;
 pub mod proof;
 pub mod refusal;
 pub mod repository;
 pub mod resolve;
 pub mod root_key;
+pub mod rotation;
 mod ruled_ask;
 #[cfg(any(test, feature = "testing"))]
 pub mod rules_kit;
