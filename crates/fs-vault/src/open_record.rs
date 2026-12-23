@@ -113,12 +113,6 @@ pub(crate) struct Parts {
 
 impl Parts {
     pub(crate) async fn finish(self, lock: StartLock) -> Result<Opened, OpenError> {
-        V5Entries::new(self.store.clone(), self.seal.clone())
-            .reseal_legacy()
-            .await
-            .map_err(|_| {
-                OpenError::Store("entry keys: a value could not be sealed again".into())
-            })?;
         let log_truncated = V5Entries::new(self.store.clone(), self.seal.clone())
             .settle_log()
             .await;

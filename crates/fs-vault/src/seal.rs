@@ -13,13 +13,11 @@ use std::sync::Arc;
 use fs_objects::v5::Store;
 use fs_objects::v5::codec::{get_text, text};
 use fs_vault_envelope::{
-    AgeEnvelope, Ask, Binding, Recipient, Refusal as EnvelopeRefusal, Sealed, SealedIdentity,
-    UnsealRefusal, Unsealer, ValueEnvelope, VaultIdentity,
+    AgeEnvelope, Ask, Recipient, SealedIdentity, UnsealRefusal, Unsealer, VaultIdentity,
 };
 
 use crate::hex;
 use crate::open::OpenError;
-use crate::repository::{RepoError, Value};
 
 mod entry;
 mod record;
@@ -46,19 +44,6 @@ impl ValueSeal {
             identity,
             envelope: AgeEnvelope,
         }
-    }
-
-    /// Open `sealed` and check it is `bind`.
-    ///
-    /// # Errors
-    /// `Mismatch` for a value of another entry or another version; `Store` (no detail) for anything else.
-    pub(crate) fn open(&self, bind: Binding, sealed: &Sealed) -> Result<Value, RepoError> {
-        self.envelope
-            .open(bind, sealed, &self.identity)
-            .map_err(|r| match r {
-                EnvelopeRefusal::Mismatch => RepoError::Mismatch,
-                _ => RepoError::Store("open refused".into()),
-            })
     }
 
     /// A seal over a NEW identity that is stored nowhere yet (the rotation of the identity, R5): the caller seals the identity by the way
