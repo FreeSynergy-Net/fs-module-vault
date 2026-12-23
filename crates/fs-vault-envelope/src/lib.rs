@@ -15,6 +15,7 @@
 mod age_envelope;
 mod ask;
 mod binding;
+mod entry_key;
 mod header;
 mod keys;
 mod refusal;
@@ -35,6 +36,7 @@ pub mod kit;
 pub use age_envelope::AgeEnvelope;
 pub use ask::{Ask, ConfirmLine, NoPerson, Passphrase, Purpose};
 pub use binding::{Binding, EntryVersion};
+pub use entry_key::{EntryKey, WrappedKey};
 pub use fs_kernel_registry::Keyed;
 pub use keys::{Recipient, VaultIdentity};
 pub use refusal::Refusal;
