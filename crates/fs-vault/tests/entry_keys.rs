@@ -123,8 +123,16 @@ async fn a_value_made_before_the_entry_keys_is_sealed_again_under_its_own_key() 
     )
     .await;
     assert!(column(&e, id, "wrapped").await.is_none());
-    // R4: a legacy row still opens.
-    assert_eq!(material(&e, id).await, b"legacy-value");
+    // The reader keeps no second format: a row without its wrapped key is refused until the pass has run (it runs at every open).
+    let l = e
+        .core
+        .lease(&runner(), id, Purpose::new("test.read").unwrap())
+        .await
+        .unwrap();
+    assert!(
+        e.core.material(&l).await.is_err(),
+        "a legacy row is not read"
+    );
     // R7: the pass seals it again; no legacy row is left; the value is the same; a second pass has nothing to do.
     let entries = V5Entries::new(e.store.clone(), e.seal.clone());
     assert_eq!(entries.reseal_legacy().await.unwrap(), 1);

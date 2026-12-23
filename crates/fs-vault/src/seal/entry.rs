@@ -31,19 +31,18 @@ impl ValueSeal {
         Ok((sealed, wrapped))
     }
 
-    /// Open a value of an entry: with its wrapped key, or (a row made before the entry keys, until the migration) with the vault identity.
+    /// Open a value of an entry with its wrapped key. A row WITHOUT one is refused: the pass after the unseal (`reseal_legacy`, which opens a legacy
+    /// row with [`ValueSeal::open`] itself) leaves none, and the reader keeps no second format (advisors 3 + 4, K1).
     ///
     /// # Errors
-    /// `Mismatch` for a value or key of another entry or version; `Store` (no detail) for anything else.
+    /// `Mismatch` for a value or key of another entry or version; `Store` (no detail) for anything else, also a missing wrapped key.
     pub(crate) fn open_entry(
         &self,
         bind: Binding,
         sealed: &Sealed,
         wrapped: Option<&WrappedKey>,
     ) -> Result<Value, RepoError> {
-        let Some(wrapped) = wrapped else {
-            return self.open(bind, sealed);
-        };
+        let wrapped = wrapped.ok_or_else(|| RepoError::Store("open refused".into()))?;
         let key =
             EntryKey::unwrap(&self.envelope, bind, wrapped, &self.identity).map_err(
                 |r| match r {
