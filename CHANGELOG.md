@@ -2,7 +2,7 @@
 
 Version = tag.
 
-## Unreleased
+## 0.0.2
 
 - Added (AI-written, Claude Sonnet 5.5, c4; the tag v0.0.1 release run failed at the package step: no catalog files): the module catalog for the packager: `catalog/commands.json` (one command `vault.<word>` for each action of the service, people-only for a person's work, module-seat-only for `lease`), `catalog/forms.json` (empty: the vault has no forms yet), `metainfo.xml`; the version is 0.0.2 (v0.0.1 is burnt, no moved tag). Row `tests/catalog_like_the_declaration.rs` keeps the file equal to the declaration. The local package dry-run (`fs-blueprint package module . --name vault --pkg-version 0.0.2 --binary <service>`) makes the RPM.
 
