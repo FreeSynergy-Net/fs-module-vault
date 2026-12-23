@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Fixed (AI-written, Claude Sonnet 5.5, c4; Opus review M3.2): the keyring WAY keeps the identity in its own keyring entry (`net.freesynergy.vault.identity`), no longer in the entry that holds the vault's file key; with both on one store the first open used to refuse. Row `one_store_for_both.rs` (red without the fix). The keyring way is still not selectable in the shipped binary, so no stored identity moves.
+
 - Changed (structure only; AI-written, Claude Sonnet 5.5, c4; advisor 3 N2): `ServedAccess`, its look at the peer and its power check moved from `served.rs` to `served_base.rs` (served.rs 240 lines); the source rows read the new place. No behaviour change.
 
 - Added (AI-written, Claude Sonnet 5.5, c4; advisor 3 K5): `texts/en.mf2` and `texts/de.mf2` for the 15 command labels, and the row `every_label_has_a_text_in_english_and_german`; the package probe packs them.

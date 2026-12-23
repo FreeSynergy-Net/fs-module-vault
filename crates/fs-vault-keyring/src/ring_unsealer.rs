@@ -27,8 +27,15 @@ pub struct OsKeyringUnsealer {
 
 impl OsKeyringUnsealer {
     /// The identity of `account` lives in `ring`.
+    ///
+    /// The identity has its OWN keyring entry (the service name gets `.identity`): the file key of the vault (the keyring KEY SOURCE) lives
+    /// under the plain service name, and one entry for both made the first open refuse (review M3.2).
     #[must_use]
     pub fn new(ring: OsKeyring, account: KeyAccount) -> Self {
+        let account = KeyAccount {
+            service: format!("{}.identity", account.service),
+            user: account.user,
+        };
         Self { ring, account }
     }
 }
