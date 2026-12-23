@@ -31,6 +31,9 @@ pub struct CopyCounts(pub Vec<(&'static str, usize)>);
 
 /// What a file looked like when it was copied: for every copied table the row count and the highest row number. Every verb writes an audit row, so a
 /// write between the copy and the swap changes it (M2 of the row on c236064a: such a write is not in the new file and would be lost silently).
+///
+/// Honest limit (K7): count + highest row number do not see an in-place UPDATE by themselves; the guard rests on "every write is an audited core step" (every
+/// core verb appends its audit line, and the audit table is copied and counted).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangeMarker(Vec<(&'static str, usize, i64)>);
 
