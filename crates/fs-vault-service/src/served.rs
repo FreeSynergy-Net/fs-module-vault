@@ -23,7 +23,6 @@ use fs_vault::Verb;
 use crate::bridge;
 use crate::field::{InputSink, RotateSink};
 use crate::lease_source::{EndsAt, OneUse};
-use crate::peer_watch::releases_nothing;
 
 use crate::shared::Shared;
 
@@ -46,10 +45,10 @@ impl ServedAccess {
         }
     }
 
-    /// Before every call that releases or changes material the peer must still be the process and program that connected (an `exec` keeps the socket); the
-    /// answer is a stranger's. Only `peer_watch::releases_nothing` skips it; every call names its action here as its first line.
-    fn looked(&self, action: VaultAction) -> Result<(), VaultDenied> {
-        if !releases_nothing(action) && !self.shared.peer_guard.unchanged() {
+    /// Before EVERY call (also `meta` and `list`: labels are Sensitive, review C4.1) the peer must still be the process and program that connected (an `exec`
+    /// keeps the socket); the answer is a stranger's. Every call names its action here as its first line.
+    fn looked(&self, _action: VaultAction) -> Result<(), VaultDenied> {
+        if !self.shared.peer_guard.unchanged() {
             return Err(VaultDenied::no_access());
         }
         Ok(())

@@ -51,7 +51,7 @@ Facets are abstract kind sheets that only set existing knobs; each ships ONE con
 
 ## Honest limit
 
-In-memory zeroizing is not provable by a test. The types that hold a secret are named (`Secret<T>` of fs-types, `Passphrase` of fs-vault-envelope, `SecretString` in the pinentry session, the typed-input entries of `core_input.rs`); each wipes on drop and none implements `Debug` with its content. A memory reader on a running process (same user: ptrace, `/proc/<pid>/mem`, a core dump) is OUT of scope; the vault service hardens against dumps where the system allows it (`is_hardened`), nothing more.
+In-memory zeroizing is not provable by a test. The types that hold a secret are named (`Secret<T>` of fs-types, `Passphrase` of fs-vault-envelope, `SecretString` in the pinentry session, the typed-input entries of `core_input.rs`); each wipes on drop and none implements `Debug` with its content. A memory reader on a running process (same user: ptrace, `/proc/<pid>/mem`, a core dump) is OUT of scope (also not wiped: the wire `material` result buffer and the Cap'n Proto message copies, review C4.4, beside the age buffers); the vault service hardens against dumps where the system allows it (`is_hardened`), nothing more.
 
 ## Per part
 

@@ -207,10 +207,3 @@ pub(crate) fn after_the_wait(
         Err(fs_kernel_interfaces::vault::VaultDenied::no_access())
     }
 }
-
-/// The actions that release or change nothing and so skip the look: the ONE place of that list. Every other action (and every new one) is looked at first.
-#[must_use]
-pub fn releases_nothing(action: fs_kernel_interfaces::vault::VaultAction) -> bool {
-    use fs_kernel_interfaces::vault::VaultAction;
-    matches!(action, VaultAction::Meta | VaultAction::List)
-}

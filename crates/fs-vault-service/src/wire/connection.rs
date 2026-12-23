@@ -59,8 +59,9 @@ pub async fn keep_inputs_fresh(core: Rc<fs_vault::VaultCore>, every: std::time::
     let mut tick = tokio::time::interval(every);
     loop {
         tick.tick().await;
-        if let Err(e) = core.expire_inputs().await {
-            eprintln!("fs-vault-service: expiry of typed secrets: {e}");
+        // The word only, never the error's text (it can carry engine text; review C4.2).
+        if core.expire_inputs().await.is_err() {
+            eprintln!("fs-vault-service: expiry of typed secrets failed");
         }
     }
 }

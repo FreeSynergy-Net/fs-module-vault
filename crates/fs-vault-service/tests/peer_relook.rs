@@ -13,7 +13,7 @@ use common::{START, serve};
 use fs_kernel_interfaces::vault::conformance::{Sender, sender_stamp, standard_world};
 use fs_kernel_interfaces::vault::{Purpose, VaultReason};
 use fs_kernel_types::{CheckedName, ObjectId, SecretId};
-use fs_vault_service::peer_watch::{PeerGuard, releases_nothing};
+use fs_vault_service::peer_watch::PeerGuard;
 use fs_vault_service::{ServeFlaw, WireSpec};
 
 fn id(n: u8) -> SecretId {
@@ -42,7 +42,7 @@ impl PeerGuard for Flip {
 }
 
 #[test]
-fn a_call_that_releases_material_is_refused_once_the_peer_changed_and_a_listing_still_works() {
+fn a_call_that_releases_material_is_refused_once_the_peer_changed() {
     let vault = serve(&standard_world(), ServeFlaw::None);
     let guard = Rc::new(Flip(Cell::new(true)));
     let root = vault.connection_watched(guard.clone());
@@ -90,13 +90,26 @@ fn a_root_nobody_gave_a_guard_refuses_a_releasing_call() {
     );
 }
 
+/// Review C4.1: no action skips the look (labels are Sensitive): the list of exceptions is gone and `looked` asks the guard unconditionally.
 #[test]
-fn only_the_listing_actions_skip_the_look() {
-    use fs_kernel_interfaces::vault::VaultAction;
-    for action in VaultAction::ALL {
-        let skips = matches!(action, VaultAction::Meta | VaultAction::List);
-        assert_eq!(releases_nothing(action), skips, "{action:?}");
+fn no_action_skips_the_look() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
+    for file in ["served.rs", "peer_watch.rs"] {
+        let text = std::fs::read_to_string(format!("{dir}/{file}")).unwrap();
+        assert!(
+            !text.contains("releases_nothing"),
+            "{file} still has a skip list"
+        );
     }
+    let served = std::fs::read_to_string(format!("{dir}/served.rs"))
+        .unwrap()
+        .replace("\r\n", "\n");
+    let at = served.find("fn looked(").expect("looked");
+    let body = &served[at..at + 200];
+    assert!(
+        body.contains("if !self.shared.peer_guard.unchanged()"),
+        "{body}"
+    );
 }
 
 #[cfg(target_os = "linux")]
