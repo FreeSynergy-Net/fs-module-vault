@@ -7,11 +7,12 @@ use std::sync::Arc;
 use common::*;
 use fs_objects::v5::Store;
 use fs_vault::EntryRepository;
-use fs_vault::compaction::{NewIdentity, copy_into};
+use fs_vault::compaction::copy_into;
+use fs_vault::db_binding;
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::{RecordingAudit, TestUnsealer, new_seal, spent};
 use fs_vault::{EntryState, ValueSeal, VaultCore, Verb};
-use fs_vault_envelope::{Keyed, NoPerson};
+use fs_vault_envelope::{DbBinding, NoPerson};
 
 struct World {
     _dir: tempfile::TempDir,
@@ -19,6 +20,8 @@ struct World {
     old_seal: Arc<ValueSeal>,
     new: Arc<Store>,
     ids: (fs_kernel_types::SecretId, fs_kernel_types::SecretId),
+    /// The binding the old file carries (generation 0); the copy names generation 1.
+    next: DbBinding,
 }
 
 async fn world() -> World {
@@ -38,6 +41,8 @@ async fn world() -> World {
             .await
             .unwrap(),
     );
+    let first = DbBinding::fresh().unwrap();
+    db_binding::write(&old, first).await.unwrap();
     let old = Arc::new(old);
     let core = VaultCore::new(
         Box::new(V5Entries::new(old.clone(), old_seal.clone())),
@@ -69,37 +74,23 @@ async fn world() -> World {
         old_seal,
         new: Arc::new(new),
         ids: (kept, gone),
+        next: first.rotated().unwrap(),
     }
 }
 
-async fn copied(w: &World) -> ValueSeal {
-    let (new_seal, sealed) = new_seal(&TestUnsealer, &NoPerson).unwrap();
-    copy_into(
-        &w.old,
-        &w.old_seal,
-        &w.new,
-        &new_seal,
-        &NewIdentity {
-            way: TestUnsealer.key(),
-            sealed: &sealed,
-        },
-    )
-    .await
-    .unwrap();
-    new_seal
+async fn copied(w: &World) -> Arc<ValueSeal> {
+    let (new_seal, _sealed) = new_seal(&TestUnsealer, &NoPerson).unwrap();
+    copy_into(&w.old, &w.old_seal, &w.new, &new_seal, w.next)
+        .await
+        .unwrap();
+    Arc::new(new_seal)
 }
 
 #[tokio::test]
 async fn the_copy_moves_every_row_and_the_keys_to_the_new_identity() {
     let w = world().await;
-    let counts_seal = copied(&w).await;
-    drop(counts_seal);
-    // The new file opens with the identity it carries now, and holds both values and the states.
-    let reopened = Arc::new(
-        ValueSeal::of_store(&w.new, &TestUnsealer, &NoPerson)
-            .await
-            .unwrap(),
-    );
+    // The new file opens with the NEW seal only: it carries no identity row at all (the record keeps it).
+    let reopened = copied(&w).await;
     let repo = V5Entries::new(w.new.clone(), reopened);
     let kept = repo.value(w.ids.0).await.unwrap().expect("value");
     assert_eq!(kept.expose_secret(), b"kept-value");
@@ -122,19 +113,45 @@ async fn the_old_identity_opens_nothing_of_the_new_file() {
 #[tokio::test]
 async fn the_old_file_is_left_as_it_was_and_a_second_copy_into_a_used_file_is_refused() {
     let w = world().await;
-    let (new_seal, sealed) = new_seal(&TestUnsealer, &NoPerson).unwrap();
-    let ident = NewIdentity {
-        way: TestUnsealer.key(),
-        sealed: &sealed,
-    };
-    copy_into(&w.old, &w.old_seal, &w.new, &new_seal, &ident)
+    let (new_seal, _) = new_seal(&TestUnsealer, &NoPerson).unwrap();
+    copy_into(&w.old, &w.old_seal, &w.new, &new_seal, w.next)
         .await
         .unwrap();
-    let again = copy_into(&w.old, &w.old_seal, &w.new, &new_seal, &ident).await;
+    let again = copy_into(&w.old, &w.old_seal, &w.new, &new_seal, w.next).await;
     assert!(again.is_err(), "a used target must be refused");
     let repo = V5Entries::new(w.old.clone(), w.old_seal.clone());
     assert_eq!(
         repo.value(w.ids.0).await.unwrap().unwrap().expose_secret(),
         b"kept-value"
     );
+}
+
+#[tokio::test]
+async fn the_new_file_carries_the_binding_of_the_next_generation_and_no_identity() {
+    let w = world().await;
+    copied(&w).await;
+    let stored = db_binding::read(&w.new).await.unwrap().expect("binding");
+    assert_eq!(stored, db_binding::StoredBinding::of(w.next));
+    assert_eq!(stored.generation, 1);
+    let rows = w
+        .new
+        .read()
+        .await
+        .query("SELECT COUNT(*) FROM vault_identity", Vec::new())
+        .await
+        .unwrap();
+    assert_eq!(fs_objects::v5::codec::get_int(&rows[0], 0).unwrap(), 0);
+}
+
+#[tokio::test]
+async fn only_the_next_generation_of_the_same_db_is_accepted() {
+    let w = world().await;
+    let (seal, _) = new_seal(&TestUnsealer, &NoPerson).unwrap();
+    let same = w.next.rotated().unwrap(); // two ahead
+    let other = DbBinding::fresh().unwrap().rotated().unwrap(); // another db
+    for bad in [same, other] {
+        let r = copy_into(&w.old, &w.old_seal, &w.new, &seal, bad).await;
+        assert!(r.is_err());
+        assert!(db_binding::read(&w.new).await.unwrap().is_none());
+    }
 }

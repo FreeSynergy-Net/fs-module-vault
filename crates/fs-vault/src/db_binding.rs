@@ -93,6 +93,21 @@ pub fn judge(db: &StoredBinding, key: DbBinding, next: Option<DbBinding>) -> Ver
     }
 }
 
+/// The SQL and the cells of the one binding row of a db made for `binding` (the compaction writes it inside its own transaction).
+///
+/// # Errors
+/// `Store` (no detail) for a generation above `i64::MAX`.
+pub(crate) fn insert_row(
+    binding: DbBinding,
+) -> Result<(&'static str, Vec<turso::Value>), RepoError> {
+    let generation = i64::try_from(binding.generation)
+        .map_err(|_| RepoError::Store("generation out of range".into()))?;
+    Ok((
+        "INSERT INTO vault_binding (slot, id_hash, generation) VALUES (?,?,?)",
+        vec![text(SLOT), text(&hash_of(binding)), int(generation)],
+    ))
+}
+
 /// Write the binding row of a NEW db (inside the wave's schema step or right after it).
 ///
 /// # Errors

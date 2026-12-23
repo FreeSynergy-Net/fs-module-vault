@@ -13,31 +13,26 @@ use fs_kernel_types::SecretId;
 use fs_objects::v5::Store;
 use fs_objects::v5::codec::get_id;
 use fs_objects::v5::spec::Table;
-use fs_vault_envelope::{Binding, SealedIdentity, WrappedKey};
+use fs_vault_envelope::{Binding, DbBinding, WrappedKey};
 use turso::Value as Cell;
 
+use crate::db_binding;
 use crate::repository::RepoError;
 use crate::seal::ValueSeal;
 use crate::store_v5::{err, version_of};
-use crate::tables::{ALLOWED, AUDIT, ENTRY, ENTRY_PROPS, IDENTITY, VALUE};
+use crate::tables::{ALLOWED, AUDIT, ENTRY, ENTRY_PROPS, VALUE};
 
 /// The tables copied, parents before children.
 const COPIED: [&Table; 5] = [&ENTRY, &ENTRY_PROPS, &ALLOWED, &VALUE, &AUDIT];
-const SLOT: &str = "value-seal";
 
 /// How many rows each table has, in the old file and in the new one (they are equal when the copy is done).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CopyCounts(pub Vec<(&'static str, usize)>);
 
-/// The identity row of the new file: the way and the identity sealed by it (the caller sealed it, one prompt).
-pub struct NewIdentity<'a> {
-    /// The way word.
-    pub way: &'a str,
-    /// The new identity, sealed by that way.
-    pub sealed: &'a SealedIdentity,
-}
-
-/// Copy every row of `old` into `new` (a fresh file with the vault domain registered and nothing in it).
+/// Copy every row of `old` into `new` (a fresh file with the vault domain registered and nothing in it) and give `new` the binding row of `next`.
+///
+/// The identity is NOT copied: a record vault keeps its sealed identity in `vault.key`, never in the db (H1), so the copy has no identity row at all.
+/// `next` must be the generation after the old file's own binding of the SAME db (W4-M2: the copy IS the rotation); anything else is refused.
 ///
 /// # Errors
 /// `Store` (no detail) when a row cannot be read, written or re-wrapped, when a value row has no wrapped key (a legacy row: the open's pass leaves
@@ -47,8 +42,20 @@ pub async fn copy_into(
     old_seal: &ValueSeal,
     new: &Store,
     new_seal: &ValueSeal,
-    identity: &NewIdentity<'_>,
+    next: DbBinding,
 ) -> Result<CopyCounts, RepoError> {
+    let before = db_binding::read(old)
+        .await?
+        .ok_or_else(|| RepoError::Store("old file has no binding".into()))?;
+    if before.id_hash != db_binding::hash_of(next)
+        || before.generation.checked_add(1) != Some(next.generation)
+    {
+        return Err(RepoError::Store("binding is not the next one".into()));
+    }
+    if db_binding::read(new).await?.is_some() {
+        return Err(RepoError::Store("new file is not empty".into()));
+    }
+    let binding_row = db_binding::insert_row(next)?;
     for t in COPIED {
         if count(new, t.name).await? != 0 {
             return Err(RepoError::Store("new file is not empty".into()));
@@ -77,7 +84,7 @@ pub async fn copy_into(
         copied.push((*t, out));
     }
     let c = new.begin().await.map_err(|e| err(&e))?;
-    let done = write_all(&c, &copied, identity).await;
+    let done = write_all(&c, &copied, binding_row).await;
     c.finish(done).await.map_err(|e| err(&e))?;
     let mut counts = Vec::new();
     for (t, rows) in &copied {
@@ -93,26 +100,14 @@ pub async fn copy_into(
 async fn write_all(
     c: &fs_objects::v5::Conn<'_>,
     copied: &[(Table, Vec<Vec<Cell>>)],
-    identity: &NewIdentity<'_>,
+    binding_row: (&'static str, Vec<Cell>),
 ) -> fs_objects::v5::Result<()> {
     for (t, rows) in copied {
         for values in rows {
             c.insert(t, values.clone()).await?;
         }
     }
-    c.exec(
-        &format!(
-            "INSERT INTO {} (slot, way, sealed) VALUES (?,?,?)",
-            IDENTITY.name
-        ),
-        vec![
-            Cell::Text(SLOT.into()),
-            Cell::Text(identity.way.into()),
-            Cell::Text(crate::hex::encode(identity.sealed.as_bytes())),
-        ],
-    )
-    .await
-    .map(|_| ())
+    c.exec(binding_row.0, binding_row.1).await.map(|_| ())
 }
 
 /// Columns of `vault_value`: entry, sealed, pending, version, wrapped, `pending_wrapped`. The value text stays; the two wrapped keys move to the new identity.
