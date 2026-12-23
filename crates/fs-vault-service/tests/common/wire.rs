@@ -188,6 +188,7 @@ impl WireServer {
                     hygiene: Rc::new(FixedHygiene(program)),
                     flaws: Flaws::with(flaw),
                     consent,
+                    peers: Rc::new(fs_vault_service::peer_watch::Unwatched),
                 };
                 serve_until(&path, Connections::new(wiring), async move {
                     let _ = stopped.await;

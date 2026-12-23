@@ -23,6 +23,7 @@ use fs_vault::Verb;
 use crate::bridge;
 use crate::field::{InputSink, RotateSink};
 use crate::lease_source::{EndsAt, OneUse};
+use crate::peer_watch::releases_nothing;
 
 use crate::shared::Shared;
 
@@ -45,8 +46,19 @@ impl ServedAccess {
         }
     }
 
+    /// Before every call that releases or changes material: the peer must still be the process and the program that connected (an `exec` keeps the socket).
+    /// The answer is the one of a stranger. The list of the calls that skip the look is ONE place (`peer_watch::releases_nothing`); every call of the access
+    /// names its action here as its first line.
+    fn looked(&self, action: VaultAction) -> Result<(), VaultDenied> {
+        if !releases_nothing(action) && !self.shared.peer_guard.unchanged() {
+            return Err(VaultDenied::no_access());
+        }
+        Ok(())
+    }
+
     /// A kind without the power for `action` learns nothing: refused before any entry is looked at.
     fn power(&self, action: VaultAction) -> Result<(), VaultDenied> {
+        self.looked(action)?;
         if self.access.may(action) {
             Ok(())
         } else {
@@ -79,6 +91,7 @@ impl VaultAccess for ServedAccess {
         purpose: &Purpose,
         _stamped: &Stamped,
     ) -> Result<WireLease, VaultDenied> {
+        self.looked(VaultAction::Lease)?;
         let purpose = bridge::purpose_in(purpose)?;
         let core = &self.shared.core;
         // The pace of the door (K-17): over its count in the window it hears `not-yet`, before the vault is asked anything.
@@ -120,6 +133,7 @@ impl VaultAccess for ServedAccess {
         id: &WireId,
         _stamped: &Stamped,
     ) -> Result<WireSecret<Vec<u8>>, VaultDenied> {
+        self.looked(VaultAction::ShowOnce)?;
         // A fresh proof first (the person sees WHAT is shown and to whom), then the core marks the entry shown and reads the value.
         let proof = self.confirmed(Verb::ShowOnce, id, None).await?;
         let value = self
@@ -145,6 +159,7 @@ impl VaultAccess for ServedAccess {
         bytes: u16,
         _: &Stamped,
     ) -> Result<WireId, VaultDenied> {
+        self.looked(VaultAction::Generate)?;
         let new = bridge::new_entry_in(entry)?;
         let core = &self.shared.core;
         let made = if core.is_bound_kind(&new.kind) {
@@ -166,6 +181,7 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn rotate(&self, id: &WireId, _: &Stamped) -> Result<SecretField, VaultDenied> {
+        self.looked(VaultAction::Rotate)?;
         let proof = self.confirmed(Verb::Rotate, id, None).await?;
         let core = &self.shared.core;
         core.rotate(&self.access, *id, proof)
@@ -177,46 +193,54 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn confirm(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+        self.looked(VaultAction::Confirm)?;
         let core = &self.shared.core;
         let done = core.confirm(&self.access, *id).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn cancel_rotate(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+        self.looked(VaultAction::CancelRotate)?;
         let core = &self.shared.core;
         let done = core.cancel_rotate(&self.access, *id).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn disable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+        self.looked(VaultAction::Disable)?;
         let proof = self.confirmed(Verb::Disable, id, None).await?;
         let done = self.shared.core.disable(&self.access, *id, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn enable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+        self.looked(VaultAction::Enable)?;
         let proof = self.confirmed(Verb::Enable, id, None).await?;
         let done = self.shared.core.enable(&self.access, *id, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn forget(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+        self.looked(VaultAction::Forget)?;
         let proof = self.confirmed(Verb::Forget, id, None).await?;
         let done = self.shared.core.forget(&self.access, *id, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn claim_input(&self, id: &WireId, stamped: &Stamped) -> Result<(), VaultDenied> {
+        self.looked(VaultAction::ClaimInput)?;
         crate::claim::claimed(&self.shared, &self.access, id, stamped).await
     }
 
     async fn change_way(&self, _: &Stamped) -> Result<(), VaultDenied> {
+        self.looked(VaultAction::ChangeWay)?;
         let proof = crate::change_way::confirmed(&self.shared, &self.access).await?;
         let done = self.shared.core.change_way(&self.access, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
     async fn meta(&self, id: &WireId, _: &Stamped) -> Result<WireMeta, VaultDenied> {
+        self.looked(VaultAction::Meta)?;
         let meta = self
             .shared
             .core
@@ -227,6 +251,7 @@ impl VaultAccess for ServedAccess {
     }
 
     async fn list(&self, _: &Stamped) -> Result<Vec<WireMeta>, VaultDenied> {
+        self.looked(VaultAction::List)?;
         let all = self
             .shared
             .core
@@ -242,6 +267,7 @@ impl VaultAccess for ServedAccess {
         access: &AccessName,
         _: &Stamped,
     ) -> Result<(), VaultDenied> {
+        self.looked(VaultAction::Allow)?;
         // The door's own right first (a door with none learns nothing of the entry, bound or not), then the catalog, then the person.
         let meta = self
             .shared

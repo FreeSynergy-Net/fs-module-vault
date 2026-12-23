@@ -29,6 +29,7 @@ pub mod lease_rate;
 pub mod lease_source;
 pub mod life;
 pub mod new_password;
+pub mod peer_watch;
 pub mod program;
 pub mod program_file;
 mod prompt_gate;

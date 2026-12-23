@@ -141,7 +141,8 @@ fn a_store_key_is_not_made_when_the_person_does_not_prove_presence() {
             Some(fs_vault_service::ProgramFile::new("module:test").unwrap()),
             vault.flaws,
         )
-        .with_consent(Rc::new(consent), fs_vault::ConnectionId::new(2)),
+        .with_consent(Rc::new(consent), fs_vault::ConnectionId::new(2))
+        .with_peer_guard(std::rc::Rc::new(fs_vault_service::peer_watch::Always)),
     );
     futures::executor::block_on(async {
         let person = root.introduce_spec(&manager()).await.unwrap();

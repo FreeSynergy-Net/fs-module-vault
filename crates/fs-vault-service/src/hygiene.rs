@@ -30,8 +30,10 @@ pub trait HygieneSource {
 /// has none.
 ///
 /// Honest, what this does NOT stop (a peer with our own uid is outside the threat model, there is no border against it):
-/// - `exec` after `connect`: a peer connects, passes the socket to a child or keeps it, and calls `execve("/usr/bin/fs-starter")`.
-///   The pid stays, the `exe` is real. pidfd (TS-7) closes only the reuse of a pid, NOT this; do not expect it from TS-7.
+/// - A peer that is a real program of the trusted path and uses its own rights wrongly (same uid, no border).
+/// - `exec` after `connect` is NOT in this list any more: `peer_watch.rs` takes a snapshot at the accept (pid, start time, device + inode of the
+///   program file) and every call that releases or changes material looks again; a changed image refuses, as a stranger, for good (Linux; Windows has
+///   no exec-replace of a running image).
 /// - `LD_PRELOAD`, `ptrace` or another injection into a real program of the trusted path (same uid).
 /// - A time gap between the checks (the file could be replaced between `readlink` and `stat`); small, not zero.
 ///

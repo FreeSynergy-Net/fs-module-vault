@@ -225,6 +225,7 @@ pub async fn open_connections(
         hygiene: Rc::new(SystemHygiene::standard()),
         flaws: Flaws::default(),
         consent,
+        peers: Rc::new(crate::peer_watch::ProcPeers),
     }))
 }
 

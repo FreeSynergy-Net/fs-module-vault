@@ -21,6 +21,7 @@ use crate::consent::Consent;
 use crate::flaw::Flaws;
 use crate::hygiene::HygieneSource;
 use crate::life::PermitLife;
+use crate::peer_watch::PeerWatch;
 use crate::root::ServedRoot;
 
 /// Pattern: Parameter Object - what every connection of one vault shares.
@@ -42,6 +43,8 @@ pub struct Wiring {
     pub flaws: Flaws,
     /// What confirms a consent or a change with a fresh proof (`NoManagement` = those verbs are absent).
     pub consent: Rc<dyn Consent>,
+    /// How the peer of a connection is looked at again before a call that releases or changes material (taken at the accept; `ProcPeers` in a service build).
+    pub peers: Rc<dyn PeerWatch>,
 }
 
 /// Pattern: Factory - the root of each new connection.
@@ -100,7 +103,8 @@ impl PerConnection for Connections {
             w.hygiene.look(caller),
             w.flaws,
         )
-        .with_consent(w.consent.clone(), ConnectionId::new(self.accepted));
+        .with_consent(w.consent.clone(), ConnectionId::new(self.accepted))
+        .with_peer_guard(w.peers.guard_for(caller));
         let stamp = ServiceStamp::of_connection(
             caller.id(),
             caller.name(),

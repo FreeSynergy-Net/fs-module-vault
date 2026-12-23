@@ -108,6 +108,8 @@ impl ServedRoot {
                 peer: seen.clone(),
                 catalog: catalog.clone(),
                 edge: Rc::new(SpecEdge::standard(settings)),
+                // Fail closed: a root nobody gave a guard refuses every releasing call (the connection factory gives the real one).
+                peer_guard: Rc::new(crate::peer_watch::Refusing),
             },
             catalog,
             edge: SpecEdge::standard(settings),
@@ -121,6 +123,13 @@ impl ServedRoot {
     pub fn with_consent(mut self, consent: Rc<dyn Consent>, connection: ConnectionId) -> Self {
         self.shared.consent = consent;
         self.shared.connection = connection;
+        self
+    }
+
+    /// The same root where `guard` looks at the peer of this connection before every call that releases or changes material (and at `introduce`).
+    #[must_use]
+    pub fn with_peer_guard(mut self, guard: Rc<dyn crate::peer_watch::PeerGuard>) -> Self {
+        self.shared.peer_guard = guard;
         self
     }
 
@@ -158,7 +167,12 @@ impl VaultRoot for ServedRoot {
         let resolved = if again {
             Err(Refusal::NotAllowed)
         } else {
-            let found = self.resolve(access.clone());
+            // The peer is the process and the program that connected: an image replaced after the accept (exec) is a stranger (sticky).
+            let found = if self.shared.peer_guard.unchanged() {
+                self.resolve(access.clone())
+            } else {
+                Err(Refusal::NotAllowed)
+            };
             if self.shared.flaws.has(ServeFlaw::HygieneSkipped) {
                 found
             } else {

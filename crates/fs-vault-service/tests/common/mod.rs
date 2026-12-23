@@ -44,6 +44,14 @@ pub struct Served {
 impl Served {
     /// A new connection root to this vault.
     pub fn connection(&self) -> Rc<ServedRoot> {
+        self.connection_watched(Rc::new(fs_vault_service::peer_watch::Always))
+    }
+
+    /// A new connection root whose peer is looked at by `guard` (the re-look before every call that releases or changes material).
+    pub fn connection_watched(
+        &self,
+        guard: Rc<dyn fs_vault_service::peer_watch::PeerGuard>,
+    ) -> Rc<ServedRoot> {
         // The kit tests the access contract, not consent: here the person always proves presence (the proof itself is tested in
         // wire_serve.rs and in the keyring crate).
         let consent = FreshProof::new(
@@ -63,7 +71,8 @@ impl Served {
                 Some(ProgramFile::new("module:broadcast").unwrap()),
                 self.flaws,
             )
-            .with_consent(Rc::new(consent), ConnectionId::new(1)),
+            .with_consent(Rc::new(consent), ConnectionId::new(1))
+            .with_peer_guard(guard),
         )
     }
 }

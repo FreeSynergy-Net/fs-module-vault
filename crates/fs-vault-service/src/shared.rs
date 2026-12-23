@@ -11,6 +11,7 @@ use crate::catalog::CatalogLook;
 use crate::consent::Consent;
 use crate::flaw::Flaws;
 use crate::life::PermitLife;
+use crate::peer_watch::PeerGuard;
 use crate::program_file::ProgramFile;
 use crate::root::SpecEdge;
 
@@ -36,4 +37,6 @@ pub struct Shared {
     pub catalog: Rc<dyn CatalogLook>,
     /// How a door name becomes an access again.
     pub edge: Rc<SpecEdge>,
+    /// The look at the peer of this connection: is it still the process and the program that connected (`peer_watch.rs`)?
+    pub peer_guard: Rc<dyn PeerGuard>,
 }

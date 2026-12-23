@@ -43,7 +43,8 @@ fn root_with(vault: &common::Served, consent: Rc<FreshProof>) -> Rc<fs_vault_ser
             Some(fs_vault_service::ProgramFile::new("module:test").unwrap()),
             vault.flaws,
         )
-        .with_consent(consent, ConnectionId::new(1)),
+        .with_consent(consent, ConnectionId::new(1))
+        .with_peer_guard(std::rc::Rc::new(fs_vault_service::peer_watch::Always)),
     )
 }
 

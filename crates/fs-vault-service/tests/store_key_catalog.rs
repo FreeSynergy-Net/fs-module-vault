@@ -107,7 +107,8 @@ fn root_over(
             Some(fs_vault_service::ProgramFile::new("module:test").unwrap()),
             vault.flaws,
         )
-        .with_consent(Rc::new(consent), fs_vault::ConnectionId::new(n)),
+        .with_consent(Rc::new(consent), fs_vault::ConnectionId::new(n))
+        .with_peer_guard(std::rc::Rc::new(fs_vault_service::peer_watch::Always)),
     )
 }
 
