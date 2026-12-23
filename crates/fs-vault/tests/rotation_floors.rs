@@ -1,4 +1,5 @@
 //! H3a package 2 (M1 of the row on 6184e243): every floor of the old password change, K1 (a missing db is no cut rotation), K3 (one question).
+mod common;
 #[path = "common/rotation_ways.rs"]
 mod ways;
 
@@ -139,7 +140,7 @@ async fn every_floor_refuses_without_a_file_and_the_checked_change_makes_the_pai
     )
     .await
     .unwrap();
-    assert!(made.new_db.exists());
+    assert!(made.new_db().exists());
 }
 
 /// A rotation cut after step `steps` (1 = next written, 2 = + db installed), made with the typed words.
@@ -156,9 +157,9 @@ async fn cut(dir: &Path, steps: u8) {
     .unwrap();
     drop(opened);
     let folder = KeyFolder::new(dir);
-    write_next(&folder, &prepared.next).unwrap();
+    write_next(&folder, prepared.next()).unwrap();
     if steps >= 2 {
-        install_db(dir, &prepared.new_db).unwrap();
+        install_db(dir, prepared.new_db()).unwrap();
     }
 }
 

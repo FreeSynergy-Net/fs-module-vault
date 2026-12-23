@@ -91,3 +91,24 @@ pub fn files(dir: &Path) -> Vec<(String, Vec<u8>)> {
     all.sort();
     all
 }
+
+/// A way with another word than the record's (K5).
+pub struct OtherWay;
+
+impl Keyed for OtherWay {
+    fn key(&self) -> &'static str {
+        "other"
+    }
+}
+
+impl Unsealer for OtherWay {
+    fn proves(&self) -> Proof {
+        Proof::Knowledge
+    }
+    fn seal(&self, _: &VaultIdentity, _: &dyn Ask) -> Result<SealedIdentity, UnsealRefusal> {
+        Err(UnsealRefusal::Refused)
+    }
+    fn unseal(&self, _: &SealedIdentity, _: &dyn Ask) -> Result<VaultIdentity, UnsealRefusal> {
+        Err(UnsealRefusal::Refused)
+    }
+}

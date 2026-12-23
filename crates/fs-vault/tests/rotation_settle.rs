@@ -82,10 +82,10 @@ async fn cut_after(steps: u8) -> tempfile::TempDir {
     drop(opened);
     let folder = KeyFolder::new(dir.path());
     if steps >= 1 {
-        write_next(&folder, &prepared.next).unwrap();
+        write_next(&folder, prepared.next()).unwrap();
     }
     if steps >= 2 {
-        install_db(dir.path(), &prepared.new_db).unwrap();
+        install_db(dir.path(), prepared.new_db()).unwrap();
     }
     if steps >= 3 {
         finish(&folder).unwrap();

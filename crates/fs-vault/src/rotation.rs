@@ -13,7 +13,8 @@ use fs_kernel_types::Secret;
 use fs_objects::v5::Store;
 use fs_vault_envelope::{Ask, KeyFileText, KeyRecord, Proof, UnsealRefusal, Unsealer};
 
-use crate::compaction::copy_into;
+use crate::compaction::{ChangeMarker, change_marker, copy_into};
+use crate::db_binding::{self, StoredBinding};
 use crate::door::AccessName;
 use crate::key_file::{KeyFolder, create_private};
 use crate::key_swap::{NEW_DB_FILE, finish, install_db, write_next};
@@ -27,11 +28,32 @@ use crate::tables::DOMAIN;
 use crate::way_change::{ChangeRefusal, CheckedNew, NewPasswordRule};
 
 /// The new pair, ready for the swap: the new record text (to be written as `vault.key.next`) and the new db (`vault.db.new`, closed, log truncated).
+///
+/// Pattern: Capability (private fields) – only `prepare_change` (and `prepare_unchecked` under `testing`) makes one, from an open vault; `commit`
+/// swaps it in only into THAT vault, unchanged since (M3). The getters only read.
 pub struct Prepared {
     /// The record the next `vault.key` will hold: the NEW identity sealed by the new way, the record of generation + 1.
-    pub next: KeyFileText,
+    next: KeyFileText,
     /// The new db file, complete and closed.
-    pub new_db: PathBuf,
+    new_db: PathBuf,
+    /// What the old file looked like when it was copied; `commit` refuses when it looks different (a write in between would be lost).
+    marker: ChangeMarker,
+    /// The binding row of the OLD file the copy was made from: `commit` refuses a `Prepared` of another vault (K6).
+    from: StoredBinding,
+}
+
+impl Prepared {
+    /// The record the next `vault.key` will hold.
+    #[must_use]
+    pub fn next(&self) -> &KeyFileText {
+        &self.next
+    }
+
+    /// The new db file.
+    #[must_use]
+    pub fn new_db(&self) -> &Path {
+        &self.new_db
+    }
 }
 
 /// The checked first half: everything the password change of the old doors holds to (JOINT 5, M1 of the row on 6184e243). Nothing is written before
@@ -63,6 +85,10 @@ pub async fn prepare_change(
         .check(Verb::ChangeWay, None, Some(door))
         .map_err(|_| ChangeRefusal::NoProof)?;
     let text = opened.record.as_ref().ok_or(ChangeRefusal::NotChangeable)?;
+    // K5: the way that opened the vault is the way of its record; else the same-as-old probe could never match.
+    if old_way.key() != text.way {
+        return Err(ChangeRefusal::NotChangeable);
+    }
     let refused = Arc::new(Mutex::new(None));
     let checked: Arc<dyn Ask> = Arc::new(CheckedNew::new(
         ask,
@@ -139,12 +165,22 @@ async fn build(
         .ok_or_else(|| OpenError::Io("no folder".into()))?;
     let new_db = dir.join(NEW_DB_FILE);
     create_private(&new_db).map_err(|e| OpenError::Io(e.to_string()))?;
+    let from = db_binding::read(&opened.store)
+        .await
+        .ok()
+        .flatten()
+        .ok_or(OpenError::KeyFile(crate::key_file::KeyFileError::Binding))?;
     let made = fill(&new_db, file_key, opened, new_seal, next_binding, now).await;
     if made.is_err() {
         let _ = std::fs::remove_file(&new_db);
     }
-    made?;
-    Ok(Prepared { next, new_db })
+    let marker = made?;
+    Ok(Prepared {
+        next,
+        new_db,
+        marker,
+        from,
+    })
 }
 
 async fn fill(
@@ -154,7 +190,7 @@ async fn fill(
     new_seal: &ValueSeal,
     binding: fs_vault_envelope::DbBinding,
     now: i64,
-) -> Result<(), OpenError> {
+) -> Result<ChangeMarker, OpenError> {
     let name = new_db
         .to_str()
         .ok_or_else(|| OpenError::Store("path is not text".into()))?;
@@ -165,7 +201,7 @@ async fn fill(
         .register_domain(&DOMAIN, now)
         .await
         .map_err(|e| OpenError::Store(e.to_string()))?;
-    copy_into(&old.store, &old.seal, &store, new_seal, binding)
+    let (_, marker) = copy_into(&old.store, &old.seal, &store, new_seal, binding)
         .await
         .map_err(|e| OpenError::Store(e.to_string()))?;
     // Truncate the log of the new file: `install_db` refuses a sidecar that holds frames (W6-M1).
@@ -175,7 +211,7 @@ async fn fill(
     {
         return Err(OpenError::Store("log not truncated".into()));
     }
-    Ok(())
+    Ok(marker)
 }
 
 /// The second half of a password change: the swap, under the lock-out (A of JOINT 5). It CONSUMES the [`Opened`]: no core runs on it any more.
@@ -205,6 +241,12 @@ pub async fn commit(opened: Opened, path: &Path, prepared: Prepared) -> Result<(
         .await;
     if !truncated {
         return Err(undo(OpenError::Store("log not truncated".into())));
+    }
+    // M2: a write between `prepare` and now is not in the new file; K6: this `Prepared` was made from THIS file.
+    let same_file = db_binding::read(&store).await.ok().flatten().as_ref() == Some(&prepared.from);
+    let unchanged = change_marker(&store).await.ok().as_ref() == Some(&prepared.marker);
+    if !(same_file && unchanged) {
+        return Err(undo(OpenError::Store("changed since prepared".into())));
     }
     drop((store, seal));
     let folder = KeyFolder::new(dir);

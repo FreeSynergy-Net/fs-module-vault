@@ -29,6 +29,36 @@ const COPIED: [&Table; 5] = [&ENTRY, &ENTRY_PROPS, &ALLOWED, &VALUE, &AUDIT];
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CopyCounts(pub Vec<(&'static str, usize)>);
 
+/// What a file looked like when it was copied: for every copied table the row count and the highest row number. Every verb writes an audit row, so a
+/// write between the copy and the swap changes it (M2 of the row on c236064a: such a write is not in the new file and would be lost silently).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChangeMarker(Vec<(&'static str, usize, i64)>);
+
+/// Read the [`ChangeMarker`] of an open file.
+///
+/// # Errors
+/// `Store` (no detail) when a table cannot be read.
+pub async fn change_marker(store: &Store) -> Result<ChangeMarker, RepoError> {
+    let mut all = Vec::new();
+    for t in COPIED {
+        let rows = store
+            .read()
+            .await
+            .query(
+                &format!("SELECT COUNT(*), COALESCE(MAX(rowid), 0) FROM {}", t.name),
+                Vec::new(),
+            )
+            .await
+            .map_err(|e| err(&e))?;
+        let bad = || RepoError::Store("marker".into());
+        let row = rows.first().ok_or_else(bad)?;
+        let n = fs_objects::v5::codec::get_int(row, 0).map_err(|_| bad())?;
+        let top = fs_objects::v5::codec::get_int(row, 1).map_err(|_| bad())?;
+        all.push((t.name, usize::try_from(n).map_err(|_| bad())?, top));
+    }
+    Ok(ChangeMarker(all))
+}
+
 /// Copy every row of `old` into `new` (a fresh file with the vault domain registered and nothing in it) and give `new` the binding row of `next`.
 ///
 /// The identity is NOT copied: a record vault keeps its sealed identity in `vault.key`, never in the db (H1), so the copy has no identity row at all.
@@ -43,7 +73,7 @@ pub async fn copy_into(
     new: &Store,
     new_seal: &ValueSeal,
     next: DbBinding,
-) -> Result<CopyCounts, RepoError> {
+) -> Result<(CopyCounts, ChangeMarker), RepoError> {
     let before = db_binding::read(old)
         .await?
         .ok_or_else(|| RepoError::Store("old file has no binding".into()))?;
@@ -56,6 +86,7 @@ pub async fn copy_into(
         return Err(RepoError::Store("new file is not empty".into()));
     }
     let binding_row = db_binding::insert_row(next)?;
+    let marker = change_marker(old).await?;
     for t in COPIED {
         if count(new, t.name).await? != 0 {
             return Err(RepoError::Store("new file is not empty".into()));
@@ -94,7 +125,11 @@ pub async fn copy_into(
         }
         counts.push((t.name, after));
     }
-    Ok(CopyCounts(counts))
+    // A write that reached the old file while it was copied is not in the new one: refused, never a silent loss.
+    if change_marker(old).await? != marker {
+        return Err(RepoError::Store("old file changed during the copy".into()));
+    }
+    Ok((CopyCounts(counts), marker))
 }
 
 async fn write_all(
