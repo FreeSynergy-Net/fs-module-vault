@@ -30,7 +30,8 @@ impl ServedAccess {
             .or_else(|| self.access.name())
             .ok_or_else(VaultDenied::no_access)?
             .clone();
-        self.shared
+        let spent = self
+            .shared
             .consent
             .require(Wanted {
                 verb,
@@ -46,7 +47,9 @@ impl ServedAccess {
                     .ok_or_else(VaultDenied::no_access)?
                     .clone(),
             })
-            .await
+            .await?;
+        crate::peer_watch::after_the_wait(&*self.shared.peer_guard)?;
+        Ok(spent)
     }
 
     /// The proof of a `generate` of a bound kind: bound to the verb, the kind and the door that asks.
@@ -55,7 +58,8 @@ impl ServedAccess {
         new: &fs_vault::NewEntry,
         door: AccessName,
     ) -> Result<Spent, VaultDenied> {
-        self.shared
+        let spent = self
+            .shared
             .consent
             .require(Wanted {
                 verb: Verb::Generate,
@@ -67,6 +71,8 @@ impl ServedAccess {
                 connection: self.shared.connection,
                 peer: self.shared.peer.clone(),
             })
-            .await
+            .await?;
+        crate::peer_watch::after_the_wait(&*self.shared.peer_guard)?;
+        Ok(spent)
     }
 }

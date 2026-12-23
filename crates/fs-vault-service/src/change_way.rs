@@ -21,7 +21,7 @@ pub(crate) async fn confirmed(shared: &Shared, access: &AccessKind) -> Result<Sp
     let door = access.name().ok_or_else(VaultDenied::no_access)?.clone();
     let label = crate::prompt_texts::vault_label(crate::prompt_texts::SHIPPED)
         .ok_or_else(VaultDenied::no_access)?;
-    shared
+    let spent = shared
         .consent
         .require(Wanted {
             verb: Verb::ChangeWay,
@@ -33,5 +33,7 @@ pub(crate) async fn confirmed(shared: &Shared, access: &AccessKind) -> Result<Sp
             peer: shared.peer.clone(),
             asker: door,
         })
-        .await
+        .await?;
+    crate::peer_watch::after_the_wait(&*shared.peer_guard)?;
+    Ok(spent)
 }

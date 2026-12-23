@@ -8,6 +8,13 @@
 //! material (`served.rs`, one place). A change, a vanished process or an unreadable `/proc` refuses, with the answer of a stranger, and the connection stays refused
 //! (sticky: it is never silently introduced again). Unix with `/proc` (Linux) only: Windows cannot replace the image of a running process, so it needs none (said
 //! here); other Unix systems are not built and fail closed.
+//!
+//! The look is made twice around a wait: before the call (`looked`) and again after the last await (`after_the_wait`), because a consent can take minutes.
+//!
+//! Honest limits: an answer already on its way when the exec happens, and a child that inherited the descriptor while the original process lives on unchanged,
+//! are not covered. An allowed program that is itself an interpreter and runs another script keeps the same device and inode: the program identity names ANY
+//! file of the program folder (`ProgramLayout`), so what keeps an interpreter out is the catalog (a door exists only for a program a package declares), not this
+//! look. No catalog declares an interpreter, and a FreeSynergy program must never offer to run arbitrary code.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -180,6 +187,21 @@ pub fn watched_peer(
     let seen = hygiene.look(caller);
     let seen = if guard.unchanged() { seen } else { None };
     (seen, guard)
+}
+
+/// The look AFTER the last await: a call that waits for the person (consent can take minutes) looks again right before the core releases or changes anything,
+/// so an `exec` during the wait gets nothing. The answer is the stranger's, and the proof that was given is dropped unused.
+///
+/// # Errors
+/// `no-access`: the peer is no longer the process and the program that connected.
+pub(crate) fn after_the_wait(
+    guard: &dyn PeerGuard,
+) -> Result<(), fs_kernel_interfaces::vault::VaultDenied> {
+    if guard.unchanged() {
+        Ok(())
+    } else {
+        Err(fs_kernel_interfaces::vault::VaultDenied::no_access())
+    }
 }
 
 /// The actions that release or change nothing and so skip the look: the ONE place of that list. Every other action (and every new one) is looked at first.
