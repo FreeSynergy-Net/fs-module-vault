@@ -118,6 +118,8 @@ async fn open_with(
 struct Parts {
     store: Arc<Store>,
     seal: Arc<ValueSeal>,
+    /// The text of `vault.key` this open used: the sealed identity the password proof and the rotation read (the db has none).
+    text: KeyFileText,
 }
 
 impl Parts {
@@ -136,6 +138,7 @@ impl Parts {
             self.seal,
             lock,
             log_truncated,
+            Some(self.text),
         ))
     }
 }
@@ -154,7 +157,7 @@ async fn open_store(
     let record = seal
         .open_record(text)
         .map_err(|_| OpenError::Unseal(UnsealRefusal::Refused))?;
-    open_db(path, &record, seal, now).await
+    open_db(path, &record, seal, text.clone(), now).await
 }
 
 /// The db at `path` opened with the file key of `record`, the binding judged BEFORE any vault row is read (W3-M1: no row is refused, never read as
@@ -163,6 +166,7 @@ async fn open_db(
     path: &Path,
     record: &KeyRecord,
     seal: ValueSeal,
+    text: KeyFileText,
     now: i64,
 ) -> Result<Parts, OpenError> {
     let key = RootKey::from_bytes(record.file_key().expose_secret().clone())
@@ -187,6 +191,7 @@ async fn open_db(
     Ok(Parts {
         store: Arc::new(store),
         seal: Arc::new(seal),
+        text,
     })
 }
 
@@ -254,5 +259,8 @@ async fn make(
     }
     install_db(dir, &temp).map_err(key_file)?;
     folder.rename(NEW_FILE, KEY_FILE).map_err(key_file)?;
-    open_db(path, &record, seal, now).await?.finish(lock).await
+    open_db(path, &record, seal, text, now)
+        .await?
+        .finish(lock)
+        .await
 }

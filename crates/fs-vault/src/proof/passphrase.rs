@@ -97,6 +97,32 @@ impl PassphraseProof {
     }
 }
 
+impl PassphraseProof {
+    /// The proof for a vault whose identity lives in `vault.key` (the record the open used): the sealed identity and the way word are the file's.
+    ///
+    /// # Errors
+    /// [`NoPasswordProof::ProvesNothing`] for a way that proves nothing; [`NoPasswordProof::WayDiffers`] for a record of another way.
+    pub fn of_record(
+        record: &fs_vault_envelope::KeyFileText,
+        unsealer: Arc<dyn Unsealer>,
+        ask: Arc<dyn Ask>,
+        words: Arc<dyn ChallengeWords>,
+    ) -> Result<Self, NoPasswordProof> {
+        if unsealer.proves() < Proof::Knowledge {
+            return Err(NoPasswordProof::ProvesNothing);
+        }
+        if record.way != unsealer.key() {
+            return Err(NoPasswordProof::WayDiffers);
+        }
+        Ok(Self {
+            sealed: record.identity.clone(),
+            unsealer,
+            ask,
+            words,
+        })
+    }
+}
+
 impl PresenceProof for PassphraseProof {
     fn kind(&self) -> ProofKind {
         ProofKind::Passphrase

@@ -55,6 +55,8 @@ pub struct Opened {
     pub(crate) seal: Arc<ValueSeal>,
     lock: StartLock,
     log_truncated: bool,
+    /// The text of `vault.key` when the file was opened by `open_record` (the sealed identity lives there); `None` for the old open path.
+    pub(crate) record: Option<fs_vault_envelope::KeyFileText>,
 }
 
 impl Opened {
@@ -63,12 +65,14 @@ impl Opened {
         seal: Arc<ValueSeal>,
         lock: StartLock,
         log_truncated: bool,
+        record: Option<fs_vault_envelope::KeyFileText>,
     ) -> Self {
         Self {
             store,
             seal,
             lock,
             log_truncated,
+            record,
         }
     }
 
@@ -226,5 +230,6 @@ pub async fn open_within(
         seal,
         lock,
         log_truncated,
+        record: None,
     })
 }

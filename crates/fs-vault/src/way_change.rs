@@ -245,7 +245,11 @@ impl crate::Opened {
         ask: Arc<dyn Ask>,
         words: Arc<dyn crate::ChallengeWords>,
     ) -> Result<crate::PassphraseProof, crate::NoPasswordProof> {
-        crate::PassphraseProof::of_store(&self.store, unsealer, ask, words).await
+        // A file opened by `open_record` keeps its sealed identity in `vault.key`; the old path keeps it in the db.
+        match &self.record {
+            Some(record) => crate::PassphraseProof::of_record(record, unsealer, ask, words),
+            None => crate::PassphraseProof::of_store(&self.store, unsealer, ask, words).await,
+        }
     }
 
     /// The password change for the opened file (the store never leaves `Opened`): it asks the NEW password through `ask`, held to
