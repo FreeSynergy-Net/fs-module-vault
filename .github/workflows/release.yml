@@ -1,0 +1,27 @@
+# Release of the module `vault` on a version tag (fs-release caller, pinned): ONE arch RPM `fs-module-vault` (kind module) and, with windows-targets x86_64, ONE MSI.
+# Nothing runs until a tag `v*` is pushed, and a tag needs the TAG row of both advisors (CHECKLIST "Before any tag"). The first tags are working versions:
+# the release note says "working version, only lightly tested, may change" and, plainly, that a program or an AI helper running as your own OS user can read what you unlock.
+name: release
+on:
+  push: { tags: ["v*"] }
+permissions:
+  actions: read
+  contents: write
+  id-token: write
+  attestations: write
+  packages: write
+jobs:
+  release:
+    uses: FreeSynergy-Net/fs-tool-release/.github/workflows/release.yml@3780338c4123dae0036f863ded0b5f22d94d4ab9
+    with:
+      kind: module
+      # `name` is the HOST module name (RPM = fs-module-vault), not the repo name; `binaries` is exactly the one service.
+      name: vault
+      binaries: fs-vault-service
+      cargo-package: fs-vault-service
+      # The vault is a service of the person's machine: exactly the one service is packaged; no macOS build (the keychain store object for iOS/macOS is a later stage).
+      macos: false
+      windows-targets: "x86_64"
+    secrets:
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
