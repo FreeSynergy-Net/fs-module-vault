@@ -24,6 +24,7 @@ pub mod refusal;
 pub mod repository;
 pub mod resolve;
 pub mod root_key;
+mod ruled_ask;
 #[cfg(any(test, feature = "testing"))]
 pub mod rules_kit;
 pub mod seal;
@@ -58,4 +59,5 @@ pub use root_key::{KeyAccount, RootKey, RootKeySource, SourceError, VaultFileKey
 pub use seal::ValueSeal;
 pub use start_lock::StartLock;
 pub use state::{EntryState, Step};
+pub use ruled_ask::RuledAsk;
 pub use way_change::{ChangeRefusal, MIN_CHARS_FLOOR, NewPasswordRule, PasswordChange, WayChanger};

@@ -16,13 +16,14 @@ use std::sync::Arc;
 
 use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference};
 use fs_rpc::ServerIdentity;
-use fs_vault::{KeyAccount, OpenError};
+use fs_vault::{KeyAccount, OpenError, RuledAsk};
 use fs_vault_envelope::Unsealer;
 use fs_vault_keyring::{OsKeyring, PassphraseUnsealer, RawProfile, UnsealProfile, Unsealers};
 use fs_vault_pinentry::{PinentryAsk, PinentryPath};
 
 use crate::catalog::CatalogLook;
 use crate::consent::ConsentLimits;
+use crate::new_password::standard_rule;
 use crate::facts::Facts;
 use crate::facts_read::read_facts_within;
 use crate::facts_refresh::{RefreshTime, RefreshedLook, keep_fresh};
@@ -122,6 +123,8 @@ pub fn serve() -> Result<(), NotStarted> {
             .active(&profile)
             .map_err(|_| std::io::Error::other("no-unseal-way"))?;
         let source = OsKeyring::new().map_err(|_| std::io::Error::other("no-key-store"))?;
+        // The FIRST password is held to the same rule as a changed one (review M3.1).
+        let first = RuledAsk::new(&ask, standard_rule());
         let management = management(&profile, unsealer, &ask);
         let catalog = catalog_look().await;
         open_connections(
@@ -130,7 +133,7 @@ pub fn serve() -> Result<(), NotStarted> {
             &account,
             &source,
             unsealer,
-            &ask,
+            &first,
             Composition {
                 management,
                 catalog,
