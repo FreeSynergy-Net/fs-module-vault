@@ -21,6 +21,7 @@ mod key_record;
 mod key_text;
 mod keys;
 mod refusal;
+mod row_mac;
 mod sealed;
 #[allow(
     clippy::all,
@@ -44,6 +45,7 @@ pub use key_record::{DbBinding, FILE_KEY_LEN, KeyRecord, RECORD_SCHEMA};
 pub use key_text::{FILE_MAX, KeyFileText, LINE_MAX};
 pub use keys::{Recipient, VaultIdentity};
 pub use refusal::Refusal;
+pub use row_mac::{Field, MAC_LEN, RowMacKey, RowRef};
 pub use sealed::Sealed;
 pub use unsealer::{Proof, SealedIdentity, UnsealRefusal, Unsealer};
 

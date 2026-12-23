@@ -19,5 +19,9 @@ capnp = "=0.27.3"
 zeroize = "1"
 # The OS random source for the db id (16 bytes; a time-based id would put the creation time in the binding).
 getrandom = "0.3"
+# The row MAC (W7): HKDF from the identity, HMAC-SHA-256 over a length-prefixed row. No own primitive.
+hkdf = "0.13"
+hmac = "0.13"
+sha2 = "0.11"
 # ONE registry type and its key trait (a leaf crate: std only); `Unsealer` is `Keyed`.
 fs-kernel-registry = { version = "0.8.1", registry = "freesynergy" }
