@@ -31,9 +31,10 @@ pub trait HygieneSource {
 ///
 /// Honest, what this does NOT stop (a peer with our own uid is outside the threat model, there is no border against it):
 /// - A peer that is a real program of the trusted path and uses its own rights wrongly (same uid, no border).
-/// - `exec` after `connect` is NOT in this list any more: `peer_watch.rs` takes a snapshot at the accept (pid, start time, device + inode of the
-///   program file) and every call that releases or changes material looks again; a changed image refuses, as a stranger, for good (Linux; Windows has
-///   no exec-replace of a running image).
+/// - `exec` after `connect`, only partly closed: `peer_watch.rs` takes a snapshot at the accept (pid, start time, device + inode of the program file) and every
+///   call that releases or changes material looks again; a replaced image is refused on its NEXT call, as a stranger, for good (Linux; Windows has no
+///   exec-replace of a running image). It cannot stop (a) an answer that is already in the socket buffer when the exec happens, and (b) a child that inherited
+///   the descriptor while the original process lives on unchanged (the snapshot is of the original process).
 /// - `LD_PRELOAD`, `ptrace` or another injection into a real program of the trusted path (same uid).
 /// - A time gap between the checks (the file could be replaced between `readlink` and `stat`); small, not zero.
 ///

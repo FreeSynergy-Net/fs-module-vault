@@ -167,6 +167,21 @@ impl PeerWatch for Unwatched {
     }
 }
 
+/// Pattern: Facade - the two looks at the peer of a new connection, in the ONE order that keeps them on ONE image: the snapshot FIRST, then hygiene judges the program file, then
+/// the guard is asked once more. A peer that execs between the snapshot and the judgement is caught by that last question (the guard breaks for good and the program
+/// counts as a stranger), so hygiene never judges one image while the guard remembers another.
+#[must_use]
+pub fn watched_peer(
+    hygiene: &dyn crate::hygiene::HygieneSource,
+    peers: &dyn PeerWatch,
+    caller: &Caller,
+) -> (Option<crate::program_file::ProgramFile>, Rc<dyn PeerGuard>) {
+    let guard = peers.guard_for(caller);
+    let seen = hygiene.look(caller);
+    let seen = if guard.unchanged() { seen } else { None };
+    (seen, guard)
+}
+
 /// The actions that release or change nothing and so skip the look: the ONE place of that list. Every other action (and every new one) is looked at first.
 #[must_use]
 pub fn releases_nothing(action: fs_kernel_interfaces::vault::VaultAction) -> bool {

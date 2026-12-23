@@ -94,17 +94,19 @@ impl PerConnection for Connections {
     fn bootstrap(&mut self, caller: &Caller) -> Client {
         self.accepted = self.accepted.wrapping_add(1);
         let w = &self.wiring;
+        // One image for both looks: the snapshot first, then hygiene, then the guard again (`watched_peer`).
+        let (seen, guard) = crate::peer_watch::watched_peer(&*w.hygiene, &*w.peers, caller);
         let root = ServedRoot::with_flaws(
             w.core.clone(),
             w.catalog.clone(),
             w.life.clone(),
             w.clock.clone(),
             VaultSettings::standard(),
-            w.hygiene.look(caller),
+            seen,
             w.flaws,
         )
         .with_consent(w.consent.clone(), ConnectionId::new(self.accepted))
-        .with_peer_guard(w.peers.guard_for(caller));
+        .with_peer_guard(guard);
         let stamp = ServiceStamp::of_connection(
             caller.id(),
             caller.name(),
