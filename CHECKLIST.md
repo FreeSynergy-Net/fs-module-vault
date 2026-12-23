@@ -221,3 +221,5 @@ These are the open items for this repo.
 - [ ] 23.12.2026 (review C4.3) `lease_source.rs:78-87`: the life is checked before the core turn is awaited; check `over()` again after the turn.
 - [ ] 23.12.2026 (review C4.4) the wire `material` result buffer (`wire/lease.rs`) and the Cap'n Proto message copies are not wiped: add to the honest-limit list beside the age buffers.
 - [ ] 23.12.2026 (review C1.1, owner c4, the day a recipient is exported: second device, group member, backup tool) age is no signature: anyone holding the RECIPIENT can make a valid `{id, version, value}`; add a MAC or signature then. C1.2 is done (trailing bytes refused in `header.rs`).
+- [ ] 23.12.2026 (Advisor 3, N1) source row: every implementation of `LeaseSource`, `FieldSink` and `PendingSink` in `src` calls `peer_watch::after_the_wait` first (the look after the last wait for the person); a new implementation without that call turns the row red.
+- [ ] 23.12.2026 (Advisor 3, N2) `crates/fs-vault-service/src/served.rs` is exactly 300 lines (the file limit): split it before the next addition, never by moving logic into a pointer file.
