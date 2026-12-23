@@ -11,6 +11,7 @@ use fs_kernel_types::{Secret as WireSecret, SecretId as WireId};
 use fs_vault::{NewEntry, PendingTarget, VaultCore};
 
 use crate::bridge;
+use crate::peer_watch::{PeerGuard, after_the_wait};
 
 /// Pattern: Parameter Object - what a field needs to reach the core later.
 pub struct Parts {
@@ -24,6 +25,8 @@ pub struct Parts {
     pub new: Option<NewEntry>,
     /// Whom a typed secret is for: with it the secret waits for that module's door.
     pub target: Option<PendingTarget>,
+    /// The look at the peer of the connection: the value comes in a LATER call, from the field the person fills.
+    pub guard: Rc<dyn PeerGuard>,
 }
 
 /// Pattern: Strategy - the field of a NEW entry.
@@ -48,9 +51,15 @@ impl FieldSink for InputSink {
         value: WireSecret<Vec<u8>>,
     ) -> Result<(WireId, PendingInput), VaultDenied> {
         let core = Rc::clone(&self.0.core);
+        let guard = Rc::clone(&self.0.guard);
         let (id, waiting) = self.store(value).await?;
         // The cancel exists only for a secret that waits for a module; any other new entry has nothing to cancel.
-        let cancel: Box<dyn PendingSink> = Box::new(CancelInput { core, id, waiting });
+        let cancel: Box<dyn PendingSink> = Box::new(CancelInput {
+            core,
+            id,
+            waiting,
+            guard,
+        });
         Ok((id, PendingInput::from_sink(cancel)))
     }
 }
@@ -63,8 +72,10 @@ impl InputSink {
             access,
             new,
             target,
+            guard,
             ..
         } = self.0;
+        after_the_wait(&*guard)?;
         let new = new.ok_or_else(VaultDenied::no_access)?;
         let value = bridge::secret_in(&value);
         match target {
@@ -87,11 +98,14 @@ struct CancelInput {
     id: fs_kernel_types::SecretId,
     /// Whether the secret waits for a module (an entry made at once has nothing to cancel).
     waiting: bool,
+    /// The look at the peer: the cancel is a change.
+    guard: Rc<dyn PeerGuard>,
 }
 
 #[async_trait(?Send)]
 impl PendingSink for CancelInput {
     async fn cancel(self: Box<Self>) -> Result<(), VaultDenied> {
+        after_the_wait(&*self.guard)?;
         if !self.waiting {
             return Err(VaultDenied::no_access());
         }
@@ -117,8 +131,13 @@ impl RotateSink {
 impl FieldSink for RotateSink {
     async fn submit(self: Box<Self>, value: WireSecret<Vec<u8>>) -> Result<WireId, VaultDenied> {
         let Parts {
-            core, access, id, ..
+            core,
+            access,
+            id,
+            guard,
+            ..
         } = self.0;
+        after_the_wait(&*guard)?;
         let id = id.ok_or_else(VaultDenied::no_access)?;
         core.submit(&access, id, bridge::secret_in(&value))
             .await

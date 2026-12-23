@@ -46,9 +46,8 @@ impl ServedAccess {
         }
     }
 
-    /// Before every call that releases or changes material: the peer must still be the process and the program that connected (an `exec` keeps the socket).
-    /// The answer is the one of a stranger. The list of the calls that skip the look is ONE place (`peer_watch::releases_nothing`); every call of the access
-    /// names its action here as its first line.
+    /// Before every call that releases or changes material the peer must still be the process and program that connected (an `exec` keeps the socket); the
+    /// answer is a stranger's. Only `peer_watch::releases_nothing` skips it; every call names its action here as its first line.
     fn looked(&self, action: VaultAction) -> Result<(), VaultDenied> {
         if !releases_nothing(action) && !self.shared.peer_guard.unchanged() {
             return Err(VaultDenied::no_access());
@@ -73,6 +72,7 @@ impl ServedAccess {
             id,
             new,
             target: None,
+            guard: self.shared.peer_guard.clone(),
         }
     }
 }
@@ -124,6 +124,7 @@ impl VaultAccess for ServedAccess {
             self.shared.clock.clone(),
             self.closed.clone(),
             self.shared.flaws,
+            self.shared.peer_guard.clone(),
         );
         Ok(WireLease::from_source(Box::new(source)))
     }

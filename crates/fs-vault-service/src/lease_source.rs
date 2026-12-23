@@ -14,6 +14,7 @@ use fs_vault::{Lease, VaultCore};
 
 use crate::bridge;
 use crate::flaw::{Flaws, ServeFlaw};
+use crate::peer_watch::{PeerGuard, after_the_wait};
 
 /// Pattern: Value Object - the moment a lease ends (milliseconds on the clock of the service).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +37,8 @@ pub struct OneUse {
     /// Set when the access that made this lease is dropped: its leases end with it.
     access_closed: Rc<Cell<bool>>,
     flaws: Flaws,
+    /// The look at the peer of the connection: the value leaves in a LATER call, so the peer must still be the one that leased it.
+    guard: Rc<dyn PeerGuard>,
 }
 
 impl OneUse {
@@ -48,6 +51,7 @@ impl OneUse {
         clock: Rc<dyn StampClock>,
         access_closed: Rc<Cell<bool>>,
         flaws: Flaws,
+        guard: Rc<dyn PeerGuard>,
     ) -> Self {
         Self {
             core,
@@ -56,6 +60,7 @@ impl OneUse {
             clock,
             access_closed,
             flaws,
+            guard,
         }
     }
 
@@ -73,6 +78,8 @@ impl LeaseSource for OneUse {
         if self.over() {
             return Err(VaultDenied::because(VaultReason::LeaseUsed));
         }
+        // An image that was replaced after the lease (an `exec` keeps the socket and the capability) gets nothing: the stranger's answer, the core is not asked.
+        after_the_wait(&*self.guard)?;
         let value = self
             .core
             .material(&self.lease)
