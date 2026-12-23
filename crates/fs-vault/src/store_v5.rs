@@ -283,14 +283,7 @@ impl EntryRepository for V5Entries {
         // WRAPPED KEY) is left in the log. The freed page in the main file is NOT overwritten: the engine has no `secure_delete` and its `VACUUM` is an
         // experimental switch of the store layer (see `store_erase.rs`).
         self.checkpoint().await?;
-        self.tx(vec![
-            ("DELETE FROM vault_value WHERE entry = ?", vec![i.clone()]),
-            (
-                "UPDATE vault_entry SET state = 'forgotten' WHERE id = ?",
-                vec![i],
-            ),
-        ])
-        .await?;
+        self.erase_rows(&i).await?;
         // The delete is committed: a failure here is its own word, not a failed Forget (advisor 3 K1).
         self.checkpoint()
             .await

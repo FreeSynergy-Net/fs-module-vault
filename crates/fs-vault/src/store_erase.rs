@@ -6,7 +6,8 @@
 //! (the wrapped key was still found in the main file). So the vault truncates the log (the older copies of the page live there) and names the rest: the
 //! freed cell in the main file keeps the old bytes (opening it needs the root identity; a compaction by copy is a card before V1).
 
-use fs_objects::v5::codec::get_int;
+use fs_objects::v5::codec::{get_int, text};
+use turso::Value as Cell;
 
 use crate::repository::RepoError;
 use crate::store_v5::{V5Entries, err};
@@ -16,7 +17,25 @@ pub(crate) const fn truncated(busy: i64) -> bool {
     busy == 0
 }
 
+/// The one word a tombstone carries in the kind and the label columns (they cannot be empty); it says nothing about the entry that was.
+pub const TOMBSTONE_WORD: &str = "forgotten";
+
 impl V5Entries {
+    /// The rows of a Forget in ONE transaction (K-19): the tombstone is the id and the state; no value, no door, no property stamp, no label, no kind
+    /// word and no rotation mark are left.
+    pub(crate) async fn erase_rows(&self, i: &Cell) -> Result<(), RepoError> {
+        self.tx(vec![
+            ("DELETE FROM vault_value WHERE entry = ?", vec![i.clone()]),
+            ("DELETE FROM vault_allowed WHERE entry = ?", vec![i.clone()]),
+            ("DELETE FROM vault_entry_props WHERE entry = ?", vec![i.clone()]),
+            (
+                "UPDATE vault_entry SET state = 'forgotten', kind = ?, label = ?, rotated = NULL, shown = 0 WHERE id = ?",
+                vec![text(TOMBSTONE_WORD), text(TOMBSTONE_WORD), i.clone()],
+            ),
+        ])
+        .await
+    }
+
     /// Write the log into the file and truncate it (`wal_checkpoint(TRUNCATE)`): the older copies of the pages are gone from it.
     ///
     /// # Errors
