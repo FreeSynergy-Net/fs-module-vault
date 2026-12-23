@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/fs-vault", "crates/fs-vault-envelope", "crates/fs-vault-keyring", "crates/fs-module-vault-read", "crates/fs-vault-pinentry", "crates/fs-vault-service", "crates/fs-vault-store-key"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.0.2"
 authors = ["FreeSynergy <support@freesynergy.net>"]
 repository = "https://github.com/FreeSynergy-Net/fs-module-vault"
 edition = "2024"

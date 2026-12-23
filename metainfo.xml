@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="addon">
+  <id>net.freesynergy.modules.Vault</id>
+  <extends>net.freesynergy.Starter</extends>
+  <name>Vault</name>
+  <summary>FreeSynergy module vault: a store for secrets (passwords, API keys, tokens); working version, only lightly tested, no border between programs of one OS user</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <url type="homepage">https://github.com/FreeSynergy-Net/fs-module-vault</url>
+  <custom>
+    <value key="fs:provides">vault@0.1.0</value>
+  </custom>
+  <releases>
+    <release version="0.0.2"/>
+  </releases>
+</component>

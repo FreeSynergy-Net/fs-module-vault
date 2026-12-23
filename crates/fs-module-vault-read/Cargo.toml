@@ -21,3 +21,5 @@ toml = "0.8"
 # `owner::fake::person`: a made-up person for the context of a test.
 fs-kernel-interfaces = { version = "0.8.6", registry = "freesynergy", features = ["fake"] }
 tokio = { version = "1", features = ["rt", "macros"] }
+# The installed copy `catalog/commands.json` is read by the test that keeps it equal to the declaration.
+serde_json = "1"

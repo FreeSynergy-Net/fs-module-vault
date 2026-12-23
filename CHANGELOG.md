@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Added (AI-written, Claude Sonnet 5.5, c4; the tag v0.0.1 release run failed at the package step: no catalog files): the module catalog for the packager: `catalog/commands.json` (one command `vault.<word>` for each action of the service, people-only for a person's work, module-seat-only for `lease`), `catalog/forms.json` (empty: the vault has no forms yet), `metainfo.xml`; the version is 0.0.2 (v0.0.1 is burnt, no moved tag). Row `tests/catalog_like_the_declaration.rs` keeps the file equal to the declaration. The local package dry-run (`fs-blueprint package module . --name vault --pkg-version 0.0.2 --binary <service>`) makes the RPM.
+
 - Changed (behaviour; AI-written, Claude Sonnet 5.5, c4; Opus review M4.1): the pinentry is started with a cleared environment: only the display, session bus, runtime dir and language variables pass, `PATH` is fixed to `/usr/bin:/bin`; `PINENTRY_BINARY`, `LD_PRELOAD`, `GTK_MODULES` and the rest never reach it.
 - Changed (behaviour; M3.1): the FIRST vault password is held to the new-password rule (`RuledAsk`, floor 8 characters in code); a shorter one makes no vault and writes no identity.
 - Fixed (words; M4.3): `lock` is documented as it is: every later call is refused `locked` until the service is started again; the process is not ended.

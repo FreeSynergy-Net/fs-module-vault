@@ -1,0 +1,176 @@
+{
+  "commands": [
+    {
+      "access": "write",
+      "activity": "Read",
+      "call": "FormSource.invoke",
+      "capability": "vault.lease",
+      "human_only": false,
+      "label": "vault.cmd.lease",
+      "object": "Entry",
+      "params": [],
+      "seat_only": true
+    },
+    {
+      "access": "write",
+      "activity": "Read",
+      "call": "FormSource.invoke",
+      "capability": "vault.show-once",
+      "human_only": true,
+      "label": "vault.cmd.show-once",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Create",
+      "call": "FormSource.invoke",
+      "capability": "vault.input",
+      "human_only": true,
+      "label": "vault.cmd.input",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Create",
+      "call": "FormSource.invoke",
+      "capability": "vault.generate",
+      "human_only": true,
+      "label": "vault.cmd.generate",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "capability": "vault.rotate",
+      "human_only": true,
+      "label": "vault.cmd.rotate",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "capability": "vault.confirm",
+      "human_only": true,
+      "label": "vault.cmd.confirm",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "capability": "vault.cancel-rotate",
+      "human_only": true,
+      "label": "vault.cmd.cancel-rotate",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "capability": "vault.disable",
+      "human_only": true,
+      "label": "vault.cmd.disable",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "capability": "vault.enable",
+      "human_only": true,
+      "label": "vault.cmd.enable",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Delete",
+      "call": "FormSource.invoke",
+      "capability": "vault.forget",
+      "human_only": true,
+      "label": "vault.cmd.forget",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Read",
+      "call": "FormSource.invoke",
+      "capability": "vault.meta",
+      "human_only": true,
+      "label": "vault.cmd.meta",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Read",
+      "call": "FormSource.invoke",
+      "capability": "vault.list",
+      "human_only": true,
+      "label": "vault.cmd.list",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "capability": "vault.allow",
+      "human_only": true,
+      "label": "vault.cmd.allow",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "capability": "vault.change-way",
+      "human_only": true,
+      "label": "vault.cmd.change-way",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    },
+    {
+      "access": "write",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "capability": "vault.claim-input",
+      "human_only": true,
+      "label": "vault.cmd.claim-input",
+      "object": "Entry",
+      "params": [],
+      "seat_only": false
+    }
+  ],
+  "contract": "vault",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "module": "vault",
+  "requires": [],
+  "scope": "own-contract",
+  "version": "0.0.2"
+}
