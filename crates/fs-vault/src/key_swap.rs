@@ -39,7 +39,8 @@ pub fn install_db(dir: &Path, new_db: &Path) -> Result<(), KeyFileError> {
             sibling(&dir.join(DB_FILE), sidecar),
             sibling(new_db, sidecar),
         ];
-        if both.iter().any(|p| p.exists()) {
+        // `symlink_metadata`, not `exists`: a dangling link answers false to `exists` and is still a sidecar (Advisor 1).
+        if both.iter().any(|p| fs::symlink_metadata(p).is_ok()) {
             return Err(KeyFileError::Sidecar);
         }
     }
@@ -68,6 +69,8 @@ pub fn finish(folder: &KeyFolder) -> Result<(), KeyFileError> {
     folder.promote_next()
 }
 
+/// The db and the key files live in ONE folder (the vault folder); `settle` removes the half-made new db from the folder of `folder`.
+///
 /// Read the state after a stop (or after a normal start) and make it consistent: `Ready` removes a stale `vault.key.next`, `FinishSwap` runs step 3,
 /// `Refused` changes NOTHING. `next` is read only when the key alone does not name the db (it may cost a second prompt of the way; it is the rare path).
 ///
@@ -89,7 +92,9 @@ pub fn settle(
         Verdict::Ready => {
             folder.remove(NEXT_FILE)?;
             // A stop in step 1 may also have left the half-made new db (W6-M3).
-            folder.remove(NEW_DB_FILE)?;
+            for leftover in [NEW_DB_FILE, "vault.db.new-wal", "vault.db.new-shm"] {
+                folder.remove(leftover)?;
+            }
         }
         Verdict::FinishSwap => folder.promote_next()?,
         Verdict::Refused => {}

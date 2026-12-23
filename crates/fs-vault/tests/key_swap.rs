@@ -39,6 +39,7 @@ fn read_db(dir: &std::path::Path) -> String {
 fn a_stop_after_step_one_keeps_the_old_pair_and_removes_the_stale_next() {
     let (dir, folder) = before();
     write_next(&folder, &text(5)).unwrap();
+    std::fs::write(dir.path().join("vault.db.new-wal"), "log").unwrap();
     // The db still says generation 4: the old key names it.
     let v = settle(&folder, &StoredBinding::of(b(1, 4)), b(1, 4), || {
         panic!("the key alone names the db: the next is not even read")
@@ -50,6 +51,7 @@ fn a_stop_after_step_one_keeps_the_old_pair_and_removes_the_stale_next() {
         !dir.path().join("vault.db.new").exists(),
         "the half-made new db is gone (W6-M3)"
     );
+    assert!(!dir.path().join("vault.db.new-wal").exists());
     assert_eq!(folder.read(KEY_FILE).unwrap(), Some(text(4)));
     assert_eq!(read_db(dir.path()), "old db");
 }
@@ -122,4 +124,14 @@ fn a_sidecar_of_either_db_stops_the_swap_and_nothing_moves() {
         assert_eq!(read_db(dir.path()), "old db");
         assert!(dir.path().join("vault.db.new").exists());
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_dangling_link_in_the_place_of_a_sidecar_stops_the_swap() {
+    let (dir, folder) = before();
+    write_next(&folder, &text(5)).unwrap();
+    std::os::unix::fs::symlink("/nonexistent/x", dir.path().join("vault.db-wal")).unwrap();
+    let r = install_db(dir.path(), &dir.path().join("vault.db.new"));
+    assert_eq!(r, Err(fs_vault::key_file::KeyFileError::Sidecar));
 }
