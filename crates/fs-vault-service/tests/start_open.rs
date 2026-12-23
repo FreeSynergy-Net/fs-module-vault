@@ -4,8 +4,7 @@
 //! Pattern: Mutation test - the rows run against `open_connections`, and the file system says whether anything was made.
 
 use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference};
-use fs_vault::KeyAccount;
-use fs_vault::testing::{MemoryKeySource, TestUnsealer};
+use fs_vault::testing::TestUnsealer;
 use fs_vault_envelope::NoPerson;
 use fs_vault_service::{Composition, Facts, FactsLook, VaultFile, open_connections};
 use std::rc::Rc;
@@ -18,10 +17,6 @@ fn me() -> PersonRef {
     }
 }
 
-fn account() -> KeyAccount {
-    KeyAccount::of("urn:uuid:0190aaaa-0000-7000-8000-000000000001")
-}
-
 #[tokio::test(flavor = "current_thread")]
 async fn a_chosen_place_without_a_file_is_refused_and_nothing_is_made() {
     let dir = tempfile::tempdir().unwrap();
@@ -30,8 +25,6 @@ async fn a_chosen_place_without_a_file_is_refused_and_nothing_is_made() {
     let refused = open_connections(
         &file,
         me(),
-        &account(),
-        &MemoryKeySource::new(),
         &TestUnsealer,
         &NoPerson,
         Composition {
@@ -52,12 +45,9 @@ async fn a_chosen_place_without_a_file_is_refused_and_nothing_is_made() {
 async fn the_default_place_makes_a_new_vault_and_a_chosen_place_opens_it_again() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
-    let keys = MemoryKeySource::new();
     let first = open_connections(
         &VaultFile::standard(&path),
         me(),
-        &account(),
-        &keys,
         &TestUnsealer,
         &NoPerson,
         Composition {
@@ -72,8 +62,6 @@ async fn the_default_place_makes_a_new_vault_and_a_chosen_place_opens_it_again()
     let again = open_connections(
         &VaultFile::chosen(&path),
         me(),
-        &account(),
-        &keys,
         &TestUnsealer,
         &NoPerson,
         Composition {
@@ -94,7 +82,6 @@ async fn an_unanswered_unseal_prompt_leaves_the_vault_locked_and_the_next_start_
 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
-    let keys = MemoryKeySource::new();
     let way = PassphraseUnsealer::new(WorkFactor::floor());
     let composed = || Composition {
         management: None,
@@ -103,8 +90,6 @@ async fn an_unanswered_unseal_prompt_leaves_the_vault_locked_and_the_next_start_
     let made = open_connections(
         &VaultFile::standard(&path),
         me(),
-        &account(),
-        &keys,
         &way,
         &ScriptedAsk::new("right-password-1"),
         composed(),
@@ -115,16 +100,8 @@ async fn an_unanswered_unseal_prompt_leaves_the_vault_locked_and_the_next_start_
     let before = std::fs::read(&path).unwrap();
 
     // The prompt gets no answer (a timeout, a cancel): refused with a word, the file is untouched.
-    let refused = open_connections(
-        &VaultFile::chosen(&path),
-        me(),
-        &account(),
-        &keys,
-        &way,
-        &NoPerson,
-        composed(),
-    )
-    .await;
+    let refused =
+        open_connections(&VaultFile::chosen(&path), me(), &way, &NoPerson, composed()).await;
     let error = refused
         .err()
         .expect("an unanswered prompt does not open the vault");
@@ -150,8 +127,6 @@ async fn an_unanswered_unseal_prompt_leaves_the_vault_locked_and_the_next_start_
     let wrong = open_connections(
         &VaultFile::chosen(&path),
         me(),
-        &account(),
-        &keys,
         &way,
         &ScriptedAsk::new("wrong-password-1"),
         composed(),
@@ -161,8 +136,6 @@ async fn an_unanswered_unseal_prompt_leaves_the_vault_locked_and_the_next_start_
     let again = open_connections(
         &VaultFile::chosen(&path),
         me(),
-        &account(),
-        &keys,
         &way,
         &ScriptedAsk::new("right-password-1"),
         composed(),

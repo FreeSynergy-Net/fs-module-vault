@@ -122,7 +122,6 @@ pub fn serve() -> Result<(), NotStarted> {
         let unsealer = ways
             .active(&profile)
             .map_err(|_| std::io::Error::other("no-unseal-way"))?;
-        let source = OsKeyring::new().map_err(|_| std::io::Error::other("no-key-store"))?;
         // The FIRST password is held to the same rule as a changed one (review M3.1).
         let first = RuledAsk::new(&ask, standard_rule());
         let management = management(&profile, unsealer, &ask);
@@ -130,8 +129,6 @@ pub fn serve() -> Result<(), NotStarted> {
         open_connections(
             &file,
             me,
-            &account,
-            &source,
             unsealer,
             &first,
             Composition {

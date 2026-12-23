@@ -48,7 +48,10 @@ async fn the_new_password_prompt_and_a_consent_prompt_never_stand_open_together(
         words: Arc::new(crate::prompt_texts::parse_words(crate::prompt_texts::SHIPPED).unwrap()),
         limits: ConsentLimits::standard(),
     };
-    let prepared = kit.prepare(&opened).await.unwrap_or_else(|e| panic!("{e}"));
+    let prepared = kit
+        .prepare(&opened, &dir.path().join("vault.db"))
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
     let gate = Arc::clone(&prepared.gate);
     let way = Arc::clone(&prepared.way);
     let change = way.change(&|| true);

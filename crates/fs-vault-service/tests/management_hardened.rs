@@ -6,8 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference};
-use fs_vault::KeyAccount;
-use fs_vault::testing::{MemoryKeySource, TestUnsealer};
+use fs_vault::testing::TestUnsealer;
 use fs_vault_envelope::NoPerson;
 use fs_vault_keyring::kit::ScriptedAsk;
 use fs_vault_keyring::{PassphraseUnsealer, WorkFactor};
@@ -33,23 +32,16 @@ fn kit() -> ManagementKit {
     }
 }
 
-fn account() -> KeyAccount {
-    KeyAccount::of("urn:uuid:0190aaaa-0000-7000-8000-000000000001")
-}
-
 #[tokio::test(flavor = "current_thread")]
 async fn management_exists_over_a_way_that_proves_knowledge_and_not_over_one_that_proves_nothing() {
     harden_process().unwrap();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
-    let keys = MemoryKeySource::new();
     let way = PassphraseUnsealer::new(WorkFactor::floor());
     let ask = ScriptedAsk::new("right-pass");
     let made = open_connections(
         &VaultFile::standard(&path),
         me(),
-        &account(),
-        &keys,
         &way,
         &ask,
         Composition {
@@ -80,13 +72,10 @@ async fn management_exists_over_a_way_that_proves_knowledge_and_not_over_one_tha
     // A way that proves nothing (the OS keyring) gets no management, and no kit means none.
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
-    let keys = MemoryKeySource::new();
     let way = TestUnsealer;
     let made = open_connections(
         &VaultFile::standard(&path),
         me(),
-        &account(),
-        &keys,
         &way,
         &NoPerson,
         Composition {
@@ -104,8 +93,6 @@ async fn management_exists_over_a_way_that_proves_knowledge_and_not_over_one_tha
     let none = open_connections(
         &VaultFile::chosen(&path),
         me(),
-        &account(),
-        &keys,
         &way,
         &NoPerson,
         Composition {

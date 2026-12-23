@@ -49,6 +49,15 @@ pub async fn open_record(
         .parent()
         .ok_or_else(|| OpenError::Io("no folder".into()))?;
     let folder = KeyFolder::new(dir);
+    // A chosen place that holds nothing of a vault is refused BEFORE the lock: no lock file, nothing is made there.
+    if create == Create::Never {
+        let nothing = [path.to_path_buf(), dir.join(KEY_FILE), dir.join(NEW_FILE)]
+            .iter()
+            .all(|p| !p.try_exists().unwrap_or(true));
+        if nothing {
+            return Err(OpenError::Missing);
+        }
+    }
     let lock = StartLock::acquire(path, wait).await?;
     let io = |e: std::io::Error| OpenError::Io(e.to_string());
     let db_there = path.try_exists().map_err(io)?;

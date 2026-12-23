@@ -106,14 +106,14 @@ impl Ask for GatedAsk {
 /// Pattern: Decorator - a `WayChanger` that frees the prompt place of its ask when the change ends or runs out of time, so a prompt that
 /// ignores its own timeout cannot hold the place (the consent prompt has the same by its grace timer).
 pub struct GatedChange {
-    inner: Arc<fs_vault::PasswordChange>,
+    inner: Arc<dyn fs_vault::WayChanger>,
     ask: Arc<GatedAsk>,
 }
 
 impl GatedChange {
     /// `inner` changes the way, asking through `ask`.
     #[must_use]
-    pub(crate) fn new(inner: Arc<fs_vault::PasswordChange>, ask: Arc<GatedAsk>) -> Self {
+    pub(crate) fn new(inner: Arc<dyn fs_vault::WayChanger>, ask: Arc<GatedAsk>) -> Self {
         Self { inner, ask }
     }
 }
@@ -122,6 +122,15 @@ impl GatedChange {
 impl fs_vault::WayChanger for GatedChange {
     async fn change(&self, open: &dyn Fn() -> bool) -> Result<(), fs_vault::ChangeRefusal> {
         let done = self.inner.change(open).await;
+        self.ask.free();
+        done
+    }
+
+    async fn change_locking(
+        &self,
+        core: &dyn fs_vault::CoreSwitch,
+    ) -> Result<(), fs_vault::ChangeRefusal> {
+        let done = self.inner.change_locking(core).await;
         self.ask.free();
         done
     }

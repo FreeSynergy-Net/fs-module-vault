@@ -34,6 +34,8 @@ pub struct VaultCore {
     pub(crate) me: PersonRef,
     pub(crate) clock: Clock,
     pub(crate) locked: Cell<bool>,
+    /// Set when a password change locked this core out for good (the service ends its process after the answer).
+    pub(crate) locked_out: Cell<bool>,
     /// One action at a time: check, audit and act of an action are one unit across every `await`.
     serial: tokio::sync::Mutex<()>,
     /// The start lock of the vault file: held as long as this core lives (one core per file).
@@ -107,6 +109,7 @@ impl VaultCore {
             me,
             clock,
             locked: Cell::new(false),
+            locked_out: Cell::new(false),
             serial: tokio::sync::Mutex::new(()),
             _start_lock: start_lock,
             way: None,
@@ -122,6 +125,12 @@ impl VaultCore {
     pub fn with_way_changer(mut self, way: std::sync::Arc<dyn crate::WayChanger>) -> Self {
         self.way = Some(way);
         self
+    }
+
+    /// Whether a password change locked this core out for good: the process must end after the answer (the old file is replaced).
+    #[must_use]
+    pub fn is_locked_out(&self) -> bool {
+        self.locked_out.get()
     }
 
     /// Take the turn. Every public action holds it from the first read to the last write: a `forget` or `disable` that
@@ -284,6 +293,7 @@ impl crate::rotation_way::CoreSwitch for InTurn<'_> {
 
     fn lock_out(&self) -> crate::rotation_way::LockOutProof {
         self.0.locked.set(true);
+        self.0.locked_out.set(true);
         crate::rotation_way::LockOutProof::raised()
     }
 }

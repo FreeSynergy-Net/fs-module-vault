@@ -12,6 +12,7 @@ mod change_way;
 mod claim;
 pub mod consent;
 pub mod consent_limits;
+pub mod end;
 pub mod entry_kinds;
 pub mod errors;
 pub mod facts;

@@ -16,10 +16,11 @@ use std::sync::Arc;
 use fs_kernel_interfaces::vault::SystemClock;
 use fs_kernel_types::PersonRef;
 use fs_objects::v5::Clock;
+use fs_vault::open_record::open_record;
 use fs_vault::start_lock::DEFAULT_WAIT;
 use fs_vault::{
-    ChallengeWords, ChangeRefusal, Create, KeyAccount, NoPasswordProof, OpenError, Opened,
-    PassphraseProof, RootKeySource, VaultCore, WayChanger, open_within,
+    ChallengeWords, ChangeRefusal, Create, NoPasswordProof, OpenError, Opened, PassphraseProof,
+    VaultCore, WayChanger,
 };
 use fs_vault_envelope::{Ask, Unsealer};
 
@@ -100,21 +101,32 @@ pub struct ManagementKit {
 impl ManagementKit {
     /// The password proof for the opened file (the stored sealed identity is read now; the store never leaves `Opened`), or the stable
     /// reason there is none.
-    async fn prepare(self, opened: &Opened) -> Result<Prepared, &'static str> {
+    async fn prepare(self, opened: &Opened, path: &Path) -> Result<Prepared, &'static str> {
         // ONE prompt place for the whole of management: the new-password prompt and the consent prompt never stand open together (M1).
         let gate = Arc::new(OpenPrompt::default());
         let gated = Arc::new(GatedAsk::new(Arc::clone(&self.ask), Arc::clone(&gate)));
-        let way = opened
-            .password_change(
-                Arc::clone(&self.unsealer),
-                Arc::clone(&gated) as Arc<dyn Ask>,
-                crate::new_password::standard_rule(),
-                self.limits.wait().saturating_add(self.limits.grace()),
-            )
-            .map(|way| {
-                Arc::new(GatedChange::new(Arc::new(way), Arc::clone(&gated))) as Arc<dyn WayChanger>
-            })
-            .map_err(ChangeRefusal::code)?;
+        let limit = self.limits.wait().saturating_add(self.limits.grace());
+        let rule = crate::new_password::standard_rule();
+        let asked = Arc::clone(&gated) as Arc<dyn Ask>;
+        // A record vault changes its password by the ROTATION (it locks the core out and ends the process); an old-path file by the old change.
+        let inner: Arc<dyn WayChanger> = match opened.rotation_source() {
+            Some(src) => Arc::new(fs_vault::rotation_way::RotationWay::new(
+                src,
+                path.to_path_buf(),
+                (Arc::clone(&self.unsealer), Arc::clone(&self.unsealer)),
+                asked,
+                rule,
+                limit,
+            )),
+            None => Arc::new(
+                opened
+                    .password_change(Arc::clone(&self.unsealer), asked, rule, limit)
+                    .map_err(ChangeRefusal::code)?,
+            ),
+        };
+        // The core takes `Arc<dyn WayChanger>` (a local, non-`Send` trait object): the service runs on one thread.
+        #[allow(clippy::arc_with_non_send_sync)]
+        let way = Arc::new(GatedChange::new(inner, Arc::clone(&gated))) as Arc<dyn WayChanger>;
         let proof = opened
             .password_proof(self.unsealer, self.ask, self.words)
             .await
@@ -163,8 +175,6 @@ impl Prepared {
 pub async fn open_connections(
     file: &VaultFile,
     person: PersonRef,
-    account: &KeyAccount,
-    source: &dyn RootKeySource,
     unsealer: &dyn Unsealer,
     ask: &dyn Ask,
     composed: Composition,
@@ -179,26 +189,17 @@ pub async fn open_connections(
         Create::Never
     };
     let now = Clock::system().now();
-    let opened = open_within(
-        file.path(),
-        account,
-        source,
-        unsealer,
-        ask,
-        now,
-        create,
-        DEFAULT_WAIT,
-    )
-    .await
-    .map_err(|e| match e {
-        // A missing file at a chosen place: no vault is made there (decided inside the open, under the start lock).
-        OpenError::Missing => io::Error::new(io::ErrorKind::NotFound, e.code()),
-        other => io::Error::other(other.code()),
-    })?;
+    let opened = open_record(file.path(), unsealer, ask, now, create, DEFAULT_WAIT)
+        .await
+        .map_err(|e| match e {
+            // A missing file at a chosen place: no vault is made there (decided inside the open, under the start lock).
+            OpenError::Missing => io::Error::new(io::ErrorKind::NotFound, e.code()),
+            other => io::Error::other(other.code()),
+        })?;
     // The proof is made from the opened file BEFORE the core takes it over (the store never leaves `Opened`).
     let prepared = match management {
         None => Err("no-management-kit"),
-        Some(kit) => kit.prepare(&opened).await,
+        Some(kit) => kit.prepare(&opened, file.path()).await,
     };
     // What a new entry of a kind is stamped with: the shipped data, held to the floors in code.
     let core = VaultCore::open(opened, person.clone(), Clock::system())
