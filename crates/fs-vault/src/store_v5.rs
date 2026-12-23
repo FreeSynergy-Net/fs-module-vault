@@ -291,6 +291,9 @@ impl EntryRepository for V5Entries {
             ),
         ])
         .await?;
-        self.checkpoint().await
+        // The delete is committed: a failure here is its own word, not a failed Forget (advisor 3 K1).
+        self.checkpoint()
+            .await
+            .map_err(|_| RepoError::ForgottenLogOpen)
     }
 }

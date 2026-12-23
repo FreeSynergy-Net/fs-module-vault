@@ -62,6 +62,10 @@ impl V5Entries {
             self.tx(statements).await?;
             migrated += 1;
         }
+        // The old root-sealed ciphertext of the migrated values lives in the log until it is truncated (advisor 3 K2, advisor 4 K3).
+        if migrated > 0 {
+            self.checkpoint().await?;
+        }
         Ok(migrated)
     }
 }

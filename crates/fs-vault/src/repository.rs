@@ -21,6 +21,9 @@ pub enum RepoError {
     Mismatch,
     /// The write counter of the entry is at the end of its range.
     VersionEnd,
+    /// The value is forgotten (the delete is committed), but the write-ahead log could not be truncated afterwards: a retry of the Forget is not
+    /// needed, only of the truncation (K-09 R2, advisor 3 K1).
+    ForgottenLogOpen,
 }
 
 impl std::fmt::Display for RepoError {
@@ -30,6 +33,7 @@ impl std::fmt::Display for RepoError {
             Self::Store(m) => write!(f, "vault file: {m}"),
             Self::Mismatch => f.write_str("mismatch"),
             Self::VersionEnd => f.write_str("entry version exhausted"),
+            Self::ForgottenLogOpen => f.write_str("forgotten, log not truncated"),
         }
     }
 }
