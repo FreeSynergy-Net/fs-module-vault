@@ -202,3 +202,34 @@ async fn a_pending_next_record_refuses_the_open_and_a_half_made_new_db_is_remove
     assert!(matches!(r, Err(OpenError::KeyFile(KeyFileError::Binding))));
     assert!(dir.path().join("vault.key.next").exists());
 }
+
+#[tokio::test]
+async fn a_create_cut_before_the_db_rename_is_cleaned_and_made_again() {
+    let dir = tempfile::tempdir().unwrap();
+    // The state after step 1 and 2 of `make`: the new record and a half-made temp db, no `vault.db`, no `vault.key`.
+    std::fs::write(dir.path().join(NEW_FILE), "leftover").unwrap();
+    std::fs::write(dir.path().join("vault.db.new"), "half").unwrap();
+    std::fs::write(dir.path().join("vault.db.new-wal"), "half").unwrap();
+    let opened = open(dir.path(), &TestUnsealer, Create::May).await.unwrap();
+    drop(opened);
+    assert!(dir.path().join(KEY_FILE).exists());
+    assert!(!dir.path().join(NEW_FILE).exists());
+    assert!(!dir.path().join("vault.db.new").exists());
+    open(dir.path(), &TestUnsealer, Create::Never)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_create_cut_after_the_db_rename_is_finished_by_the_next_open() {
+    let dir = tempfile::tempdir().unwrap();
+    drop(open(dir.path(), &TestUnsealer, Create::May).await.unwrap());
+    // The state after step 3 of `make`: the db is in place, the record still has its new name.
+    std::fs::rename(dir.path().join(KEY_FILE), dir.path().join(NEW_FILE)).unwrap();
+    let counting = Counting::default();
+    let opened = open(dir.path(), &counting, Create::Never).await.unwrap();
+    drop(opened);
+    assert!(dir.path().join(KEY_FILE).exists());
+    assert!(!dir.path().join(NEW_FILE).exists());
+    assert_eq!(counting.0.load(Ordering::SeqCst), 1);
+}

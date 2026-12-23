@@ -35,13 +35,19 @@ pub fn install_db(dir: &Path, new_db: &Path) -> Result<(), KeyFileError> {
     // The store uses a write-ahead log: a `-wal` or `-shm` of the OLD db next to the new file would be applied to it (W6-M1). Both stores are closed
     // and truncated by the caller first; a sidecar that is still there stops the swap.
     for sidecar in SIDECARS {
-        let both = [
+        for p in [
             sibling(&dir.join(DB_FILE), sidecar),
             sibling(new_db, sidecar),
-        ];
-        // `symlink_metadata`, not `exists`: a dangling link answers false to `exists` and is still a sidecar (Advisor 1).
-        if both.iter().any(|p| fs::symlink_metadata(p).is_ok()) {
-            return Err(KeyFileError::Sidecar);
+        ] {
+            // `symlink_metadata`, not `exists`: a dangling link answers false to `exists` and is still a sidecar (Advisor 1). An EMPTY plain file is the
+            // closed, truncated log the engine leaves behind: it holds no frame and is removed; anything else stops the swap.
+            match fs::symlink_metadata(&p) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Ok(m) if m.is_file() && m.len() == 0 => {
+                    fs::remove_file(&p).map_err(|_| KeyFileError::Io)?;
+                }
+                _ => return Err(KeyFileError::Sidecar),
+            }
         }
     }
     fs::rename(new_db, dir.join(DB_FILE)).map_err(|_| KeyFileError::Io)?;

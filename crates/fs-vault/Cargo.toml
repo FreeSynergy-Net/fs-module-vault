@@ -35,6 +35,10 @@ sha2 = "0.11"
 # The Unicode general category of a character (format characters hide or reorder text in a prompt).
 unicode-general-category = "1"
 
+[target.'cfg(unix)'.dependencies]
+# `vault.key` is opened with O_NOFOLLOW|O_NONBLOCK and judged by fstat of the open handle; the owner is geteuid (no /proc). Already in the graph (fs-rpc).
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+
 [dev-dependencies]
 fs-vault = { path = ".", features = ["testing"] }
 tokio = { version = "1", features = ["full"] }

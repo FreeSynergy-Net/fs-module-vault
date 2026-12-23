@@ -112,3 +112,18 @@ fn promote_next_replaces_the_record_and_clean_removes_only_temp_files() {
     assert_eq!(folder.read(KEY_FILE).unwrap(), Some(text(2)));
     assert_eq!(folder.read(NEXT_FILE), Ok(None));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_fifo_in_its_place_is_untrusted_and_does_not_block() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = KeyFolder::new(dir.path());
+    let made = std::process::Command::new("mkfifo")
+        .arg(dir.path().join(KEY_FILE))
+        .status()
+        .is_ok_and(|s| s.success());
+    if !made {
+        return; // no mkfifo on this machine: the row cannot run here
+    }
+    assert_eq!(folder.read(KEY_FILE), Err(KeyFileError::Untrusted));
+}

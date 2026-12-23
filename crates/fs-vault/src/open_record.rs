@@ -18,8 +18,8 @@ use fs_vault_envelope::{Ask, DbBinding, KeyFileText, KeyRecord, UnsealRefusal, U
 
 use crate::create::Create;
 use crate::db_binding::{self, Verdict, judge};
-use crate::key_file::{KEY_FILE, KeyFileError, KeyFolder, NEW_FILE, NEXT_FILE};
-use crate::key_swap::NEW_DB_FILE;
+use crate::key_file::{KEY_FILE, KeyFileError, KeyFolder, NEW_FILE, NEXT_FILE, create_private};
+use crate::key_swap::{NEW_DB_FILE, install_db};
 use crate::open::{OpenError, Opened, open_failed};
 use crate::root_key::{RootKey, VaultFileKey};
 use crate::seal::ValueSeal;
@@ -52,13 +52,14 @@ pub async fn open_record(
     let lock = StartLock::acquire(path, wait).await?;
     let io = |e: std::io::Error| OpenError::Io(e.to_string());
     let db_there = path.try_exists().map_err(io)?;
-    let _ = folder.clean_temps();
+    folder.clean_temps().map_err(key_file)?;
     let key = folder.read(KEY_FILE).map_err(key_file)?;
     match (key, db_there) {
         (Some(_), false) => Err(OpenError::KeyFileOrphan),
         (None, false) => {
             // Only a leftover `vault.key.new` without a db may be cleaned (O1).
             folder.remove(NEW_FILE).map_err(key_file)?;
+            remove_half_made_db(&folder)?;
             if create == Create::Never {
                 return Err(OpenError::Missing);
             }
@@ -153,6 +154,17 @@ async fn open_store(
     let record = seal
         .open_record(text)
         .map_err(|_| OpenError::Unseal(UnsealRefusal::Refused))?;
+    open_db(path, &record, seal, now).await
+}
+
+/// The db at `path` opened with the file key of `record`, the binding judged BEFORE any vault row is read (W3-M1: no row is refused, never read as
+/// "no check").
+async fn open_db(
+    path: &Path,
+    record: &KeyRecord,
+    seal: ValueSeal,
+    now: i64,
+) -> Result<Parts, OpenError> {
     let key = RootKey::from_bytes(record.file_key().expose_secret().clone())
         .map_err(|_| OpenError::Unseal(UnsealRefusal::Refused))?;
     let name = path
@@ -165,7 +177,6 @@ async fn open_store(
         .register_domain(&DOMAIN, now)
         .await
         .map_err(|e| OpenError::Store(e.to_string()))?;
-    // BEFORE any vault row is read: the db must name this record (W3-M1: no row is refused, never read as "no check").
     let stored = db_binding::read(&store)
         .await
         .map_err(|_| OpenError::KeyFile(KeyFileError::Binding))?
@@ -179,7 +190,17 @@ async fn open_store(
     })
 }
 
-/// Make a new vault (O1): the record first as `vault.key.new`, then the db with its binding row, then the rename.
+/// The temp db of a create that was cut before its rename (and its log files): never part of any state.
+fn remove_half_made_db(folder: &KeyFolder) -> Result<(), OpenError> {
+    for leftover in [NEW_DB_FILE, "vault.db.new-wal", "vault.db.new-shm"] {
+        folder.remove(leftover).map_err(key_file)?;
+    }
+    Ok(())
+}
+
+/// Make a new vault (O1): the record as `vault.key.new`, the db under a TEMP name with its binding row (flushed, closed), the db renamed to `vault.db`,
+/// and only then `vault.key.new` renamed to `vault.key`. A stop between any two steps leaves a state the open reads: before the db rename the temp db and
+/// `vault.key.new` are cleaned together; after it `vault.key.new` beside the db finishes the create.
 async fn make(
     path: &Path,
     folder: &KeyFolder,
@@ -206,25 +227,32 @@ async fn make(
             .map_err(|_| OpenError::Store("record".into()))?,
     };
     folder.write(NEW_FILE, &text).map_err(key_file)?;
-    std::fs::File::create(path).map_err(|e| OpenError::Io(e.to_string()))?;
-    let name = path
+    let dir = path
+        .parent()
+        .ok_or_else(|| OpenError::Io("no folder".into()))?;
+    let temp = dir.join(NEW_DB_FILE);
+    // create-new, 0600: a leftover or a planted file of that name is never taken over.
+    create_private(&temp).map_err(|e| OpenError::Io(e.to_string()))?;
+    let name = temp
         .to_str()
         .ok_or_else(|| OpenError::Store("path is not text".into()))?;
-    let store = Store::open_encrypted(name, now, &VaultFileKey::new(file_key), "vault")
-        .await
-        .map_err(|e| open_failed(&e))?;
-    store
-        .register_domain(&DOMAIN, now)
-        .await
-        .map_err(|e| OpenError::Store(e.to_string()))?;
-    db_binding::write(&store, binding)
-        .await
-        .map_err(|_| OpenError::KeyFile(KeyFileError::Binding))?;
-    let parts = Parts {
-        store: Arc::new(store),
-        seal: Arc::new(seal),
-    };
-    let opened = parts.finish(lock).await?;
+    {
+        let store = Store::open_encrypted(name, now, &VaultFileKey::new(file_key), "vault")
+            .await
+            .map_err(|e| open_failed(&e))?;
+        store
+            .register_domain(&DOMAIN, now)
+            .await
+            .map_err(|e| OpenError::Store(e.to_string()))?;
+        db_binding::write(&store, binding)
+            .await
+            .map_err(|_| OpenError::KeyFile(KeyFileError::Binding))?;
+        let entries = V5Entries::new(Arc::new(store), Arc::new(ValueSeal::generate()));
+        if !entries.settle_log().await {
+            return Err(OpenError::Store("log not truncated".into()));
+        }
+    }
+    install_db(dir, &temp).map_err(key_file)?;
     folder.rename(NEW_FILE, KEY_FILE).map_err(key_file)?;
-    Ok(opened)
+    open_db(path, &record, seal, now).await?.finish(lock).await
 }

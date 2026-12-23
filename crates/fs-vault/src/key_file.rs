@@ -69,19 +69,20 @@ impl KeyFolder {
     /// [`KeyFileError::Untrusted`] before any byte is read; [`KeyFileError::Shape`]; [`KeyFileError::Io`].
     pub fn read(&self, name: &str) -> Result<Option<KeyFileText>, KeyFileError> {
         let path = self.0.join(name);
-        let meta = match fs::symlink_metadata(&path) {
-            Ok(m) => m,
+        // The checks are made on the OPEN handle (fstat), never on the path: a link or a FIFO swapped in between cannot be followed (W2-M1).
+        let file = match open_no_follow(&path) {
+            Ok(f) => f,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) if is_link_refusal(&e) => return Err(KeyFileError::Untrusted),
             Err(_) => return Err(KeyFileError::Io),
         };
+        let meta = file.metadata().map_err(|_| KeyFileError::Io)?;
         if !meta.is_file() || meta.len() > FILE_MAX as u64 || !trusted(&meta) {
             return Err(KeyFileError::Untrusted);
         }
         // Bounded again at the read itself: a file that grew after the look is cut at the limit and then refused by the parser (Advisor 4 card).
         let mut text = String::new();
-        fs::File::open(&path)
-            .map_err(|_| KeyFileError::Io)?
-            .take(FILE_MAX as u64 + 1)
+        file.take(FILE_MAX as u64 + 1)
             .read_to_string(&mut text)
             .map_err(|_| KeyFileError::Io)?;
         KeyFileText::parse(&text)
@@ -186,7 +187,7 @@ fn random_suffix() -> Result<String, KeyFileError> {
 }
 
 #[cfg(unix)]
-fn create_private(path: &Path) -> std::io::Result<fs::File> {
+pub(crate) fn create_private(path: &Path) -> std::io::Result<fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
     fs::OpenOptions::new()
         .write(true)
@@ -196,20 +197,46 @@ fn create_private(path: &Path) -> std::io::Result<fs::File> {
 }
 
 #[cfg(not(unix))]
-fn create_private(path: &Path) -> std::io::Result<fs::File> {
+pub(crate) fn create_private(path: &Path) -> std::io::Result<fs::File> {
     fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(path)
 }
 
-/// Mode 0600-like (no group or other bits) and owned by the user this process runs as; the user is read from `/proc/self`, and a user that cannot
-/// be told is untrusted (fail closed).
+/// Open for reading without following a link and without blocking on a FIFO (the type is judged after the open, on the handle).
+#[cfg(unix)]
+fn open_no_follow(path: &Path) -> std::io::Result<fs::File> {
+    use rustix::fs::OFlags;
+    use std::os::unix::fs::OpenOptionsExt;
+    fs::OpenOptions::new()
+        .read(true)
+        .custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits().cast_signed())
+        .open(path)
+}
+
+/// A link in the place of the file is refused by the open itself (`ELOOP`).
+#[cfg(unix)]
+fn is_link_refusal(e: &std::io::Error) -> bool {
+    e.raw_os_error() == Some(rustix::io::Errno::LOOP.raw_os_error())
+}
+
+/// Mode 0600-like (no group or other bits) and owned by the user this process runs as (`geteuid`; no `/proc`, so it works on every Unix).
 #[cfg(unix)]
 fn trusted(meta: &fs::Metadata) -> bool {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
-    let mine = fs::metadata("/proc/self").map(|m| m.uid());
-    meta.permissions().mode().trailing_zeros() >= 6 && mine.is_ok_and(|uid| uid == meta.uid())
+    meta.permissions().mode().trailing_zeros() >= 6
+        && meta.uid() == rustix::process::geteuid().as_raw()
+}
+
+#[cfg(not(unix))]
+fn open_no_follow(path: &Path) -> std::io::Result<fs::File> {
+    fs::File::open(path)
+}
+
+#[cfg(not(unix))]
+fn is_link_refusal(_e: &std::io::Error) -> bool {
+    false
 }
 
 #[cfg(not(unix))]
