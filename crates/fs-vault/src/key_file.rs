@@ -134,6 +134,8 @@ impl KeyFolder {
         Ok(removed)
     }
 
+    // On a system without a folder flush the answer is always Ok and `self` is unused: the same signature as the unix branch.
+    #[cfg_attr(not(unix), allow(clippy::unused_self, clippy::unnecessary_wraps))]
     fn sync_folder(&self) -> std::io::Result<()> {
         #[cfg(unix)]
         {
