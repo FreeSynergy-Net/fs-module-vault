@@ -25,7 +25,9 @@ fn kept(name: &str) -> bool {
 }
 
 /// What the prompt gets from `source` (normally the process environment): the allowed names, then the fixed `PATH`.
-pub(crate) fn allowed(source: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<(OsString, OsString)> {
+pub(crate) fn allowed(
+    source: impl IntoIterator<Item = (OsString, OsString)>,
+) -> Vec<(OsString, OsString)> {
     let mut out: Vec<(OsString, OsString)> = source
         .into_iter()
         .filter(|(name, _)| name.to_str().is_some_and(kept))
@@ -65,12 +67,18 @@ mod tests {
         assert_eq!(got.last().expect("path").1, "/usr/bin:/bin");
     }
 
+    // `/usr/bin/env` exists on Unix only; the allow-list row above runs everywhere.
+    #[cfg(unix)]
     #[test]
     fn a_started_program_sees_nothing_else() {
         let mut command = Command::new("/usr/bin/env");
         apply(
             &mut command,
-            [pair("PINENTRY_BINARY", "x"), pair("LD_PRELOAD", "y"), pair("LANG", "C")],
+            [
+                pair("PINENTRY_BINARY", "x"),
+                pair("LD_PRELOAD", "y"),
+                pair("LANG", "C"),
+            ],
         );
         let out = command.output().expect("env runs");
         let text = String::from_utf8_lossy(&out.stdout);

@@ -56,8 +56,8 @@ pub use proof::{
 pub use refusal::Refusal;
 pub use repository::EntryRepository;
 pub use root_key::{KeyAccount, RootKey, RootKeySource, SourceError, VaultFileKey};
+pub use ruled_ask::RuledAsk;
 pub use seal::ValueSeal;
 pub use start_lock::StartLock;
 pub use state::{EntryState, Step};
-pub use ruled_ask::RuledAsk;
 pub use way_change::{ChangeRefusal, MIN_CHARS_FLOOR, NewPasswordRule, PasswordChange, WayChanger};

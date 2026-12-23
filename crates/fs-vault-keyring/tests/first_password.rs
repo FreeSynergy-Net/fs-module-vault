@@ -28,7 +28,11 @@ async fn a_short_first_password_makes_no_vault() {
     // Nothing sealed: a second try with a long password makes the vault (so no identity was left behind).
     let good = ScriptedAsk::new("a long enough first password");
     let ruled = RuledAsk::new(&good, NewPasswordRule::at_least(12));
-    assert!(open_or_init(&path, &account(), &source, &unsealer(), &ruled, 2).await.is_ok());
+    assert!(
+        open_or_init(&path, &account(), &source, &unsealer(), &ruled, 2)
+            .await
+            .is_ok()
+    );
 }
 
 #[tokio::test]
@@ -38,8 +42,16 @@ async fn the_existing_password_is_not_held_to_the_rule() {
     let source = MemoryKeySource::new();
     let good = ScriptedAsk::new("a long enough first password");
     let ruled = RuledAsk::new(&good, NewPasswordRule::at_least(12));
-    drop(open_or_init(&path, &account(), &source, &unsealer(), &ruled, 1).await.unwrap());
+    drop(
+        open_or_init(&path, &account(), &source, &unsealer(), &ruled, 1)
+            .await
+            .unwrap(),
+    );
     // The same password again at the next start (Unseal purpose) passes, whatever the rule says.
     let strict = RuledAsk::new(&good, NewPasswordRule::at_least(500));
-    assert!(open_or_init(&path, &account(), &source, &unsealer(), &strict, 2).await.is_ok());
+    assert!(
+        open_or_init(&path, &account(), &source, &unsealer(), &strict, 2)
+            .await
+            .is_ok()
+    );
 }

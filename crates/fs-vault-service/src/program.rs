@@ -23,10 +23,10 @@ use fs_vault_pinentry::{PinentryAsk, PinentryPath};
 
 use crate::catalog::CatalogLook;
 use crate::consent::ConsentLimits;
-use crate::new_password::standard_rule;
 use crate::facts::Facts;
 use crate::facts_read::read_facts_within;
 use crate::facts_refresh::{RefreshTime, RefreshedLook, keep_fresh};
+use crate::new_password::standard_rule;
 use crate::prompt_texts;
 use crate::start::{Composition, ManagementKit, VaultFile, open_connections};
 use crate::wire::run_service;
