@@ -14,14 +14,29 @@ pub struct KeyAccount {
     pub user: String,
 }
 
+/// The keyring service name under which the vault keeps the key of its FILE.
+pub const FILE_KEY_SERVICE: &str = "net.freesynergy.vault";
+/// The keyring service name under which the keyring WAY keeps the vault's identity: a second entry, never the one of the file key (review M3.2).
+pub const IDENTITY_SERVICE: &str = "net.freesynergy.vault.identity";
+
 impl KeyAccount {
     /// The account of a person.
     #[must_use]
     pub fn of(person_iri: &str) -> Self {
         Self {
-            service: "net.freesynergy.vault".to_owned(),
+            service: FILE_KEY_SERVICE.to_owned(),
             user: person_iri.to_owned(),
         }
+    }
+
+    /// The account of the SAME person for the identity of the keyring way: always [`IDENTITY_SERVICE`], whatever service this one names.
+    /// `None` when this account already names that service (the two secrets would share one entry again).
+    #[must_use]
+    pub fn identity(&self) -> Option<Self> {
+        (self.service != IDENTITY_SERVICE).then(|| Self {
+            service: IDENTITY_SERVICE.to_owned(),
+            user: self.user.clone(),
+        })
     }
 }
 

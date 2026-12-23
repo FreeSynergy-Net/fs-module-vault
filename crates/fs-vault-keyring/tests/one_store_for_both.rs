@@ -18,7 +18,8 @@ fn account() -> KeyAccount {
 async fn a_vault_is_made_and_opened_again_with_the_keyring_as_key_source_and_as_way() {
     let store: Arc<CredentialStore> = Store::new().unwrap();
     let source = OsKeyring::with_store(store.clone()).unwrap();
-    let way = OsKeyringUnsealer::new(OsKeyring::with_store(store.clone()).unwrap(), account());
+    let way = OsKeyringUnsealer::new(OsKeyring::with_store(store.clone()).unwrap(), &account())
+        .expect("the file-key account has an identity account");
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
     drop(
@@ -33,12 +34,29 @@ async fn a_vault_is_made_and_opened_again_with_the_keyring_as_key_source_and_as_
     let plain = source.fetch(&account()).unwrap();
     assert!(plain.is_some(), "the file key is stored");
     let own = OsKeyring::with_store(store).unwrap();
-    let identity_account = KeyAccount {
-        service: format!("{}.identity", account().service),
-        user: account().user,
-    };
+    let identity_account = account().identity().expect("identity account");
+    assert_eq!(
+        identity_account.service,
+        fs_vault::root_key::IDENTITY_SERVICE
+    );
     assert!(
         own.get_bytes(&identity_account).unwrap().is_some(),
         "the identity has its own entry"
+    );
+}
+
+#[test]
+fn an_account_that_already_names_the_identity_service_gets_no_keyring_way() {
+    let store: Arc<CredentialStore> = Store::new().unwrap();
+    let ring = OsKeyring::with_store(store).unwrap();
+    let taken = KeyAccount {
+        service: fs_vault::root_key::IDENTITY_SERVICE.to_owned(),
+        user: account().user,
+    };
+    assert!(taken.identity().is_none());
+    assert!(OsKeyringUnsealer::new(ring, &taken).is_none());
+    assert_eq!(
+        account().identity().map(|a| a.service),
+        Some(fs_vault::root_key::IDENTITY_SERVICE.to_owned())
     );
 }

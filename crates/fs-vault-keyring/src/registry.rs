@@ -36,7 +36,10 @@ impl Unsealers {
     ) -> Result<Self, Refused> {
         let mut all = Self::new();
         all.register(Box::new(PassphraseUnsealer::new(profile.work())))?;
-        all.register(Box::new(OsKeyringUnsealer::new(ring, account)))?;
+        // An account that already names the identity's service gets no keyring way (fail closed), never one that shares an entry.
+        if let Some(way) = OsKeyringUnsealer::new(ring, &account) {
+            all.register(Box::new(way))?;
+        }
         Ok(all)
     }
 

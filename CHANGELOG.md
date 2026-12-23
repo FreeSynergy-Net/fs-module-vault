@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Changed (AI-written, Claude Sonnet 5.5, c4; advisors 3 + 4 cards on M3.2): both keyring entry names are two constants in one place (`FILE_KEY_SERVICE`, `IDENTITY_SERVICE` in `fs_vault::root_key`), the identity account comes from `KeyAccount::identity()`, and an account that already names the identity's service gets NO keyring way (`OsKeyringUnsealer::new` takes `&KeyAccount` and returns `Option`; `Unsealers::standard` leaves the way out, fail closed). Row in `one_store_for_both.rs`.
+
 - Fixed (AI-written, Claude Sonnet 5.5, c4; Opus review M3.2): the keyring WAY keeps the identity in its own keyring entry (`net.freesynergy.vault.identity`), no longer in the entry that holds the vault's file key; with both on one store the first open used to refuse. Row `one_store_for_both.rs` (red without the fix). The keyring way is still not selectable in the shipped binary, so no stored identity moves.
 
 - Changed (structure only; AI-written, Claude Sonnet 5.5, c4; advisor 3 N2): `ServedAccess`, its look at the peer and its power check moved from `served.rs` to `served_base.rs` (served.rs 240 lines); the source rows read the new place. No behaviour change.
