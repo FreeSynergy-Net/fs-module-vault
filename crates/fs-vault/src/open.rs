@@ -97,6 +97,10 @@ impl Opened {
         unsealer: &dyn Unsealer,
         ask: &dyn Ask,
     ) -> Result<(), OpenError> {
+        // W7: a record vault keeps its identity in `vault.key`; sealing a new one into the db would leave the old password opening and proving.
+        if self.record.is_some() {
+            return Err(OpenError::RotateInstead);
+        }
         self.seal.rewrap(&self.store, unsealer, ask).await
     }
 

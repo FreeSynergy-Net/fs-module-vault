@@ -218,3 +218,27 @@ async fn no_new_password_means_no_file_is_written() {
     assert!(prepare(&opened, &db, &Nobody, &NoPerson, 1).await.is_err());
     assert_eq!(files(dir.path()), before);
 }
+
+#[tokio::test]
+async fn a_record_vault_refuses_the_db_way_change_and_the_password_change_object() {
+    // W7: the identity lives in `vault.key`; both old doors would leave the old password opening and proving.
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("vault.db");
+    let opened = open_record(&db, &Pw("old-word"), &NoPerson, 1, Create::May, WAIT)
+        .await
+        .unwrap();
+    let before = files(dir.path());
+    let r = opened.change_way(&Pw("new-word"), &NoPerson).await;
+    assert!(matches!(r, Err(OpenError::RotateInstead)));
+    let r = opened.password_change(
+        std::sync::Arc::new(Pw("old-word")),
+        std::sync::Arc::new(NoPerson),
+        fs_vault::NewPasswordRule::at_least(8),
+        WAIT,
+    );
+    assert!(matches!(r, Err(fs_vault::ChangeRefusal::NotChangeable)));
+    // The old password still opens the old pair and the db did not change.
+    assert_eq!(files(dir.path()), before);
+    drop(opened);
+    drop(open(dir.path(), &Pw("old-word")).await.unwrap());
+}

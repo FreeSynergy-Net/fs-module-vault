@@ -102,7 +102,7 @@ impl PassphraseProof {
     ///
     /// # Errors
     /// [`NoPasswordProof::ProvesNothing`] for a way that proves nothing; [`NoPasswordProof::WayDiffers`] for a record of another way.
-    pub fn of_record(
+    pub(crate) fn of_record(
         record: &fs_vault_envelope::KeyFileText,
         unsealer: Arc<dyn Unsealer>,
         ask: Arc<dyn Ask>,

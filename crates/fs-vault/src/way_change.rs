@@ -234,7 +234,8 @@ impl WayChanger for PasswordChange {
 }
 
 impl crate::Opened {
-    /// The proof of presence by the vault password for THIS file (the typed password must open the sealed identity stored in it). The
+    /// The proof of presence by the vault password for THIS file (the typed password must open the sealed identity stored in it). The `vault.key`
+    /// text this reads is valid only while the start lock of this `Opened` is held: nobody else can rotate the file under it. The
     /// store itself never leaves `Opened`.
     ///
     /// # Errors
@@ -264,6 +265,11 @@ impl crate::Opened {
         rule: crate::NewPasswordRule,
         limit: std::time::Duration,
     ) -> Result<crate::PasswordChange, crate::ChangeRefusal> {
+        // A record vault keeps its identity in `vault.key`: this change would seal a NEW identity into the db while `vault.key` kept the old one, so
+        // the old password would still open and prove (W7). Its password change is the rotation (`rotation::prepare` + the swap), never this.
+        if self.record.is_some() {
+            return Err(crate::ChangeRefusal::NotChangeable);
+        }
         crate::PasswordChange::new(
             Arc::clone(&self.store),
             Arc::clone(&self.seal),
