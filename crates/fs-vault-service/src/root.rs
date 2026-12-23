@@ -23,7 +23,7 @@ use crate::flaw::{Flaws, ServeFlaw};
 use crate::hygiene::screen_seen;
 use crate::life::PermitLife;
 use crate::program_file::ProgramFile;
-use crate::served::ServedAccess;
+use crate::served_base::ServedAccess;
 use crate::shared::Shared;
 
 /// Pattern: Parameter Object - the spec of an introduction as the wire carries it (text at the outer edge, parsed once).

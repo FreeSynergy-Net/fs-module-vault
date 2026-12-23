@@ -8,7 +8,7 @@ use fs_vault::{AccessName, Spent, Verb};
 
 use crate::bridge;
 use crate::consent::Wanted;
-use crate::served::ServedAccess;
+use crate::served_base::ServedAccess;
 
 impl ServedAccess {
     /// A fresh proof of presence for `verb` on the entry `id`: the person sees the verb, the entry label and `door` (the door that is

@@ -94,14 +94,14 @@ fn a_root_nobody_gave_a_guard_refuses_a_releasing_call() {
 #[test]
 fn no_action_skips_the_look() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
-    for file in ["served.rs", "peer_watch.rs"] {
+    for file in ["served.rs", "served_base.rs", "peer_watch.rs"] {
         let text = std::fs::read_to_string(format!("{dir}/{file}")).unwrap();
         assert!(
             !text.contains("releases_nothing"),
             "{file} still has a skip list"
         );
     }
-    let served = std::fs::read_to_string(format!("{dir}/served.rs"))
+    let served = std::fs::read_to_string(format!("{dir}/served_base.rs"))
         .unwrap()
         .replace("\r\n", "\n");
     let at = served.find("fn looked(").expect("looked");

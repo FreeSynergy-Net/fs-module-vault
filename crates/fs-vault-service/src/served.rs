@@ -8,14 +8,11 @@
 //! line, stamp window) BEFORE the call arrives; this object ignores the stamp and trusts the introduction exactly as far as D8
 //! says: a program of the same operating-system user can introduce itself as any access the installed catalogs declare, including the vault's own management field, give itself consent and read the values. No `Stamped` is invented here.
 
-use std::cell::Cell;
-use std::rc::Rc;
-
 use async_trait::async_trait;
 use fs_kernel_interfaces::object::Stamped;
 use fs_kernel_interfaces::vault::{
-    AccessKind, AccessName, EntryMeta as WireMeta, Lease as WireLease, NewEntry as WireNew,
-    Purpose, SecretField, VaultAccess, VaultAction, VaultDenied,
+    AccessName, EntryMeta as WireMeta, Lease as WireLease, NewEntry as WireNew, Purpose,
+    SecretField, VaultAccess, VaultAction, VaultDenied,
 };
 use fs_kernel_types::{Secret as WireSecret, SecretId as WireId};
 use fs_vault::Verb;
@@ -24,63 +21,7 @@ use crate::bridge;
 use crate::field::{InputSink, RotateSink};
 use crate::lease_source::{EndsAt, OneUse};
 
-use crate::shared::Shared;
-
-/// Pattern: Proxy (Capability) - one access, for one resolved kind.
-pub struct ServedAccess {
-    pub(crate) shared: Shared,
-    pub(crate) access: AccessKind,
-    /// Set when this access is dropped: every lease it made ends with it.
-    closed: Rc<Cell<bool>>,
-}
-
-impl ServedAccess {
-    /// The access of one resolved kind.
-    #[must_use]
-    pub fn new(shared: Shared, access: AccessKind) -> Self {
-        Self {
-            shared,
-            access,
-            closed: Rc::new(Cell::new(false)),
-        }
-    }
-
-    /// Before EVERY call (also `meta` and `list`: labels are Sensitive, review C4.1) the peer must still be the process and program that connected (an `exec`
-    /// keeps the socket); the answer is a stranger's. Every call names its action here as its first line.
-    fn looked(&self, _action: VaultAction) -> Result<(), VaultDenied> {
-        if !self.shared.peer_guard.unchanged() {
-            return Err(VaultDenied::no_access());
-        }
-        Ok(())
-    }
-
-    /// A kind without the power for `action` learns nothing: refused before any entry is looked at.
-    fn power(&self, action: VaultAction) -> Result<(), VaultDenied> {
-        self.looked(action)?;
-        if self.access.may(action) {
-            Ok(())
-        } else {
-            Err(VaultDenied::no_access())
-        }
-    }
-
-    fn sink(&self, id: Option<WireId>, new: Option<fs_vault::NewEntry>) -> crate::field::Parts {
-        crate::field::Parts {
-            core: self.shared.core.clone(),
-            access: self.access.clone(),
-            id,
-            new,
-            target: None,
-            guard: self.shared.peer_guard.clone(),
-        }
-    }
-}
-
-impl Drop for ServedAccess {
-    fn drop(&mut self) {
-        self.closed.set(true);
-    }
-}
+use crate::served_base::ServedAccess;
 
 #[async_trait(?Send)]
 impl VaultAccess for ServedAccess {
