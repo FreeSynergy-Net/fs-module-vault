@@ -2,6 +2,11 @@
 
 Version = tag.
 
+## Unreleased
+
+- Changed (behaviour; AI-written, Claude Sonnet 5.5, c4; advisor 4 K3): the value of a lease is released only if the peer is still the same AFTER the core's turn too (`OneUse::material`); row `a_peer_that_changes_during_the_core_turn_gets_no_value` (mutant checked: without the look it is red).
+- Fixed (data; advisor 3 K4): `catalog/commands.json` says `access` read for lease, show-once, meta and list, delete for forget, write for the rest (was write for all); the catalog row compares `access` and `call`.
+
 ## 0.0.2
 
 - Added (AI-written, Claude Sonnet 5.5, c4; the tag v0.0.1 release run failed at the package step: no catalog files): the module catalog for the packager: `catalog/commands.json` (one command `vault.<word>` for each action of the service, people-only for a person's work, module-seat-only for `lease`), `catalog/forms.json` (empty: the vault has no forms yet), `metainfo.xml`; the version is 0.0.2 (v0.0.1 is burnt, no moved tag). Row `tests/catalog_like_the_declaration.rs` keeps the file equal to the declaration. The local package dry-run (`fs-blueprint package module . --name vault --pkg-version 0.0.2 --binary <service>`) makes the RPM.

@@ -85,10 +85,12 @@ impl LeaseSource for OneUse {
             .material(&self.lease)
             .await
             .map_err(|e| bridge::denied(&e))?;
-        // The core's turn can be long: the life is looked at again AFTER it (review C4.3); the value is dropped (wiped) unseen.
+        // The core's turn can be long (consent can take minutes): the life AND the peer are looked at again AFTER it (review C4.3, K3); the
+        // value is dropped (wiped) unseen.
         if self.over() {
             return Err(VaultDenied::because(VaultReason::LeaseUsed));
         }
+        after_the_wait(&*self.guard)?;
         Ok(bridge::secret_out(&value))
     }
 

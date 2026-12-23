@@ -41,6 +41,18 @@ fn the_installed_commands_are_the_declared_commands() {
             Some(facts.seat_only),
             "{key} seat_only"
         );
+        // What the command does to the data, from its activity word (the words of `fs_module::Access`): Read reads, Delete removes, the rest writes.
+        let access = match facts.activity.as_str() {
+            "Read" => "read",
+            "Delete" => "delete",
+            _ => "write",
+        };
+        assert_eq!(row["access"].as_str(), Some(access), "{key} access");
+        assert_eq!(
+            row["call"].as_str(),
+            Some("FormSource.invoke"),
+            "{key} call"
+        );
         assert_eq!(
             row["activity"].as_str(),
             Some(facts.activity.as_str()),

@@ -1,7 +1,7 @@
 {
   "commands": [
     {
-      "access": "write",
+      "access": "read",
       "activity": "Read",
       "call": "FormSource.invoke",
       "capability": "vault.lease",
@@ -12,7 +12,7 @@
       "seat_only": true
     },
     {
-      "access": "write",
+      "access": "read",
       "activity": "Read",
       "call": "FormSource.invoke",
       "capability": "vault.show-once",
@@ -100,7 +100,7 @@
       "seat_only": false
     },
     {
-      "access": "write",
+      "access": "delete",
       "activity": "Delete",
       "call": "FormSource.invoke",
       "capability": "vault.forget",
@@ -111,7 +111,7 @@
       "seat_only": false
     },
     {
-      "access": "write",
+      "access": "read",
       "activity": "Read",
       "call": "FormSource.invoke",
       "capability": "vault.meta",
@@ -122,7 +122,7 @@
       "seat_only": false
     },
     {
-      "access": "write",
+      "access": "read",
       "activity": "Read",
       "call": "FormSource.invoke",
       "capability": "vault.list",
