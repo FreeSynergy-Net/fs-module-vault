@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use secrecy::SecretString;
 
+use crate::clean_env;
 use crate::ending::{end, watchdog};
 use zeroize::Zeroize;
 
@@ -66,6 +67,8 @@ impl Session {
     ) -> Result<Self, SessionError> {
         let mut command = Command::new(program);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
+        // Not the inherited environment: a same-user program can set PINENTRY_BINARY, PATH, LD_PRELOAD (review M4.1).
+        clean_env::apply(&mut command, std::env::vars_os());
         // Its own process group, so the end reaches what the program started too (K1).
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
