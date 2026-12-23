@@ -16,6 +16,7 @@
 //! file of the program folder (`ProgramLayout`), so what keeps an interpreter out is the catalog (a door exists only for a program a package declares), not this
 //! look. No catalog declares an interpreter, and a FreeSynergy program must never offer to run arbitrary code.
 
+#[cfg(target_os = "linux")]
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -33,6 +34,7 @@ pub trait PeerWatch {
     fn guard_for(&self, caller: &Caller) -> Rc<dyn PeerGuard>;
 }
 
+#[cfg(target_os = "linux")]
 /// Pattern: Memento - what the system said of a peer process at one moment: its pid, the start time of that process (against the reuse of a pid) and the identity
 /// (device + inode) of the file it runs (never the path text).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,12 +78,14 @@ fn start_time(stat: &str) -> Option<u64> {
 }
 
 /// Pattern: Memento holder - the guard of a connection that took a snapshot at the accept; once it said no, it says no for good.
+#[cfg(target_os = "linux")]
 struct Held {
     snapshot: Option<PeerSnapshot>,
     broken: Cell<bool>,
     now: fn(u32) -> Option<PeerSnapshot>,
 }
 
+#[cfg(target_os = "linux")]
 impl PeerGuard for Held {
     fn unchanged(&self) -> bool {
         if self.broken.get() {

@@ -181,6 +181,8 @@ mod real_processes {
 fn every_call_of_the_access_looks_at_the_peer_first() {
     let text =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/served.rs")).unwrap();
+    // A Windows checkout has CRLF line ends.
+    let text = text.replace("\r\n", "\n");
     let start = text
         .find("impl VaultAccess for ServedAccess")
         .expect("the impl");
