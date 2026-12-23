@@ -62,7 +62,7 @@ impl VaultCore {
             .way
             .as_ref()
             .ok_or(VaultError::Refused(Refusal::Unsupported))?;
-        way.change_locking(&crate::core::InTurn(self))
+        way.change_locking(&crate::core_held::InTurn(self))
             .await
             .map_err(|why| match why {
                 ChangeRefusal::NoNewPassword

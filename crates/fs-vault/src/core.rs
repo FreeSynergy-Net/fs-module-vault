@@ -10,6 +10,7 @@ use fs_objects::v5::Clock;
 
 use crate::audit::{Action, AuditEvent, AuditLog};
 use crate::audit_store::StoreAudit;
+use crate::core_held::Held;
 use crate::door::AccessKind;
 use crate::meta::{EntryMeta, Purpose};
 use crate::open::Opened;
@@ -29,8 +30,8 @@ pub const GENERATED_CEILING: usize = 1024;
 
 /// The core.
 pub struct VaultCore {
-    pub(crate) repo: Box<dyn EntryRepository>,
-    pub(crate) audit: Box<dyn AuditLog>,
+    pub(crate) repo: Held<Box<dyn EntryRepository>>,
+    pub(crate) audit: Held<Box<dyn AuditLog>>,
     pub(crate) me: PersonRef,
     pub(crate) clock: Clock,
     pub(crate) locked: Cell<bool>,
@@ -41,7 +42,7 @@ pub struct VaultCore {
     /// The start lock of the vault file: held as long as this core lives (one core per file).
     _start_lock: Option<StartLock>,
     /// The one act "change how the vault is opened"; `None` = that verb is not offered (refused as unsupported).
-    pub(crate) way: Option<std::sync::Arc<dyn crate::WayChanger>>,
+    pub(crate) way: Held<Option<std::sync::Arc<dyn crate::WayChanger>>>,
     /// The typed secrets that wait for the door of their module: IN MEMORY ONLY (never in the file), so a restart loses them.
     pub(crate) waiting: crate::core_input::WaitingTable,
     /// How long such a secret waits before it is wiped, in milliseconds (never more than the ceiling in code).
@@ -104,15 +105,15 @@ impl VaultCore {
         start_lock: Option<StartLock>,
     ) -> Self {
         Self {
-            repo,
-            audit,
+            repo: Held::new(repo),
+            audit: Held::new(audit),
             me,
             clock,
             locked: Cell::new(false),
             locked_out: Cell::new(false),
             serial: tokio::sync::Mutex::new(()),
             _start_lock: start_lock,
-            way: None,
+            way: Held::new(None),
             waiting: crate::core_input::WaitingTable::default(),
             pending_life: Cell::new(crate::core_input::PENDING_LIFE_CEILING_MILLIS),
             pending_cap: Cell::new(8),
@@ -123,7 +124,7 @@ impl VaultCore {
     /// This core offers the verb `change_way`, done by `way`.
     #[must_use]
     pub fn with_way_changer(mut self, way: std::sync::Arc<dyn crate::WayChanger>) -> Self {
-        self.way = Some(way);
+        self.way = Held::new(Some(way));
         self
     }
 
@@ -280,20 +281,5 @@ impl VaultCore {
     ) -> Result<SecretId, VaultError> {
         let _turn = self.turn().await;
         self.create(Action::Input, door, new, value).await
-    }
-}
-
-/// The core as a changer sees it from INSIDE the `change_way` turn (the turn is held, so nothing else runs): open or not, and the one-way lock-out.
-pub(crate) struct InTurn<'a>(pub(crate) &'a VaultCore);
-
-impl crate::rotation_way::CoreSwitch for InTurn<'_> {
-    fn is_open(&self) -> bool {
-        !self.0.locked.get()
-    }
-
-    fn lock_out(&self) -> crate::rotation_way::LockOutProof {
-        self.0.locked.set(true);
-        self.0.locked_out.set(true);
-        crate::rotation_way::LockOutProof::raised()
     }
 }

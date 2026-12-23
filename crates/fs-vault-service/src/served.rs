@@ -178,7 +178,8 @@ impl VaultAccess for ServedAccess {
         let proof = crate::change_way::confirmed(&self.shared, &self.access).await?;
         let done = self.shared.core.change_way(&self.access, proof).await;
         // A rotation replaced the file under the running connections: the process ends after this answer left (never before it).
-        if done.is_ok() && self.shared.core.is_locked_out() {
+        // On EVERY path once the core is locked out (an interrupted swap too): nothing may keep serving or close the old file.
+        if self.shared.core.is_locked_out() {
             crate::end::soon();
         }
         done.map_err(|e| bridge::denied(&e))
