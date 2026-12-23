@@ -1,0 +1,17 @@
+# Words of the vault module (Unicode MessageFormat 2): one entry per label of commands.json. The source of truth; `fs-release pack-texts` packs them.
+vault = Vault
+vault.cmd.lease = Use a value once
+vault.cmd.show-once = Show a value once
+vault.cmd.input = Enter a secret
+vault.cmd.generate = Generate a secret
+vault.cmd.rotate = Start a new value
+vault.cmd.confirm = Make the new value current
+vault.cmd.cancel-rotate = Give up the new value
+vault.cmd.disable = Switch the entry off
+vault.cmd.enable = Switch the entry on
+vault.cmd.forget = Forget the entry
+vault.cmd.meta = Show what is known about the entry
+vault.cmd.list = List the entries
+vault.cmd.allow = Allow a door for the entry
+vault.cmd.change-way = Change how the vault is opened
+vault.cmd.claim-input = Take over a typed secret

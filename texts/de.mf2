@@ -1,0 +1,17 @@
+# Wörter des Moduls Tresor (Unicode MessageFormat 2): ein Eintrag je Beschriftung von commands.json. Die Quelle der Wahrheit; `fs-release pack-texts` packt sie.
+vault = Tresor
+vault.cmd.lease = Einen Wert einmal verwenden
+vault.cmd.show-once = Einen Wert einmal zeigen
+vault.cmd.input = Ein Geheimnis eingeben
+vault.cmd.generate = Ein Geheimnis erzeugen
+vault.cmd.rotate = Einen neuen Wert beginnen
+vault.cmd.confirm = Den neuen Wert gültig machen
+vault.cmd.cancel-rotate = Den neuen Wert verwerfen
+vault.cmd.disable = Den Eintrag ausschalten
+vault.cmd.enable = Den Eintrag einschalten
+vault.cmd.forget = Den Eintrag vergessen
+vault.cmd.meta = Zeigen, was über den Eintrag bekannt ist
+vault.cmd.list = Die Einträge auflisten
+vault.cmd.allow = Eine Tür für den Eintrag erlauben
+vault.cmd.change-way = Ändern, wie der Tresor geöffnet wird
+vault.cmd.claim-input = Ein getipptes Geheimnis übernehmen

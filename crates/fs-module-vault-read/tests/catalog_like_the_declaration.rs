@@ -65,3 +65,20 @@ fn the_installed_commands_are_the_declared_commands() {
         );
     }
 }
+
+/// Every label of an installed command has a text in both languages (the packager refuses a missing language and a pair gap).
+#[test]
+fn every_label_has_a_text_in_english_and_german() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let file = catalog();
+    for lang in ["en", "de"] {
+        let texts = std::fs::read_to_string(format!("{root}texts/{lang}.mf2")).expect("texts");
+        for command in file["commands"].as_array().expect("commands") {
+            let label = command["label"].as_str().expect("label");
+            assert!(
+                texts.lines().any(|l| l.starts_with(&format!("{label} = "))),
+                "{lang}.mf2 has no text for `{label}`"
+            );
+        }
+    }
+}
