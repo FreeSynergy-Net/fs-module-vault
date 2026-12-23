@@ -8,6 +8,7 @@
 //! package -> uses (`name` = the module, e.g. `vault`) -> kind (`name`). The same package can appear twice (once under its source id,
 //! once under the bare id): the rows are collapsed by the name of the package row.
 
+use fs_kernel_types::BasicType;
 use std::collections::{BTreeSet, HashMap};
 
 /// What a row of the form is.
@@ -55,8 +56,8 @@ pub struct FactRow {
 /// What one package declares.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct PackageFacts {
-    /// Fields by kind: (kind, [(field, basic word)]).
-    kinds: Vec<(String, Vec<(String, String)>)>,
+    /// Fields by kind: (kind, [(field, basic type)]). The basic WORD was parsed once at the edge (`fields_of`).
+    kinds: Vec<(String, Vec<(String, BasicType)>)>,
     /// What it uses of other modules: (module, [kind]).
     uses: Vec<(String, Vec<String>)>,
 }
@@ -66,9 +67,6 @@ struct PackageFacts {
 pub struct Facts {
     packages: HashMap<String, PackageFacts>,
 }
-
-/// The basic word of a secret field.
-const SECRET: &str = "secret";
 
 impl Facts {
     /// Nothing declared.
@@ -119,7 +117,7 @@ impl Facts {
             p.kinds
                 .iter()
                 .flat_map(|(_, fields)| fields.iter())
-                .any(|(name, basic)| name == field && basic == SECRET)
+                .any(|(name, basic)| name == field && *basic == BasicType::Secret)
         })
     }
 
@@ -147,17 +145,19 @@ impl Facts {
     }
 }
 
-fn fields_of(rows: &[FactRow], kind_id: &str) -> Vec<(String, String)> {
+/// The fields of a kind with their basic TYPE: the word of the wire is parsed once, here (parse, do not validate); a field without a word, or with a word that is
+/// no basic type, is dropped, so it is never a secret field.
+fn fields_of(rows: &[FactRow], kind_id: &str) -> Vec<(String, BasicType)> {
     rows.iter()
         .filter(|r| r.part == Part::Field && r.parent.as_deref() == Some(kind_id))
-        .filter_map(|r| Some((r.name.clone(), r.basic.clone()?)))
+        .filter_map(|r| Some((r.name.clone(), BasicType::from_word(r.basic.as_deref()?)?)))
         .collect()
 }
 
 fn merge_kind(
-    all: &mut Vec<(String, Vec<(String, String)>)>,
+    all: &mut Vec<(String, Vec<(String, BasicType)>)>,
     name: &str,
-    fields: Vec<(String, String)>,
+    fields: Vec<(String, BasicType)>,
 ) {
     if let Some((_, have)) = all.iter_mut().find(|(k, _)| k == name) {
         for f in fields {
