@@ -139,3 +139,32 @@ pub async fn read(store: &Store) -> Result<Option<StoredBinding>, RepoError> {
         generation: u64::try_from(get_int(r, 1).map_err(|_| bad())?).map_err(|_| bad())?,
     }))
 }
+
+/// Move the db's generation from `from` to `from + 1` (a rotation of the file key), and only that: the row is changed by
+/// `UPDATE ... WHERE generation = from`, so a second writer, a lower or an equal number changes nothing and is refused (Advisor 1: the generation only grows).
+///
+/// # Errors
+/// `Store` (no detail) when the row is not at `from` (nothing was changed), when `from + 1` is out of range, or when the engine says no.
+pub async fn advance(store: &Store, from: u64) -> Result<(), RepoError> {
+    let bad = || RepoError::Store("binding".into());
+    let to = from.checked_add(1).ok_or_else(bad)?;
+    let (from, to) = (
+        i64::try_from(from).map_err(|_| bad())?,
+        i64::try_from(to).map_err(|_| bad())?,
+    );
+    let c = store.begin().await.map_err(|_| bad())?;
+    let changed = c
+        .exec(
+            "UPDATE vault_binding SET generation = ? WHERE slot = ? AND generation = ?",
+            vec![int(to), text(SLOT), int(from)],
+        )
+        .await;
+    match changed {
+        Ok(1) => c.finish(Ok(())).await.map_err(|_| bad()),
+        Ok(_) => {
+            let _ = c.finish(Ok(())).await;
+            Err(bad())
+        }
+        Err(e) => c.finish(Err::<(), _>(e)).await.map_err(|_| bad()),
+    }
+}

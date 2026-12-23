@@ -5,6 +5,7 @@
 
 pub mod audit;
 pub mod audit_store;
+pub mod compaction;
 pub mod core;
 mod core_input;
 mod core_kinds;

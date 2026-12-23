@@ -159,3 +159,16 @@ pub fn spent(
         .unwrap_or_else(|| crate::consent_name("runner:no-door").expect("a valid door name"));
     crate::Spent::for_tests(verb, Some(id), name)
 }
+
+/// A seal over a NEW identity and that identity sealed by `unsealer`: what a rotation of the identity hands to the copy (nothing is stored).
+///
+/// # Errors
+/// `Unseal` when the way refuses.
+pub fn new_seal(
+    unsealer: &dyn fs_vault_envelope::Unsealer,
+    ask: &dyn fs_vault_envelope::Ask,
+) -> Result<(crate::ValueSeal, fs_vault_envelope::SealedIdentity), crate::OpenError> {
+    let seal = crate::ValueSeal::generate();
+    let sealed = seal.seal_identity(unsealer, ask)?;
+    Ok((seal, sealed))
+}

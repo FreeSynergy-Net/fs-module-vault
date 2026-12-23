@@ -60,6 +60,24 @@ impl ValueSeal {
             })
     }
 
+    /// A seal over a NEW identity that is stored nowhere yet (the rotation of the identity, R5): the caller seals the identity by the way
+    /// ([`ValueSeal::seal_identity`]) and writes it in the same transaction that moves the entry keys to it.
+    pub(crate) fn generate() -> Self {
+        Self::new(VaultIdentity::generate())
+    }
+
+    /// This identity sealed by `unsealer` (one prompt; it may block: run it off the runtime for a way that prompts).
+    ///
+    /// # Errors
+    /// `Unseal` with the one refusal of the way.
+    pub(crate) fn seal_identity(
+        &self,
+        unsealer: &dyn Unsealer,
+        ask: &dyn Ask,
+    ) -> Result<SealedIdentity, OpenError> {
+        run_off_runtime(|| unsealer.seal(&self.identity, ask))
+    }
+
     /// The seal of any registered store, for tests that open a file without the outer encryption (feature `testing`).
     ///
     /// # Errors

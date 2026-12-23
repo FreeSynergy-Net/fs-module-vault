@@ -3,7 +3,7 @@
 
 use fs_kernel_types::ObjectId;
 use fs_objects::v5::{Domain, Step, Store, Table};
-use fs_vault::db_binding::{BINDING, StoredBinding, Verdict, hash_of, judge, read, write};
+use fs_vault::db_binding::{BINDING, StoredBinding, Verdict, advance, hash_of, judge, read, write};
 use fs_vault_envelope::DbBinding;
 
 fn b(id: u8, generation: u64) -> DbBinding {
@@ -78,4 +78,24 @@ async fn the_row_round_trips_and_a_db_without_one_says_none() {
     );
     let high = write(&store, b(2, u64::MAX)).await;
     assert!(high.is_err(), "a generation above i64::MAX is refused");
+}
+
+#[tokio::test]
+async fn the_generation_moves_up_by_one_and_never_otherwise() {
+    static T: [Table; 1] = [BINDING];
+    static S: [Step; 1] = [Step::Create(&T)];
+    let d = Domain::new("vault", "the binding row", &T, &S);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("g.db");
+    let store = Store::open(path.to_str().unwrap(), 1).await.unwrap();
+    store.register_domain(&d, 1).await.unwrap();
+    write(&store, b(1, 3)).await.unwrap();
+    advance(&store, 3).await.unwrap();
+    assert_eq!(read(&store).await.unwrap().unwrap().generation, 4);
+    // The same step again, a lower and a higher starting number change nothing.
+    for from in [3, 2, 0, 5, 9] {
+        assert!(advance(&store, from).await.is_err(), "from {from}");
+        assert_eq!(read(&store).await.unwrap().unwrap().generation, 4);
+    }
+    assert!(advance(&store, u64::MAX).await.is_err());
 }

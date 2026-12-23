@@ -57,4 +57,26 @@ impl ValueSeal {
                 _ => RepoError::Store("open refused".into()),
             })
     }
+
+    /// Wrap the key of an entry's value to the identity of `new` instead of this one (R5, the rotation of the identity): the key is opened with this
+    /// identity, bound to `bind`, and sealed again to `new`'s recipient under the SAME binding. The value itself is untouched (it is sealed to the entry key).
+    ///
+    /// # Errors
+    /// `Mismatch` for a wrapped key of another entry or version; `Store` (no detail) for anything else.
+    pub(crate) fn rewrap_key(
+        &self,
+        new: &Self,
+        bind: Binding,
+        wrapped: &WrappedKey,
+    ) -> Result<WrappedKey, RepoError> {
+        let key =
+            EntryKey::unwrap(&self.envelope, bind, wrapped, &self.identity).map_err(
+                |r| match r {
+                    EnvelopeRefusal::Mismatch => RepoError::Mismatch,
+                    _ => RepoError::Store("open refused".into()),
+                },
+            )?;
+        key.wrap(&new.envelope, bind, &new.recipient)
+            .map_err(|_| RepoError::Store("seal refused".into()))
+    }
 }
