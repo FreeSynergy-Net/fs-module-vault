@@ -46,6 +46,10 @@ fn a_stop_after_step_one_keeps_the_old_pair_and_removes_the_stale_next() {
     .unwrap();
     assert_eq!(v, Verdict::Ready);
     assert_eq!(folder.read(NEXT_FILE), Ok(None), "the stale next is gone");
+    assert!(
+        !dir.path().join("vault.db.new").exists(),
+        "the half-made new db is gone (W6-M3)"
+    );
     assert_eq!(folder.read(KEY_FILE).unwrap(), Some(text(4)));
     assert_eq!(read_db(dir.path()), "old db");
 }
@@ -96,4 +100,26 @@ fn a_stranger_or_an_old_key_changes_nothing() {
     })
     .unwrap();
     assert_eq!(v, Verdict::Refused);
+}
+
+#[test]
+fn a_sidecar_of_either_db_stops_the_swap_and_nothing_moves() {
+    for sidecar in [
+        "vault.db-wal",
+        "vault.db-shm",
+        "vault.db.new-wal",
+        "vault.db.new-shm",
+    ] {
+        let (dir, folder) = before();
+        write_next(&folder, &text(5)).unwrap();
+        std::fs::write(dir.path().join(sidecar), "log").unwrap();
+        let r = install_db(dir.path(), &dir.path().join("vault.db.new"));
+        assert_eq!(
+            r,
+            Err(fs_vault::key_file::KeyFileError::Sidecar),
+            "{sidecar}"
+        );
+        assert_eq!(read_db(dir.path()), "old db");
+        assert!(dir.path().join("vault.db.new").exists());
+    }
 }

@@ -16,6 +16,8 @@ use crate::key_file::{KeyFileError, KeyFolder, NEXT_FILE};
 
 /// The name of the db file the new one replaces.
 pub const DB_FILE: &str = "vault.db";
+/// The name the new db has while it waits for step 2.
+pub const NEW_DB_FILE: &str = "vault.db.new";
 
 /// Step 1: write the new record as `vault.key.next`.
 ///
@@ -30,12 +32,32 @@ pub fn write_next(folder: &KeyFolder, next: &KeyFileText) -> Result<(), KeyFileE
 /// # Errors
 /// [`KeyFileError::Io`].
 pub fn install_db(dir: &Path, new_db: &Path) -> Result<(), KeyFileError> {
+    // The store uses a write-ahead log: a `-wal` or `-shm` of the OLD db next to the new file would be applied to it (W6-M1). Both stores are closed
+    // and truncated by the caller first; a sidecar that is still there stops the swap.
+    for sidecar in SIDECARS {
+        let both = [
+            sibling(&dir.join(DB_FILE), sidecar),
+            sibling(new_db, sidecar),
+        ];
+        if both.iter().any(|p| p.exists()) {
+            return Err(KeyFileError::Sidecar);
+        }
+    }
     fs::rename(new_db, dir.join(DB_FILE)).map_err(|_| KeyFileError::Io)?;
     #[cfg(unix)]
     fs::File::open(dir)
         .and_then(|d| d.sync_all())
         .map_err(|_| KeyFileError::Io)?;
     Ok(())
+}
+
+const SIDECARS: [&str; 2] = ["-wal", "-shm"];
+
+/// `<file><suffix>` next to `file` (`vault.db.new` + `-wal`).
+fn sibling(file: &Path, suffix: &str) -> std::path::PathBuf {
+    let mut name = file.as_os_str().to_owned();
+    name.push(suffix);
+    std::path::PathBuf::from(name)
 }
 
 /// Step 3: `vault.key.next` becomes `vault.key`.
@@ -64,7 +86,11 @@ pub fn settle(
         judge(db, key, next())
     };
     match verdict {
-        Verdict::Ready => folder.remove(NEXT_FILE)?,
+        Verdict::Ready => {
+            folder.remove(NEXT_FILE)?;
+            // A stop in step 1 may also have left the half-made new db (W6-M3).
+            folder.remove(NEW_DB_FILE)?;
+        }
         Verdict::FinishSwap => folder.promote_next()?,
         Verdict::Refused => {}
     }

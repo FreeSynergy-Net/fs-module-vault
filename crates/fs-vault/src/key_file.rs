@@ -30,6 +30,8 @@ pub enum KeyFileError {
     Shape,
     /// The file system said no.
     Io,
+    /// A write-ahead log or shared-memory file of the db is still next to it: the swap would apply it to the wrong file.
+    Sidecar,
 }
 
 impl std::fmt::Display for KeyFileError {
@@ -38,6 +40,7 @@ impl std::fmt::Display for KeyFileError {
             Self::Untrusted => "untrusted",
             Self::Shape => "shape",
             Self::Io => "io",
+            Self::Sidecar => "sidecar",
         })
     }
 }
