@@ -242,3 +242,55 @@ async fn a_record_vault_refuses_the_db_way_change_and_the_password_change_object
     drop(opened);
     drop(open(dir.path(), &Pw("old-word")).await.unwrap());
 }
+
+#[tokio::test]
+async fn the_whole_rotation_locks_the_old_pair_out_and_the_new_password_opens() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("vault.db");
+    let opened = open_record(&db, &Pw("old-word"), &NoPerson, 1, Create::May, WAIT)
+        .await
+        .unwrap();
+    let prepared = prepare(&opened, &db, &Pw("new-word"), &NoPerson, 1)
+        .await
+        .unwrap();
+    fs_vault::rotation::commit(opened, &db, prepared)
+        .await
+        .unwrap();
+    // R3: the start lock is free again, so these opens can run at once; R2: no sidecar is left.
+    assert!(matches!(
+        open(dir.path(), &Pw("old-word")).await,
+        Err(OpenError::Unseal(_))
+    ));
+    let again = open(dir.path(), &Pw("new-word")).await.unwrap();
+    assert_eq!(
+        db_binding::read(again.store())
+            .await
+            .unwrap()
+            .unwrap()
+            .generation,
+        1
+    );
+    assert!(!dir.path().join(NEXT_FILE).exists());
+    assert!(!dir.path().join("vault.db.new").exists());
+}
+
+#[tokio::test]
+async fn a_live_clone_of_the_store_stops_the_swap_and_leaves_the_old_pair() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("vault.db");
+    let opened = open_record(&db, &Pw("old-word"), &NoPerson, 1, Create::May, WAIT)
+        .await
+        .unwrap();
+    let prepared = prepare(&opened, &db, &Pw("new-word"), &NoPerson, 1)
+        .await
+        .unwrap();
+    let before = files(dir.path());
+    let held = opened.store().clone();
+    let r = fs_vault::rotation::commit(opened, &db, prepared).await;
+    assert!(matches!(r, Err(OpenError::Store(_))));
+    drop(held);
+    let after = files(dir.path());
+    assert!(!dir.path().join("vault.db.new").exists());
+    assert_eq!(after.len() + 1, before.len(), "only the new db went");
+    drop(open(dir.path(), &Pw("old-word")).await.unwrap());
+}

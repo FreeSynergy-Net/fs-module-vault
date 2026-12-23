@@ -13,8 +13,8 @@ use fs_objects::v5::Store;
 use fs_vault_envelope::{Ask, KeyFileText, KeyRecord, UnsealRefusal, Unsealer};
 
 use crate::compaction::copy_into;
-use crate::key_file::create_private;
-use crate::key_swap::NEW_DB_FILE;
+use crate::key_file::{KeyFolder, create_private};
+use crate::key_swap::{NEW_DB_FILE, finish, install_db, write_next};
 use crate::open::{OpenError, Opened, open_failed};
 use crate::root_key::{RootKey, VaultFileKey};
 use crate::seal::ValueSeal;
@@ -101,5 +101,42 @@ async fn fill(
     {
         return Err(OpenError::Store("log not truncated".into()));
     }
+    Ok(())
+}
+
+/// The second half of a password change: the swap, under the lock-out (A of JOINT 5). It CONSUMES the [`Opened`]: no core runs on it any more.
+///
+/// R2: every clone of the old store must be gone (`strong_count == 1`), else nothing is swapped and the new db is removed; the old log is truncated
+/// before the old store closes. Then the three steps of `key_swap` run; the start lock is released at the end (R3: a fresh open can run) and the old
+/// identity and file key are wiped with the dropped seal (R5). After `Ok` the vault is LOCKED: it is opened again with the NEW password.
+///
+/// # Errors
+/// `Store("store in use")` when a clone of the store is still alive, `Store("log not truncated")`, `KeyFile(..)`/`Io` for a failed step. After a failure
+/// before the first rename nothing of the old pair is changed; after a failed rename the next open settles the stop (`open_settle`).
+pub async fn commit(opened: Opened, path: &Path, prepared: Prepared) -> Result<(), OpenError> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| OpenError::Io("no folder".into()))?;
+    let (store, seal, lock) = opened.into_parts();
+    let undo = |e: OpenError| {
+        let _ = std::fs::remove_file(&prepared.new_db);
+        e
+    };
+    if Arc::strong_count(&store) != 1 || Arc::strong_count(&seal) != 1 {
+        return Err(undo(OpenError::Store("store in use".into())));
+    }
+    // The entries view is a temporary clone: it is dropped before the store closes.
+    let truncated = V5Entries::new(store.clone(), seal.clone())
+        .settle_log()
+        .await;
+    if !truncated {
+        return Err(undo(OpenError::Store("log not truncated".into())));
+    }
+    drop((store, seal));
+    let folder = KeyFolder::new(dir);
+    write_next(&folder, &prepared.next).map_err(|e| undo(OpenError::KeyFile(e)))?;
+    install_db(dir, &prepared.new_db).map_err(OpenError::KeyFile)?;
+    finish(&folder).map_err(OpenError::KeyFile)?;
+    drop(lock);
     Ok(())
 }
