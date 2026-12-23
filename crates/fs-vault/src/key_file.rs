@@ -110,6 +110,18 @@ impl KeyFolder {
         self.sync_folder().map_err(|_| KeyFileError::Io)
     }
 
+    /// Remove `name` (a record file); a file that is not there is not an error.
+    ///
+    /// # Errors
+    /// [`KeyFileError::Io`].
+    pub fn remove(&self, name: &str) -> Result<(), KeyFileError> {
+        match fs::remove_file(self.0.join(name)) {
+            Ok(()) => self.sync_folder().map_err(|_| KeyFileError::Io),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(KeyFileError::Io),
+        }
+    }
+
     /// Remove the temp files a stopped write left behind (only names with the temp prefix; never a record file).
     ///
     /// # Errors

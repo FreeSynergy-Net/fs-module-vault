@@ -17,6 +17,7 @@ pub mod db_binding;
 pub mod door;
 mod hex;
 pub mod key_file;
+pub mod key_swap;
 pub mod kind_rules;
 pub mod meta;
 mod old_shapes;
