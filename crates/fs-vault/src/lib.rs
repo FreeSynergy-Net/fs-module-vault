@@ -12,6 +12,7 @@ mod core_manage;
 mod core_proof;
 mod core_read;
 pub mod create;
+pub mod db_binding;
 pub mod door;
 mod hex;
 pub mod key_file;

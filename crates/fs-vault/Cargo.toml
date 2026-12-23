@@ -30,6 +30,8 @@ fs-kernel-interfaces = { version = "0.8.6", registry = "freesynergy" }
 fs-kernel-decision = { version = "0.8.1", registry = "freesynergy" }
 # OS randomness (same major as fs-objects: one copy in the lock).
 getrandom = "0.3"
+# The hash of the db id that the db keeps (the id itself stays inside the sealed record).
+sha2 = "0.11"
 # The Unicode general category of a character (format characters hide or reorder text in a prompt).
 unicode-general-category = "1"
 
