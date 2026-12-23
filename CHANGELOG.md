@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Added (AI-written, Claude Sonnet 5.5, c4; advisor 3 K5): `texts/en.mf2` and `texts/de.mf2` for the 15 command labels, and the row `every_label_has_a_text_in_english_and_german`; the package probe packs them.
+- Added (advisor 3 K1): the wire row `list_and_meta_are_refused_once_the_peer_changed` (a management field lists while the peer is the same, a changed peer gets `NoAccess` for `list` and `meta`; mutant checked).
 - Changed (behaviour; AI-written, Claude Sonnet 5.5, c4; advisor 4 K3): the value of a lease is released only if the peer is still the same AFTER the core's turn too (`OneUse::material`); row `a_peer_that_changes_during_the_core_turn_gets_no_value` (mutant checked: without the look it is red).
 - Fixed (data; advisor 3 K4): `catalog/commands.json` says `access` read for lease, show-once, meta and list, delete for forget, write for the rest (was write for all); the catalog row compares `access` and `call`.
 
