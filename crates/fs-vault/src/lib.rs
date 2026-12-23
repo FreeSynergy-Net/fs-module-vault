@@ -32,6 +32,8 @@ pub mod repository;
 pub mod resolve;
 pub mod root_key;
 pub mod rotation;
+mod rotation_source;
+pub mod rotation_way;
 mod ruled_ask;
 #[cfg(any(test, feature = "testing"))]
 pub mod rules_kit;
@@ -39,6 +41,7 @@ pub mod seal;
 pub mod start_lock;
 pub mod state;
 mod store_erase;
+mod way_check;
 pub use store_erase::TOMBSTONE_WORD;
 mod store_read;
 mod store_reseal;

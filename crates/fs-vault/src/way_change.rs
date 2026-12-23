@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use fs_objects::v5::Store;
-use fs_vault_envelope::{Ask, Passphrase, Proof, Purpose, SealedIdentity, UnsealRefusal, Unsealer};
+use fs_vault_envelope::{Ask, Proof, UnsealRefusal, Unsealer};
 
 use crate::open::OpenError;
 use crate::seal::{SealStop, ValueSeal};
@@ -59,6 +59,10 @@ pub enum ChangeRefusal {
     NotChangeable,
     /// The vault was locked while the new password was asked: nothing is replaced.
     Locked,
+    /// A rotation stopped BEFORE its first rename: the vault is locked, the old password still opens it.
+    NotChanged,
+    /// A rotation stopped at or after its first rename: open the vault again, the next open settles it.
+    Interrupted,
     /// The proof was not given for exactly this act (the verb `change_way` on the vault itself for this door).
     NoProof,
     /// The prompt did not answer within its time (and the grace after it): nothing is replaced.
@@ -78,6 +82,8 @@ impl ChangeRefusal {
             Self::Store => "store",
             Self::NotChangeable => "not-changeable",
             Self::NoProof => "no-proof",
+            Self::NotChanged => "not-changed-locked",
+            Self::Interrupted => "change-interrupted",
             Self::Locked => "locked",
             Self::TimedOut => "prompt-timed-out",
             Self::Unreachable => "way-unreachable",
@@ -94,69 +100,16 @@ pub trait WayChanger {
     /// # Errors
     /// [`ChangeRefusal`]; the old seal is then still in place.
     async fn change(&self, open: &dyn Fn() -> bool) -> Result<(), ChangeRefusal>;
-}
 
-/// Pattern: Decorator - the person's `Ask` held to the new-password rule: what is asked is only the NEW password (`Purpose::Seal`).
-/// It OWNS what it needs (`Arc`s, a copy of the stored seal) because the sealing runs on a thread of its own, off the runtime (M2).
-pub(crate) struct CheckedNew {
-    inner: Arc<dyn Ask>,
-    rule: NewPasswordRule,
-    unsealer: Arc<dyn Unsealer>,
-    stored: SealedIdentity,
-    refused: Arc<Mutex<Option<ChangeRefusal>>>,
-}
-
-/// Answers the one question of an unseal with a fixed password: "does this password already open the vault?". The password is held as a
-/// [`Passphrase`] (wiped on drop), never as a plain `String` field (M3); each answer is a fresh wiped-on-drop copy.
-struct Fixed(Passphrase);
-
-impl Ask for Fixed {
-    fn passphrase(&self, _: Purpose) -> Option<Passphrase> {
-        Passphrase::new(self.0.expose().to_owned())
-    }
-}
-
-impl CheckedNew {
-    pub(crate) fn new(
-        inner: Arc<dyn Ask>,
-        rule: NewPasswordRule,
-        unsealer: Arc<dyn Unsealer>,
-        stored: SealedIdentity,
-        refused: Arc<Mutex<Option<ChangeRefusal>>>,
-    ) -> Self {
-        Self {
-            inner,
-            rule,
-            unsealer,
-            stored,
-            refused,
-        }
-    }
-
-    fn refuse(&self, why: ChangeRefusal) -> Option<Passphrase> {
-        if let Ok(mut slot) = self.refused.lock() {
-            slot.get_or_insert(why);
-        }
-        None
-    }
-}
-
-impl Ask for CheckedNew {
-    fn passphrase(&self, purpose: Purpose) -> Option<Passphrase> {
-        if purpose != Purpose::Seal {
-            return None; // the old password was proved already; it is never asked here
-        }
-        let Some(new) = self.inner.passphrase(Purpose::Seal) else {
-            return self.refuse(ChangeRefusal::NoNewPassword);
-        };
-        if new.expose().chars().count() < self.rule.min() {
-            return self.refuse(ChangeRefusal::TooShort);
-        }
-        let probe = Fixed(Passphrase::new(new.expose().to_owned())?);
-        if self.unsealer.unseal(&self.stored, &probe).is_ok() {
-            return self.refuse(ChangeRefusal::SameAsOld);
-        }
-        Some(new)
+    /// The same act for a changer that must LOCK THE CORE OUT (a rotation of a record vault): the core calls this one. The default is `change`.
+    ///
+    /// # Errors
+    /// [`ChangeRefusal`].
+    async fn change_locking(
+        &self,
+        core: &dyn crate::rotation_way::CoreSwitch,
+    ) -> Result<(), ChangeRefusal> {
+        self.change(&|| core.is_open()).await
     }
 }
 
@@ -210,13 +163,13 @@ impl WayChanger for PasswordChange {
             return Err(ChangeRefusal::NotChangeable);
         }
         let refused = Arc::new(Mutex::new(None));
-        let checked: Arc<dyn Ask> = Arc::new(CheckedNew {
-            inner: Arc::clone(&self.ask),
-            rule: self.rule,
-            unsealer: Arc::clone(&self.unsealer),
+        let checked: Arc<dyn Ask> = Arc::new(crate::way_check::CheckedNew::new(
+            Arc::clone(&self.ask),
+            self.rule,
+            Arc::clone(&self.unsealer),
             stored,
-            refused: Arc::clone(&refused),
-        });
+            Arc::clone(&refused),
+        ));
         // The prompt runs on a thread of its own and is AWAITED: the service's runtime keeps serving (lock, other connections) while the
         // person types (M2).
         let sealed = Arc::clone(&self.seal)

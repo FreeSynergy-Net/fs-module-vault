@@ -104,6 +104,16 @@ impl Opened {
         self.seal.rewrap(&self.store, unsealer, ask).await
     }
 
+    /// What a rotation reads from this open record vault (clones of the store and the seal, the `vault.key` text); `None` for a vault of the old path.
+    #[must_use]
+    pub fn rotation_source(&self) -> Option<crate::rotation::RotationSource> {
+        Some(crate::rotation::RotationSource {
+            store: self.store.clone(),
+            seal: self.seal.clone(),
+            record: self.record.clone()?,
+        })
+    }
+
     /// The seal of the file, for tests that build a repository of their own (feature `testing`).
     #[cfg(any(test, feature = "testing"))]
     #[must_use]

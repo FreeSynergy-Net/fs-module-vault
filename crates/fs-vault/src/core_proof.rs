@@ -62,7 +62,7 @@ impl VaultCore {
             .way
             .as_ref()
             .ok_or(VaultError::Refused(Refusal::Unsupported))?;
-        way.change(&|| !self.locked.get())
+        way.change_locking(&crate::core::InTurn(self))
             .await
             .map_err(|why| match why {
                 ChangeRefusal::NoNewPassword
@@ -71,11 +71,13 @@ impl VaultCore {
                 ChangeRefusal::NotChangeable | ChangeRefusal::Unreachable => {
                     VaultError::Refused(Refusal::Unsupported)
                 }
-                ChangeRefusal::Locked => VaultError::Refused(Refusal::Locked),
+                ChangeRefusal::Locked | ChangeRefusal::NotChanged => {
+                    VaultError::Refused(Refusal::Locked)
+                }
                 ChangeRefusal::TimedOut | ChangeRefusal::NoProof => {
                     VaultError::Refused(Refusal::NotYet)
                 }
-                ChangeRefusal::Store => {
+                ChangeRefusal::Store | ChangeRefusal::Interrupted => {
                     VaultError::Repo(crate::repository::RepoError::Store(why.code().to_owned()))
                 }
             })

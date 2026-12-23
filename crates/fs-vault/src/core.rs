@@ -273,3 +273,17 @@ impl VaultCore {
         self.create(Action::Input, door, new, value).await
     }
 }
+
+/// The core as a changer sees it from INSIDE the `change_way` turn (the turn is held, so nothing else runs): open or not, and the one-way lock-out.
+pub(crate) struct InTurn<'a>(pub(crate) &'a VaultCore);
+
+impl crate::rotation_way::CoreSwitch for InTurn<'_> {
+    fn is_open(&self) -> bool {
+        !self.0.locked.get()
+    }
+
+    fn lock_out(&self) -> crate::rotation_way::LockOutProof {
+        self.0.locked.set(true);
+        crate::rotation_way::LockOutProof::raised()
+    }
+}

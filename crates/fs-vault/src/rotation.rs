@@ -21,11 +21,13 @@ use crate::key_swap::{NEW_DB_FILE, finish, install_db, write_next};
 use crate::open::{OpenError, Opened, open_failed};
 use crate::proof::{Spent, Verb};
 use crate::root_key::{RootKey, VaultFileKey};
+pub use crate::rotation_source::RotationSource;
 use crate::seal::SealStop;
 use crate::seal::ValueSeal;
 use crate::store_v5::V5Entries;
 use crate::tables::DOMAIN;
-use crate::way_change::{ChangeRefusal, CheckedNew, NewPasswordRule};
+use crate::way_change::{ChangeRefusal, NewPasswordRule};
+use crate::way_check::CheckedNew;
 
 /// The new pair, ready for the swap: the new record text (to be written as `vault.key.next`) and the new db (`vault.db.new`, closed, log truncated).
 ///
@@ -43,6 +45,14 @@ pub struct Prepared {
 }
 
 impl Prepared {
+    pub(crate) fn marker(&self) -> &ChangeMarker {
+        &self.marker
+    }
+
+    pub(crate) fn from(&self) -> &StoredBinding {
+        &self.from
+    }
+
     /// The record the next `vault.key` will hold.
     #[must_use]
     pub fn next(&self) -> &KeyFileText {
@@ -77,14 +87,34 @@ pub async fn prepare_change(
     limit: Duration,
     now: i64,
 ) -> Result<Prepared, ChangeRefusal> {
+    proof
+        .check(Verb::ChangeWay, None, Some(door))
+        .map_err(|_| ChangeRefusal::NoProof)?;
+    let src = opened
+        .rotation_source()
+        .ok_or(ChangeRefusal::NotChangeable)?;
+    prepare_floors(&src, path, ways, ask, rule, limit, now).await
+}
+
+/// The floors and the prompt of [`prepare_change`] without the proof: for the changer of a RUNNING core, whose `change_way` verb has spent the proof
+/// before it calls the changer.
+///
+/// # Errors
+/// [`ChangeRefusal`]; every refusal leaves every file as it was.
+pub(crate) async fn prepare_floors(
+    src: &RotationSource,
+    path: &Path,
+    ways: (Arc<dyn Unsealer>, Arc<dyn Unsealer>),
+    ask: Arc<dyn Ask>,
+    rule: NewPasswordRule,
+    limit: Duration,
+    now: i64,
+) -> Result<Prepared, ChangeRefusal> {
     let (old_way, new_way) = ways;
     if old_way.proves() < Proof::Knowledge || new_way.proves() < Proof::Knowledge {
         return Err(ChangeRefusal::NotChangeable);
     }
-    proof
-        .check(Verb::ChangeWay, None, Some(door))
-        .map_err(|_| ChangeRefusal::NoProof)?;
-    let text = opened.record.as_ref().ok_or(ChangeRefusal::NotChangeable)?;
+    let text = &src.record;
     // K5: the way that opened the vault is the way of its record; else the same-as-old probe could never match.
     if old_way.key() != text.way {
         return Err(ChangeRefusal::NotChangeable);
@@ -116,7 +146,7 @@ pub async fn prepare_change(
                 .unwrap_or(ChangeRefusal::Store));
         }
     };
-    build(opened, path, &new_seal, sealed, new_way.key(), now)
+    build(src, path, &new_seal, sealed, new_way.key(), now)
         .await
         .map_err(|_| ChangeRefusal::Store)
 }
@@ -136,12 +166,13 @@ pub async fn prepare_unchecked(
 ) -> Result<Prepared, OpenError> {
     let new_seal = ValueSeal::generate();
     let sealed = new_seal.seal_identity(new_way, ask)?;
-    build(opened, path, &new_seal, sealed, new_way.key(), now).await
+    let src = opened.rotation_source().ok_or(OpenError::KeyFileMissing)?;
+    build(&src, path, &new_seal, sealed, new_way.key(), now).await
 }
 
 /// Make the new pair from an open record vault whose db is `path` (the new identity already sealed by the new way). The old store stays open.
 async fn build(
-    opened: &Opened,
+    src: &RotationSource,
     path: &Path,
     new_seal: &ValueSeal,
     sealed: fs_vault_envelope::SealedIdentity,
@@ -149,8 +180,8 @@ async fn build(
     now: i64,
 ) -> Result<Prepared, OpenError> {
     let refused = || OpenError::Unseal(UnsealRefusal::Refused);
-    let text = opened.record.as_ref().ok_or(OpenError::KeyFileMissing)?;
-    let old = opened.seal.open_record(text).map_err(|_| refused())?;
+    let text = &src.record;
+    let old = src.seal.open_record(text).map_err(|_| refused())?;
     let next_binding = old.binding().rotated().map_err(|_| refused())?;
     let file_key = RootKey::random().map_err(OpenError::Source)?;
     let record = KeyRecord::new(next_binding, way, Secret::new(file_key.expose().to_vec()))
@@ -165,12 +196,12 @@ async fn build(
         .ok_or_else(|| OpenError::Io("no folder".into()))?;
     let new_db = dir.join(NEW_DB_FILE);
     create_private(&new_db).map_err(|e| OpenError::Io(e.to_string()))?;
-    let from = db_binding::read(&opened.store)
+    let from = db_binding::read(&src.store)
         .await
         .ok()
         .flatten()
         .ok_or(OpenError::KeyFile(crate::key_file::KeyFileError::Binding))?;
-    let made = fill(&new_db, file_key, opened, new_seal, next_binding, now).await;
+    let made = fill(&new_db, file_key, src, new_seal, next_binding, now).await;
     if made.is_err() {
         let _ = std::fs::remove_file(&new_db);
     }
@@ -186,7 +217,7 @@ async fn build(
 async fn fill(
     new_db: &Path,
     file_key: RootKey,
-    old: &Opened,
+    old: &RotationSource,
     new_seal: &ValueSeal,
     binding: fs_vault_envelope::DbBinding,
     now: i64,
