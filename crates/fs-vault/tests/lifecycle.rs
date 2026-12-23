@@ -121,8 +121,8 @@ async fn wipe_leaves_neither_value_nor_pending() {
     // K-19: the tombstone is the id and the state only; the label, the kind word, the doors and the rotation mark are gone.
     assert_ne!(tomb.label.as_str(), "test key");
     assert_ne!(tomb.kind.as_str(), "api-key");
-    assert_eq!(tomb.label.as_str(), fs_vault::store_erase::TOMBSTONE_WORD);
-    assert_eq!(tomb.kind.as_str(), fs_vault::store_erase::TOMBSTONE_WORD);
+    assert_eq!(tomb.label.as_str(), fs_vault::TOMBSTONE_WORD);
+    assert_eq!(tomb.kind.as_str(), fs_vault::TOMBSTONE_WORD);
     assert_eq!(tomb.allowed, Vec::new());
     assert!(tomb.rotated.is_none());
     assert!(!tomb.shown);
