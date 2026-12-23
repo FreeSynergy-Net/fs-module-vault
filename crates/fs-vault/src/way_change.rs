@@ -9,15 +9,10 @@
 //! steps leaves the OLD seal, and a finished replace leaves the NEW one; there is no state with neither. Honest limit: the old sealed
 //! row can stay in free pages or the log of the file until they are reused (card S3); a leaked old password is not made harmless.
 
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
 
 use async_trait::async_trait;
-use fs_objects::v5::Store;
-use fs_vault_envelope::{Ask, Proof, UnsealRefusal, Unsealer};
-
-use crate::open::OpenError;
-use crate::seal::{SealStop, ValueSeal};
+use fs_vault_envelope::{Ask, Unsealer};
 
 /// Security floor in code: a new password is never shorter than this many characters, whatever the data says (stricter yes, weaker never).
 pub const MIN_CHARS_FLOOR: usize = 8;
@@ -113,141 +108,18 @@ pub trait WayChanger {
     }
 }
 
-/// Pattern: Adapter over the `Unsealer` and the file - changes the password of the passphrase way.
-pub struct PasswordChange {
-    store: Arc<Store>,
-    seal: Arc<ValueSeal>,
-    unsealer: Arc<dyn Unsealer>,
-    ask: Arc<dyn Ask>,
-    rule: NewPasswordRule,
-    /// How long the whole prompt may take (wait plus grace of the consent): then the change is refused and the thread is left behind.
-    limit: Duration,
-}
-
-impl PasswordChange {
-    /// For the file `store` with identity `seal`, opened by `unsealer` (only a way that proves knowledge has a password to change),
-    /// asking the person through `ask`.
-    ///
-    /// # Errors
-    /// [`ChangeRefusal::NotChangeable`] when the way proves nothing.
-    pub fn new(
-        store: Arc<Store>,
-        seal: Arc<ValueSeal>,
-        unsealer: Arc<dyn Unsealer>,
-        ask: Arc<dyn Ask>,
-        rule: NewPasswordRule,
-        limit: Duration,
-    ) -> Result<Self, ChangeRefusal> {
-        if unsealer.proves() < Proof::Knowledge {
-            return Err(ChangeRefusal::NotChangeable);
-        }
-        Ok(Self {
-            store,
-            seal,
-            unsealer,
-            ask,
-            rule,
-            limit,
-        })
-    }
-}
-
-#[async_trait(?Send)]
-impl WayChanger for PasswordChange {
-    async fn change(&self, open: &dyn Fn() -> bool) -> Result<(), ChangeRefusal> {
-        let (way, stored) = ValueSeal::stored(&self.store)
-            .await
-            .map_err(|_: OpenError| ChangeRefusal::Store)?
-            .ok_or(ChangeRefusal::NotChangeable)?;
-        if way != self.unsealer.key() {
-            return Err(ChangeRefusal::NotChangeable);
-        }
-        let refused = Arc::new(Mutex::new(None));
-        let checked: Arc<dyn Ask> = Arc::new(crate::way_check::CheckedNew::new(
-            Arc::clone(&self.ask),
-            self.rule,
-            Arc::clone(&self.unsealer),
-            stored,
-            Arc::clone(&refused),
-        ));
-        // The prompt runs on a thread of its own and is AWAITED: the service's runtime keeps serving (lock, other connections) while the
-        // person types (M2).
-        let sealed = Arc::clone(&self.seal)
-            .seal_off_thread(Arc::clone(&self.unsealer), checked, self.limit)
-            .await;
-        let done = match sealed {
-            Err(SealStop::Timeout) => return Err(ChangeRefusal::TimedOut),
-            // A way that cannot be reached is not a timeout: its own word.
-            Err(SealStop::Failed(OpenError::Unseal(UnsealRefusal::Unavailable))) => {
-                return Err(ChangeRefusal::Unreachable);
-            }
-            Err(SealStop::Locked) => return Err(ChangeRefusal::Locked),
-            Err(SealStop::Failed(e)) => Err(e),
-            // The lock check runs inside the transaction of the replace, right before the write: the thread held its own copy of the
-            // identity, so a lock during the prompt is stopped there.
-            Ok(sealed) => match self
-                .seal
-                .replace_sealed(&self.store, self.unsealer.key(), &sealed, open)
-                .await
-            {
-                Err(SealStop::Locked) => return Err(ChangeRefusal::Locked),
-                other => other.map_err(SealStop::into_open),
-            },
-        };
-        match done {
-            Ok(()) => Ok(()),
-            Err(_) => Err(refused
-                .lock()
-                .ok()
-                .and_then(|slot| *slot)
-                .unwrap_or(ChangeRefusal::Store)),
-        }
-    }
-}
-
 impl crate::Opened {
-    /// The proof of presence by the vault password for THIS file (the typed password must open the sealed identity stored in it). The `vault.key`
-    /// text this reads is valid only while the start lock of this `Opened` is held: nobody else can rotate the file under it. The
-    /// store itself never leaves `Opened`.
+    /// The proof of presence by the vault password for THIS file (the typed password must open the sealed identity of `vault.key`). The text this
+    /// reads is valid only while the start lock of this `Opened` is held: nobody else can rotate the file under it. The store never leaves `Opened`.
     ///
     /// # Errors
     /// [`crate::NoPasswordProof`].
-    pub async fn password_proof(
+    pub fn password_proof(
         &self,
         unsealer: Arc<dyn Unsealer>,
         ask: Arc<dyn Ask>,
         words: Arc<dyn crate::ChallengeWords>,
     ) -> Result<crate::PassphraseProof, crate::NoPasswordProof> {
-        // A file opened by `open_record` keeps its sealed identity in `vault.key`; the old path keeps it in the db.
-        match &self.record {
-            Some(record) => crate::PassphraseProof::of_record(record, unsealer, ask, words),
-            None => crate::PassphraseProof::of_store(&self.store, unsealer, ask, words).await,
-        }
-    }
-
-    /// The password change for the opened file (the store never leaves `Opened`): it asks the NEW password through `ask`, held to
-    /// `rule`, and replaces the sealed identity in one transaction. Made before the core takes the file over, like the proof.
-    ///
-    /// # Errors
-    /// [`crate::ChangeRefusal::NotChangeable`] when the way proves nothing (no password to change).
-    pub fn password_change(
-        &self,
-        unsealer: Arc<dyn Unsealer>,
-        ask: Arc<dyn Ask>,
-        rule: crate::NewPasswordRule,
-        limit: std::time::Duration,
-    ) -> Result<crate::PasswordChange, crate::ChangeRefusal> {
-        // W7: a record vault keeps its identity in `vault.key`; its password change is the rotation (`rotation`), never this.
-        if self.record.is_some() {
-            return Err(crate::ChangeRefusal::NotChangeable);
-        }
-        crate::PasswordChange::new(
-            Arc::clone(&self.store),
-            Arc::clone(&self.seal),
-            unsealer,
-            ask,
-            rule,
-            limit,
-        )
+        crate::PassphraseProof::of_record(&self.record, unsealer, ask, words)
     }
 }

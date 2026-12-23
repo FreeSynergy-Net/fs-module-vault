@@ -8,7 +8,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use fs_vault::{KeyAccount, RootKeySource};
+use fs_kernel_types::Secret;
+use fs_vault::KeyAccount;
 use fs_vault_keyring::OsKeyring;
 use keyring_core::api::CredentialStoreApi;
 use keyring_core::mock::Store;
@@ -63,13 +64,17 @@ fn ring(panic_on_drop: bool) -> (OsKeyring, Arc<AtomicBool>, Arc<AtomicBool>) {
     (OsKeyring::with_store(store).unwrap(), dropped, on_runtime)
 }
 
+fn key() -> Secret<Vec<u8>> {
+    Secret::new(vec![7; 32])
+}
+
 fn account() -> KeyAccount {
     KeyAccount::of("urn:uuid:0190aaaa-0000-7000-8000-000000000001")
 }
 
 fn check_drop_in_runtime() {
     let (r, dropped, on_runtime) = ring(false);
-    r.create(&account()).unwrap();
+    r.put_bytes(&account(), &key()).unwrap();
     assert!(
         tokio::runtime::Handle::try_current().is_ok(),
         "this test runs on a runtime"
@@ -114,8 +119,14 @@ async fn a_store_that_panics_while_dropping_never_reaches_the_caller() {
 fn a_ring_still_works_after_use_and_a_second_ring_is_independent() {
     let (a, ..) = ring(false);
     let (b, ..) = ring(false);
-    assert!(a.fetch(&account()).unwrap().is_none());
-    let k = a.create(&account()).unwrap();
-    assert_eq!(a.fetch(&account()).unwrap().unwrap().expose(), k.expose());
-    assert!(b.create(&account()).is_ok(), "own store, own entry");
+    assert!(a.get_bytes(&account()).unwrap().is_none());
+    a.put_bytes(&account(), &key()).unwrap();
+    assert_eq!(
+        a.get_bytes(&account()).unwrap().unwrap().expose_secret(),
+        key().expose_secret()
+    );
+    assert!(
+        b.put_bytes(&account(), &key()).is_ok(),
+        "own store, own entry"
+    );
 }

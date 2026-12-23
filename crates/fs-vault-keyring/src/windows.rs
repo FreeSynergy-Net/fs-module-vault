@@ -1,7 +1,7 @@
 //! Windows: the Credential Manager (DPAPI, one key per Windows user).
 //!
-//! Pattern: Adapter – keyring-core with the store of the system behind `RootKeySource`; exactly ONE entry per person and
-//! device (the key of the vault file).
+//! Pattern: Adapter – keyring-core with the store of the system behind the keyring way; exactly ONE entry per person and
+//! device (the identity secret of the vault).
 
 use std::sync::Arc;
 

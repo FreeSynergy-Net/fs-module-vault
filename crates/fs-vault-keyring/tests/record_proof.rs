@@ -57,31 +57,28 @@ async fn vault() -> (tempfile::TempDir, fs_vault::Opened) {
     (dir, opened)
 }
 
-async fn proof(opened: &fs_vault::Opened, typed: Arc<dyn Ask>) -> fs_vault::PassphraseProof {
+fn proof(opened: &fs_vault::Opened, typed: Arc<dyn Ask>) -> fs_vault::PassphraseProof {
     opened
         .password_proof(Arc::new(way()), typed, words())
-        .await
         .unwrap()
 }
 
 #[tokio::test]
 async fn the_right_password_is_a_proof_and_a_wrong_one_is_not_for_a_record_vault() {
     let (_dir, opened) = vault().await;
-    let right = proof(&opened, Arc::new(ScriptedAsk::new("right-pass"))).await;
+    let right = proof(&opened, Arc::new(ScriptedAsk::new("right-pass")));
     assert_eq!(fs_vault::PresenceProof::kind(&right), ProofKind::Passphrase);
     assert!(ask(&right, &challenge()).is_some(), "the right password");
-    let wrong = proof(&opened, Arc::new(ScriptedAsk::new("wrong-pass"))).await;
+    let wrong = proof(&opened, Arc::new(ScriptedAsk::new("wrong-pass")));
     assert!(ask(&wrong, &challenge()).is_none(), "a wrong password");
-    let nobody = proof(&opened, Arc::new(NoPerson)).await;
+    let nobody = proof(&opened, Arc::new(NoPerson));
     assert!(ask(&nobody, &challenge()).is_none(), "nobody at the prompt");
 }
 
 #[tokio::test]
 async fn a_way_that_proves_nothing_or_another_way_offers_no_password_proof() {
     let (_dir, opened) = vault().await;
-    let nothing = opened
-        .password_proof(Arc::new(TestUnsealer), Arc::new(NoPerson), words())
-        .await;
+    let nothing = opened.password_proof(Arc::new(TestUnsealer), Arc::new(NoPerson), words());
     assert!(matches!(
         nothing.err(),
         Some(NoPasswordProof::ProvesNothing)

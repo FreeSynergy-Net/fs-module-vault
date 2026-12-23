@@ -31,8 +31,8 @@ impl ValueSeal {
         Ok((sealed, wrapped))
     }
 
-    /// Open a value of an entry with its wrapped key. A row WITHOUT one is refused: the pass after the unseal (`reseal_legacy`, which opens a legacy
-    /// row with [`ValueSeal::open`] itself) leaves none, and the reader keeps no second format (advisors 3 + 4, K1).
+    /// Open a value of an entry with its wrapped key. A row WITHOUT one is refused: the reader keeps no second format (a row without a wrapped key
+    /// can only come from a file of an earlier shape, which is set aside, never read).
     ///
     /// # Errors
     /// `Mismatch` for a value or key of another entry or version; `Store` (no detail) for anything else, also a missing wrapped key.

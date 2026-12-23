@@ -17,7 +17,7 @@ use fs_vault::open_record::open_record;
 use fs_vault::repository::RepoError;
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::RecordingAudit;
-use fs_vault::{Create, Purpose, ValueSeal, VaultCore, VaultError};
+use fs_vault::{Create, Purpose, VaultCore, VaultError};
 
 async fn exec(e: &Env, sql: &str, params: Vec<turso::Value>) {
     let c = e.store.begin().await.unwrap();
@@ -217,9 +217,9 @@ async fn the_canary_is_not_in_the_file_bytes_with_the_outer_encryption_off() {
         .await
         .unwrap();
     let seal = Arc::new(
-        ValueSeal::of_store(&store, &TestUnsealer, &NoPerson)
-            .await
-            .unwrap(),
+        fs_vault::testing::new_seal(&TestUnsealer, &NoPerson)
+            .unwrap()
+            .0,
     );
     let store = Arc::new(store);
     let core = VaultCore::new(

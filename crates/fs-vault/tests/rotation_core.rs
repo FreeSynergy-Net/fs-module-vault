@@ -32,7 +32,7 @@ fn way() -> Arc<dyn fs_vault_envelope::Unsealer> {
 
 fn core_of(opened: Opened, dir: &std::path::Path) -> VaultCore {
     let changer = RotationWay::new(
-        opened.rotation_source().unwrap(),
+        opened.rotation_source(),
         dir.join("vault.db"),
         (way(), way()),
         Arc::new(Types::new("brand-new-pw")),
@@ -192,7 +192,7 @@ async fn a_write_before_the_lock_out_aborts_the_swap_and_the_old_pair_stays() {
     let dir = tempfile::tempdir().unwrap();
     let opened = vault(dir.path()).await;
     let made = prepared(&opened, dir.path()).await;
-    let src = opened.rotation_source().unwrap();
+    let src = opened.rotation_source();
     let writer = VaultCore::new(
         Box::new(V5Entries::new(src.store().clone(), src.seal().clone())),
         Box::new(fs_vault::audit_store::StoreAudit::new(src.store().clone())),
@@ -226,7 +226,7 @@ async fn a_sidecar_with_frames_stops_before_the_rename_and_the_old_password_stil
     let dir = tempfile::tempdir().unwrap();
     let opened = vault(dir.path()).await;
     let made = prepared(&opened, dir.path()).await;
-    let src = opened.rotation_source().unwrap();
+    let src = opened.rotation_source();
     std::fs::write(dir.path().join("vault.db.new-wal"), "frames").unwrap();
     let before = files(dir.path()).len();
     let r = commit_locked(

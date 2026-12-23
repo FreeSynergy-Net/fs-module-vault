@@ -11,14 +11,11 @@
 
 use std::sync::Arc;
 
-use fs_objects::v5::Store;
 use fs_vault_envelope::{Ask, ConfirmLine, Passphrase, Proof, Purpose, SealedIdentity, Unsealer};
 
 use super::challenge::Challenge;
 use super::kind::{PresenceProof, ProofKind};
 use super::words::ChallengeWords;
-use crate::open::OpenError;
-use crate::seal::ValueSeal;
 
 /// Why no password proof can be offered; a stable word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,35 +64,7 @@ impl Ask for Confirming<'_> {
     }
 }
 
-impl PassphraseProof {
-    /// The proof for the vault in `store`, opened by `unsealer`, asking the person through `ask` (the service's own prompt).
-    ///
-    /// # Errors
-    /// [`NoPasswordProof`].
-    pub async fn of_store(
-        store: &Store,
-        unsealer: Arc<dyn Unsealer>,
-        ask: Arc<dyn Ask>,
-        words: Arc<dyn ChallengeWords>,
-    ) -> Result<Self, NoPasswordProof> {
-        if unsealer.proves() < Proof::Knowledge {
-            return Err(NoPasswordProof::ProvesNothing);
-        }
-        let (way, sealed) = ValueSeal::stored(store)
-            .await
-            .map_err(|_: OpenError| NoPasswordProof::Unreadable)?
-            .ok_or(NoPasswordProof::NoIdentity)?;
-        if way != unsealer.key() {
-            return Err(NoPasswordProof::WayDiffers);
-        }
-        Ok(Self {
-            sealed,
-            unsealer,
-            ask,
-            words,
-        })
-    }
-}
+impl PassphraseProof {}
 
 impl PassphraseProof {
     /// The proof for a vault whose identity lives in `vault.key` (the record the open used): the sealed identity and the way word are the file's.

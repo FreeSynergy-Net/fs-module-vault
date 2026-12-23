@@ -90,9 +90,7 @@ pub async fn prepare_change(
     proof
         .check(Verb::ChangeWay, None, Some(door))
         .map_err(|_| ChangeRefusal::NoProof)?;
-    let src = opened
-        .rotation_source()
-        .ok_or(ChangeRefusal::NotChangeable)?;
+    let src = opened.rotation_source();
     prepare_floors(&src, path, ways, ask, rule, limit, now).await
 }
 
@@ -137,7 +135,6 @@ pub(crate) async fn prepare_floors(
         Err(SealStop::Failed(OpenError::Unseal(UnsealRefusal::Unavailable))) => {
             return Err(ChangeRefusal::Unreachable);
         }
-        Err(SealStop::Locked) => return Err(ChangeRefusal::Locked),
         Err(SealStop::Failed(_)) => {
             return Err(refused
                 .lock()
@@ -166,7 +163,7 @@ pub async fn prepare_unchecked(
 ) -> Result<Prepared, OpenError> {
     let new_seal = ValueSeal::generate();
     let sealed = new_seal.seal_identity(new_way, ask)?;
-    let src = opened.rotation_source().ok_or(OpenError::KeyFileMissing)?;
+    let src = opened.rotation_source();
     build(&src, path, &new_seal, sealed, new_way.key(), now).await
 }
 

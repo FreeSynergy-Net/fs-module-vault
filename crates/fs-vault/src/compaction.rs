@@ -68,8 +68,8 @@ pub async fn change_marker(store: &Store) -> Result<ChangeMarker, RepoError> {
 /// `next` must be the generation after the old file's own binding of the SAME db (W4-M2: the copy IS the rotation); anything else is refused.
 ///
 /// # Errors
-/// `Store` (no detail) when a row cannot be read, written or re-wrapped, when a value row has no wrapped key (a legacy row: the open's pass leaves
-/// none), when the new file is not empty, or when the counts differ afterwards. The new file is then to be deleted by the caller; the old one is untouched.
+/// `Store` (no detail) when a row cannot be read, written or re-wrapped, when a value row has no wrapped key (a row of an earlier shape, which is never opened),
+/// when the new file is not empty, or when the counts differ afterwards. The new file is then to be deleted by the caller; the old one is untouched.
 pub async fn copy_into(
     old: &Arc<Store>,
     old_seal: &ValueSeal,

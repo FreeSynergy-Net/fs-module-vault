@@ -100,22 +100,6 @@ impl RootKey {
     }
 }
 
-/// Pattern: Strategy – where the key of the vault file comes from (OS keyring, memory in tests, later passphrase or hardware).
-pub trait RootKeySource: Send + Sync {
-    /// "os-keyring", "memory".
-    fn name(&self) -> &'static str;
-    /// The stored key, `None` when there is none yet. An unreachable or locked store is an ERROR, never `None`.
-    ///
-    /// # Errors
-    /// [`SourceError`].
-    fn fetch(&self, account: &KeyAccount) -> Result<Option<RootKey>, SourceError>;
-    /// Make 32 random bytes, store them, return them; refuses when a key is already stored (never overwrites).
-    ///
-    /// # Errors
-    /// `AlreadyStored` or the source's error.
-    fn create(&self, account: &KeyAccount) -> Result<RootKey, SourceError>;
-}
-
 /// Pattern: Adapter – a `RootKey` held by the core, offered to fs-objects as its `KeyProvider` for the one vault file.
 pub struct VaultFileKey(RootKey);
 

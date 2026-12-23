@@ -36,11 +36,7 @@ async fn world() -> World {
             .await
             .unwrap();
     }
-    let old_seal = Arc::new(
-        ValueSeal::of_store(&old, &TestUnsealer, &NoPerson)
-            .await
-            .unwrap(),
-    );
+    let old_seal = Arc::new(new_seal(&TestUnsealer, &NoPerson).unwrap().0);
     let first = DbBinding::fresh().unwrap();
     db_binding::write(&old, first).await.unwrap();
     let old = Arc::new(old);
@@ -133,14 +129,6 @@ async fn the_new_file_carries_the_binding_of_the_next_generation_and_no_identity
     let stored = db_binding::read(&w.new).await.unwrap().expect("binding");
     assert_eq!(stored, db_binding::StoredBinding::of(w.next));
     assert_eq!(stored.generation, 1);
-    let rows = w
-        .new
-        .read()
-        .await
-        .query("SELECT COUNT(*) FROM vault_identity", Vec::new())
-        .await
-        .unwrap();
-    assert_eq!(fs_objects::v5::codec::get_int(&rows[0], 0).unwrap(), 0);
 }
 
 #[tokio::test]

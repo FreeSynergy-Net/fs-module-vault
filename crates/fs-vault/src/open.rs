@@ -7,7 +7,6 @@
 use std::sync::Arc;
 
 use fs_objects::v5::Store;
-use fs_vault_envelope::{Ask, Unsealer};
 
 use crate::seal::ValueSeal;
 use crate::start_lock::StartLock;
@@ -35,8 +34,8 @@ pub struct Opened {
     pub(crate) seal: Arc<ValueSeal>,
     lock: StartLock,
     log_truncated: bool,
-    /// The text of `vault.key` when the file was opened by `open_record` (the sealed identity lives there); `None` for the old open path.
-    pub(crate) record: Option<fs_vault_envelope::KeyFileText>,
+    /// The text of `vault.key` this open used (the sealed identity lives there).
+    pub(crate) record: fs_vault_envelope::KeyFileText,
 }
 
 impl Opened {
@@ -45,7 +44,7 @@ impl Opened {
         seal: Arc<ValueSeal>,
         lock: StartLock,
         log_truncated: bool,
-        record: Option<fs_vault_envelope::KeyFileText>,
+        record: fs_vault_envelope::KeyFileText,
     ) -> Self {
         Self {
             store,
@@ -67,31 +66,14 @@ impl Opened {
         (self.store, self.seal, self.lock)
     }
 
-    /// Seal the identity of the file again under another way (the values stay readable; only the way to open them
-    /// changes). The file was opened with the way that sealed it, so the old way has proven itself already.
-    ///
-    /// # Errors
-    /// `Unseal` when the new way refuses (no person, key store unreachable); `Store`.
-    pub async fn change_way(
-        &self,
-        unsealer: &dyn Unsealer,
-        ask: &dyn Ask,
-    ) -> Result<(), OpenError> {
-        // W7: a record vault keeps its identity in `vault.key`; sealing a new one into the db would leave the old password opening and proving.
-        if self.record.is_some() {
-            return Err(OpenError::RotateInstead);
-        }
-        self.seal.rewrap(&self.store, unsealer, ask).await
-    }
-
-    /// What a rotation reads from this open record vault (clones of the store and the seal, the `vault.key` text); `None` for a vault of the old path.
+    /// What a rotation reads from this open record vault (clones of the store and the seal, the `vault.key` text).
     #[must_use]
-    pub fn rotation_source(&self) -> Option<crate::rotation::RotationSource> {
-        Some(crate::rotation::RotationSource {
+    pub fn rotation_source(&self) -> crate::rotation::RotationSource {
+        crate::rotation::RotationSource {
             store: self.store.clone(),
             seal: self.seal.clone(),
-            record: self.record.clone()?,
-        })
+            record: self.record.clone(),
+        }
     }
 
     /// The seal of the file, for tests that build a repository of their own (feature `testing`).

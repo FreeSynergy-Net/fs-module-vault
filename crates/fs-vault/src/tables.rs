@@ -84,19 +84,6 @@ pub const VALUE: Table = Table {
     indexes: &[],
 };
 
-/// The vault's own age identity in its SEALED form only: the way that sealed it (`way`, the key of an `Unsealer`) and
-/// the sealed bytes as hex text. No plain identity is ever stored; the way to open it is not in this file.
-pub const IDENTITY: Table = Table {
-    name: "vault_identity",
-    cols: &[
-        Col::req("slot", Text),
-        Col::req("way", Text),
-        Col::req("sealed", Text),
-    ],
-    constraints: &["PRIMARY KEY (slot)"],
-    indexes: &[],
-};
-
 /// The audit lines (data kind `activity`). No value, no label.
 pub const AUDIT: Table = Table {
     name: "vault_audit",
@@ -113,7 +100,7 @@ pub const AUDIT: Table = Table {
     indexes: &[],
 };
 
-static TABLES: [Table; 7] = [ENTRY, ALLOWED, VALUE, AUDIT, IDENTITY, ENTRY_PROPS, BINDING];
+static TABLES: [Table; 6] = [ENTRY, ALLOWED, VALUE, AUDIT, ENTRY_PROPS, BINDING];
 
 /// ONE step: the tables as they are. A file made by an earlier shape of the vault is not migrated (user rule 24.12.2026: no migration now); it is set
 /// aside and the person starts a new vault.

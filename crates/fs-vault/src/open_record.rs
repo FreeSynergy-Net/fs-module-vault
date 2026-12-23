@@ -121,7 +121,7 @@ impl Parts {
             self.seal,
             lock,
             log_truncated,
-            Some(self.text),
+            self.text,
         ))
     }
 }

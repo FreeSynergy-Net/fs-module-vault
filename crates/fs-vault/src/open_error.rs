@@ -38,14 +38,12 @@ pub enum OpenError {
     PasswordChanged,
     /// A password change was cut before it reached the db and the typed password is the NEW one: open with the old password. Nothing is changed.
     ChangeNotDone,
-    /// `change_way` on a vault opened by `open_record`: refused, its password change is the rotation (the identity lives in `vault.key`, not in the db).
-    RotateInstead,
 }
 
 impl OpenError {
     /// Every stable code, in one place: whoever carries a code across a border (the service's exit reason) reads this list instead of
     /// copying it. A test makes every variant's code appear here.
-    pub const CODES: [&'static str; 14] = [
+    pub const CODES: [&'static str; 13] = [
         "vault-missing",
         "key-wrong",
         "busy",
@@ -59,7 +57,6 @@ impl OpenError {
         "key-file",
         "password-changed",
         "change-not-done",
-        "rotate-instead",
     ];
 
     /// The stable code.
@@ -79,7 +76,6 @@ impl OpenError {
             Self::KeyFile(_) => "key-file",
             Self::PasswordChanged => "password-changed",
             Self::ChangeNotDone => "change-not-done",
-            Self::RotateInstead => "rotate-instead",
         }
     }
 }

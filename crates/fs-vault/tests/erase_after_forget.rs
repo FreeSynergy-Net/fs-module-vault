@@ -9,7 +9,7 @@ use fs_objects::v5::Store;
 use fs_objects::v5::codec::{get_text, id_value};
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::{RecordingAudit, TestUnsealer, spent};
-use fs_vault::{Purpose, ValueSeal, VaultCore, Verb};
+use fs_vault::{Purpose, VaultCore, Verb};
 use fs_vault_envelope::NoPerson;
 
 fn has(hay: &[u8], needle: &[u8]) -> bool {
@@ -35,9 +35,9 @@ async fn the_old_value_and_the_old_wrapped_key_are_gone_from_every_file_after_a_
         .await
         .unwrap();
     let seal = Arc::new(
-        ValueSeal::of_store(&store, &TestUnsealer, &NoPerson)
-            .await
-            .unwrap(),
+        fs_vault::testing::new_seal(&TestUnsealer, &NoPerson)
+            .unwrap()
+            .0,
     );
     let store = Arc::new(store);
     let core = VaultCore::new(

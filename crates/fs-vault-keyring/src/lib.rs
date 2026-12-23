@@ -5,7 +5,7 @@
 //! object is the default (a person knows it, so a lock can mean something); the OS keyring stays selectable as
 //! "convenient, no lock" and proves nothing, so the capability "lock" is never offered under it.
 //!
-//! Also here: `OsKeyring`, the `RootKeySource` over the keyring of the system (Adapter over keyring-core; Secret
+//! Also here: `OsKeyring`, the secret store over the keyring of the system (for the keyring way) (Adapter over keyring-core; Secret
 //! Service on Linux, Credential Manager on Windows).
 //!
 //! Which object is active, how hard the passphrase is stretched and how long an unlocked session lives is DATA of

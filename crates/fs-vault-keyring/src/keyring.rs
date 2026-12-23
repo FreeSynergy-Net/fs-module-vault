@@ -1,17 +1,17 @@
 //! The adapter itself: `fetch` and `create` over one keyring-core `Entry`.
 //!
-//! Pattern: Adapter – keyring-core with the store of the system behind `RootKeySource`; exactly ONE entry per person and
-//! device (the key of the vault file).
+//! Pattern: Adapter – keyring-core with the store of the system behind the keyring way (`OsKeyringUnsealer`): the bytes of one entry
+//! per person and device (the vault identity secret).
 
 use std::sync::Arc;
 
 use fs_kernel_types::Secret;
+use fs_vault::KeyAccount;
 use fs_vault::root_key::SourceError;
-use fs_vault::{KeyAccount, RootKey, RootKeySource};
 use keyring_core::{CredentialStore, Entry, Error};
 
-/// Pattern: Adapter (keyring-core with the store of the system behind `RootKeySource`; exactly ONE entry per person
-/// and device, the key of the vault file) plus RAII guard on the store: the store is released on a thread of its
+/// Pattern: Adapter (keyring-core with the store of the system behind the keyring way (`OsKeyringUnsealer`); exactly ONE entry per person
+/// and device, the identity secret of the vault) plus RAII guard on the store: the store is released on a thread of its
 /// own that has no async runtime, because the zbus proxies inside it call `block_on` when they drop and that panics
 /// on a runtime thread ("Cannot start a runtime from within a runtime", then "panic in a destructor", abort).
 /// The store is explicit (no global default store: the vault must not depend on what another crate in the process set).
@@ -114,47 +114,6 @@ fn map_err(e: &Error) -> SourceError {
         }
         .into(),
     )
-}
-
-/// The bytes go into a `Secret` at once; a wrong length is wiped when the `Secret` drops.
-fn to_key(bytes: Vec<u8>) -> Result<RootKey, SourceError> {
-    let s = Secret::new(bytes);
-    if s.expose_secret().len() != 32 {
-        return Err(SourceError::Malformed);
-    }
-    RootKey::from_bytes(s.expose_secret().clone())
-}
-
-impl RootKeySource for OsKeyring {
-    fn name(&self) -> &'static str {
-        "os-keyring"
-    }
-
-    /// `NoEntry` is "no key yet" (`Ok(None)`); every other failure, a locked store included, is an error.
-    fn fetch(&self, a: &KeyAccount) -> Result<Option<RootKey>, SourceError> {
-        match self.entry(a)?.get_secret() {
-            Ok(bytes) => to_key(bytes).map(Some),
-            Err(Error::NoEntry) => Ok(None),
-            Err(e) => Err(map_err(&e)),
-        }
-    }
-
-    /// Refuses when an entry exists (check, then write: keyring-core has no "create only" call, so two writers at the
-    /// very same moment are not excluded; the vault runs once per person and device).
-    fn create(&self, a: &KeyAccount) -> Result<RootKey, SourceError> {
-        let entry = self.entry(a)?;
-        match entry.get_secret() {
-            Ok(bytes) => {
-                drop(Secret::new(bytes));
-                return Err(SourceError::AlreadyStored);
-            }
-            Err(Error::NoEntry) => {}
-            Err(e) => return Err(map_err(&e)),
-        }
-        let key = RootKey::random()?;
-        entry.set_secret(key.expose()).map_err(|e| map_err(&e))?;
-        Ok(key)
-    }
 }
 
 #[cfg(target_os = "linux")]
