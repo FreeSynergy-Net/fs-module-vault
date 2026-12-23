@@ -48,7 +48,7 @@ impl VaultCore {
     /// [`VaultError`]: `not-allowed` (the door has no such power), `unsupported` (no changer, or this way has no password), `not-yet` (no
     /// fresh proof for this act), `bad-input` (the new password was refused: too short, the old one, or not given), `locked`.
     pub async fn change_way(&self, door: &AccessKind, proof: Spent) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         let decision = if !door.may(fs_kernel_interfaces::vault::VaultAction::ChangeWay) {
             Err(Refusal::NotAllowed)
         } else if self.way.is_none() {

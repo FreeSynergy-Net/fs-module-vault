@@ -92,6 +92,18 @@ async fn the_verb_locks_the_core_out_swaps_the_pair_and_only_the_new_password_op
         .await;
     assert!(matches!(late, Err(VaultError::Refused(Refusal::Locked))));
     assert!(core.expire_inputs().await.is_err());
+    // M2: in the grace after the swap the old connection stands beside the NEW file: a verb, a lock and the sweep write NOTHING there.
+    let db = dir.path().join("vault.db");
+    let (bytes, names) = (std::fs::read(&db).unwrap(), files(dir.path()).len());
+    assert!(core.list_mine(&common::door()).await.is_err());
+    assert!(core.lock(&common::door()).await.is_err());
+    assert!(core.expire_inputs().await.is_err());
+    assert_eq!(
+        std::fs::read(&db).unwrap(),
+        bytes,
+        "vault.db is byte-identical"
+    );
+    assert_eq!(files(dir.path()).len(), names, "no sidecar appeared");
     drop(core);
     for sidecar in ["vault.db-wal", "vault.db-shm"] {
         let p = dir.path().join(sidecar);

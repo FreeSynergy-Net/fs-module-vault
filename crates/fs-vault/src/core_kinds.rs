@@ -69,7 +69,7 @@ impl VaultCore {
         bytes: usize,
         proof: Spent,
     ) -> Result<SecretId, VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         let decision = proof
             .check(Verb::Generate, None, door.name())
             .and_then(|()| proof.check_kind(&new.kind));
@@ -116,7 +116,7 @@ impl VaultCore {
         purpose: crate::meta::Purpose,
         granted: &dyn Fn(&EntryMeta) -> bool,
     ) -> Result<crate::types::Lease, VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         let check = |m: &EntryMeta| {
             PurposeCoupling
                 .check(&LeaseCase {

@@ -111,7 +111,7 @@ impl VaultCore {
         id: SecretId,
         proof: Spent,
     ) -> Result<Value, VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         let meta = self
             .proven_step(Verb::ShowOnce, door, id, &proof, None)
             .await?;
@@ -135,7 +135,7 @@ impl VaultCore {
         id: SecretId,
         proof: Spent,
     ) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.proven_step(Verb::Disable, door, id, &proof, None)
             .await?;
         Ok(self.repo.set_state(id, EntryState::Disabled).await?)
@@ -151,7 +151,7 @@ impl VaultCore {
         id: SecretId,
         proof: Spent,
     ) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.proven_step(Verb::Enable, door, id, &proof, None)
             .await?;
         Ok(self.repo.set_state(id, EntryState::Active).await?)
@@ -167,7 +167,7 @@ impl VaultCore {
         id: SecretId,
         proof: Spent,
     ) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.proven_step(Verb::Rotate, door, id, &proof, None)
             .await?;
         Ok(self.repo.set_state(id, EntryState::Rotating).await?)
@@ -183,7 +183,7 @@ impl VaultCore {
         id: SecretId,
         value: Value,
     ) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         let rule = |m: &EntryMeta| match m.state {
             _ if NotByInput.check(m, Action::Submit).is_err() => Err(Refusal::NotAllowed),
             EntryState::Rotating => Ok(()),
@@ -199,7 +199,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn confirm(&self, door: &AccessKind, id: SecretId) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         let submitted = self.repo.has_pending(id).await?;
         let rule = |m: &EntryMeta| m.state.confirm_with(submitted).map(|_| ());
         self.guarded(Action::Confirm, door, id, None, rule).await?;
@@ -211,7 +211,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn cancel_rotate(&self, door: &AccessKind, id: SecretId) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.simple(Action::CancelRotate, door, id, Step::CancelRotate)
             .await?;
         Ok(self.repo.drop_pending(id).await?)
@@ -227,7 +227,7 @@ impl VaultCore {
         id: SecretId,
         proof: Spent,
     ) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         let meta = self
             .proven_step(Verb::Forget, door, id, &proof, None)
             .await?;
@@ -251,7 +251,7 @@ impl VaultCore {
         name: &AccessName,
         proof: Spent,
     ) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         // The proof names the door that is GIVEN consent: a yes for door X is no yes for door Y.
         let meta = self
             .proven_step(Verb::Allow, door, id, &proof, Some(name))

@@ -136,8 +136,16 @@ impl VaultCore {
 
     /// Take the turn. Every public action holds it from the first read to the last write: a `forget` or `disable` that
     /// overlaps at an `await` waits, so `Forgotten` is never left and `material` never hands out after a `disable`.
-    pub(crate) async fn turn(&self) -> tokio::sync::MutexGuard<'_, ()> {
-        self.serial.lock().await
+    ///
+    /// # Errors
+    /// `Locked` at once when a password change locked this core out for good: a locked-out core makes NO write (no audit line, no sweep) and no
+    /// read of the old file, because the old connection stands beside the NEW `vault.db` (M2 of the row on 6b771b91).
+    pub(crate) async fn turn(&self) -> Result<tokio::sync::MutexGuard<'_, ()>, VaultError> {
+        let guard = self.serial.lock().await;
+        if self.locked_out.get() {
+            return Err(VaultError::Refused(Refusal::Locked));
+        }
+        Ok(guard)
     }
 
     pub(crate) fn now(&self) -> Utc {
@@ -258,7 +266,7 @@ impl VaultCore {
         new: NewEntry,
         bytes: usize,
     ) -> Result<SecretId, VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         if self.kinds.props_of(&new.kind).bound_door() {
             // A key bound to one door is made only with a fresh proof: `generate_with`.
             let denied = Err(Refusal::NotYet);
@@ -279,7 +287,7 @@ impl VaultCore {
         new: NewEntry,
         value: Value,
     ) -> Result<SecretId, VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.create(Action::Input, door, new, value).await
     }
 }

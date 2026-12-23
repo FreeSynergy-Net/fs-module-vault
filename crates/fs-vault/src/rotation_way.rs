@@ -8,6 +8,10 @@
 //! After the swap NOTHING may drop or close an old store clone (a late close or checkpoint could write an old `-wal` beside the new `vault.db`):
 //! the service ends the PROCESS right after the answer. Honest limit: the old identity and file key held by the seal of the old connections are
 //! freed only by that exit; this module wipes nothing it does not own.
+//!
+//! The owners of an old-store `Arc` in a running service are exactly three, all inside the core: the repository (`V5Entries`), the audit sink
+//! (`StoreAudit`) and this changer (`RotationWay::src`). The core keeps them in `Held` and forgets them when it is locked out; the service holds
+//! none (a row greps its sources). After the lock-out every verb, the lock and the sweep answer `locked` before any read or write (`VaultCore::turn`).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

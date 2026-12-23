@@ -79,7 +79,7 @@ impl VaultCore {
         value: Value,
         target: PendingTarget,
     ) -> Result<SecretId, VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.sweep().await?;
         let meta = self.fresh_meta(new)?;
         let id = meta.id;
@@ -125,7 +125,7 @@ impl VaultCore {
         id: SecretId,
         command: &str,
     ) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.sweep().await?;
         let right =
             self.waiting.entries.borrow().get(&id).is_some_and(|w| {
@@ -155,7 +155,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`]; `not-found` when nothing waits under `id` any more.
     pub async fn cancel_input(&self, id: SecretId) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.sweep().await?;
         let made_by = self
             .waiting
@@ -177,7 +177,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn expire_inputs(&self) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.sweep().await
     }
 

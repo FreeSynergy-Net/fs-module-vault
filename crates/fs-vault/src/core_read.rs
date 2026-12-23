@@ -26,7 +26,7 @@ impl VaultCore {
         id: SecretId,
         purpose: Purpose,
     ) -> Result<Lease, VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         let coupled = |m: &EntryMeta| {
             // An entry bound to one door is leased only through `lease_bound` (the service's catalog check): fail closed here.
             if m.props.bound_door() {
@@ -52,7 +52,7 @@ impl VaultCore {
     /// [`VaultError`].
     pub async fn material(&self, lease: &Lease) -> Result<Value, VaultError> {
         // check and value in ONE turn: a `disable` cannot slip in between
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.guarded(
             Action::Material,
             &lease.door,
@@ -77,7 +77,7 @@ impl VaultCore {
     /// # Errors
     /// [`VaultError`].
     pub async fn meta(&self, door: &AccessKind, id: SecretId) -> Result<EntryMeta, VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.guarded(Action::Meta, door, id, None, |_| Ok(())).await
     }
 
@@ -90,7 +90,7 @@ impl VaultCore {
         door: &AccessKind,
         owner: &PersonRef,
     ) -> Result<Vec<EntryMeta>, VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         let d = if !door.may(VaultAction::List) {
             Err(Refusal::NotAllowed)
         } else if owner.id.canonical() != self.me.id.canonical() {
@@ -121,7 +121,7 @@ impl VaultCore {
         door: &AccessKind,
         decision: Result<(), Refusal>,
     ) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.gate(Action::Introduce, door, None, None, decision)
             .await
     }
@@ -138,7 +138,7 @@ impl VaultCore {
     /// # Errors
     /// `Audit` when the line cannot be written (the lock still does not run).
     pub async fn lock(&self, door: &AccessKind) -> Result<(), VaultError> {
-        let _turn = self.turn().await;
+        let _turn = self.turn().await?;
         self.gate(Action::Lock, door, None, None, Ok(())).await?;
         self.locked.set(true);
         Ok(())
