@@ -13,10 +13,11 @@ use common::*;
 use fs_kernel_types::SecretId;
 use fs_objects::v5::Store;
 use fs_objects::v5::codec::{get_int, get_text, id_value, text};
+use fs_vault::open_record::open_record;
 use fs_vault::repository::RepoError;
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::RecordingAudit;
-use fs_vault::{Purpose, ValueSeal, VaultCore, VaultError, open_or_init};
+use fs_vault::{Create, Purpose, ValueSeal, VaultCore, VaultError};
 
 async fn exec(e: &Env, sql: &str, params: Vec<turso::Value>) {
     let c = e.store.begin().await.unwrap();
@@ -276,14 +277,11 @@ async fn the_seal_survives_a_reopen() {
         .unwrap();
     agree(&e.core, id).await;
     let Env {
-        core,
-        path,
-        keys,
-        dir,
-        ..
+        core, path, dir, ..
     } = e;
     drop(core);
-    let opened = open_or_init(&path, &account(), &keys, &TestUnsealer, &NoPerson, 5)
+    let wait = std::time::Duration::from_secs(5);
+    let opened = open_record(&path, &TestUnsealer, &NoPerson, 5, Create::Never, wait)
         .await
         .unwrap();
     let core = VaultCore::open(opened, me(), clock());

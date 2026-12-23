@@ -9,20 +9,9 @@ use crate::root_key::SourceError;
 /// Why the vault file did not open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpenError {
-    /// The file exists but the key is not in the source: refused, never a new key over an existing file.
-    KeyMissing,
     /// The engine reported a failed decryption: the key is wrong OR the encrypted pages are damaged (AES-GCM cannot
     /// tell them apart). Never offer a new key and never delete the file for this code either.
     KeyWrong,
-    /// The file is a plain (unencrypted) database: refused, never worked on silently.
-    Plaintext,
-    /// The file still holds plain (hex) values from the first table shape: refused, never sealed on the way and never
-    /// dropped. There are no such files in use; a person who has one exports the entries and starts a new file.
-    PlainValues,
-    /// The file still holds the vault's identity in the clear (the interim shape of V3): refused, never sealed on the
-    /// way. V3 had no release, so there is no such file in use; a person who has one exports the entries and starts a
-    /// new file.
-    PlainIdentity,
     /// The identity in the file was sealed by another way than the one handed in (`way-differs`): switch with
     /// [`Opened::change_way`] after opening with the way that sealed it; never a silent new identity.
     WayDiffers,
@@ -43,8 +32,6 @@ pub enum OpenError {
     KeyFileMissing,
     /// `vault.key` is there but the db is not (a moved db, a missing mount, a restore pending): refused, the key file is NEVER deleted (O1).
     KeyFileOrphan,
-    /// An old file (no binding row): it is migrated by the migration, never opened by `open_record`.
-    NeedsMigration,
     /// `vault.key` is not trusted, not the four lines, or does not name this db and generation (one word, no detail).
     KeyFile(crate::key_file::KeyFileError),
     /// A password change was cut and the typed password is the OLD one while the db is already the new one: use the new password. Nothing is changed.
@@ -58,22 +45,17 @@ pub enum OpenError {
 impl OpenError {
     /// Every stable code, in one place: whoever carries a code across a border (the service's exit reason) reads this list instead of
     /// copying it. A test makes every variant's code appear here.
-    pub const CODES: [&'static str; 19] = [
-        "key-missing",
+    pub const CODES: [&'static str; 14] = [
         "vault-missing",
         "key-wrong",
         "busy",
-        "values-not-sealed",
-        "identity-not-sealed",
         "way-differs",
         "unseal",
-        "file-not-encrypted",
         "key-source",
         "io",
         "store",
         "key-file-missing",
         "key-file-orphan",
-        "needs-migration",
         "key-file",
         "password-changed",
         "change-not-done",
@@ -84,21 +66,16 @@ impl OpenError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Self::KeyMissing => "key-missing",
             Self::Missing => "vault-missing",
             Self::KeyWrong => "key-wrong",
             Self::Busy => "busy",
-            Self::PlainValues => "values-not-sealed",
-            Self::PlainIdentity => "identity-not-sealed",
             Self::WayDiffers => "way-differs",
             Self::Unseal(_) => "unseal",
-            Self::Plaintext => "file-not-encrypted",
             Self::Source(_) => "key-source",
             Self::Io(_) => "io",
             Self::Store(_) => "store",
             Self::KeyFileMissing => "key-file-missing",
             Self::KeyFileOrphan => "key-file-orphan",
-            Self::NeedsMigration => "needs-migration",
             Self::KeyFile(_) => "key-file",
             Self::PasswordChanged => "password-changed",
             Self::ChangeNotDone => "change-not-done",

@@ -97,6 +97,7 @@ impl ValueSeal {
     ///
     /// # Errors
     /// `WayDiffers` when the file was sealed by another way; `Unseal` with the one refusal of the way; `Store`.
+    #[cfg(any(test, feature = "testing"))]
     pub(crate) async fn load_or_make(
         store: &Store,
         unsealer: &dyn Unsealer,

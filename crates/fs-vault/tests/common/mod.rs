@@ -11,9 +11,10 @@ use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference, Secret};
 use fs_objects::v5::{Clock, Store};
 use fs_vault::ValueSeal;
 use fs_vault::audit_store::StoreAudit;
+use fs_vault::open_record::open_record;
 use fs_vault::store_v5::V5Entries;
-use fs_vault::testing::{MemoryKeySource, RecordingAudit};
-use fs_vault::{AccessKind, KeyAccount, Kind, Label, NewEntry, VaultCore, open_or_init};
+use fs_vault::testing::RecordingAudit;
+use fs_vault::{AccessKind, Create, Kind, Label, NewEntry, VaultCore};
 
 /// The marker that must never show up anywhere.
 pub const CANARY: &[u8] = b"CANARY-7f3a9c-do-not-leak";
@@ -31,9 +32,6 @@ pub fn other() -> PersonRef {
         art: PersonArt::Person,
         abzug: None,
     }
-}
-pub fn account() -> KeyAccount {
-    KeyAccount::of("urn:uuid:0190aaaa-0000-7000-8000-000000000001")
 }
 /// The management field of the person (a form field of the management package): the only door that manages entries.
 pub fn door() -> AccessKind {
@@ -116,16 +114,21 @@ pub struct Env {
     pub seal: Arc<ValueSeal>,
     pub path: std::path::PathBuf,
     pub dir: tempfile::TempDir,
-    pub keys: MemoryKeySource,
 }
 
 pub async fn env() -> Env {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
-    let keys = MemoryKeySource::new();
-    let opened = open_or_init(&path, &account(), &keys, &TestUnsealer, &NoPerson, 1_000)
-        .await
-        .unwrap();
+    let opened = open_record(
+        &path,
+        &TestUnsealer,
+        &NoPerson,
+        1_000,
+        Create::May,
+        std::time::Duration::from_secs(5),
+    )
+    .await
+    .unwrap();
     let store = opened.store().clone();
     let seal = opened.seal().clone();
     let audit = RecordingAudit::default();
@@ -143,7 +146,6 @@ pub async fn env() -> Env {
         seal,
         path,
         dir,
-        keys,
     }
 }
 

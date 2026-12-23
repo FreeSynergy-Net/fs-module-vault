@@ -22,7 +22,6 @@ pub mod key_file;
 pub mod key_swap;
 pub mod kind_rules;
 pub mod meta;
-mod old_shapes;
 pub mod open;
 mod open_error;
 pub mod open_record;
@@ -31,7 +30,6 @@ pub mod policy;
 pub mod proof;
 pub mod refusal;
 pub mod repository;
-pub mod resolve;
 pub mod root_key;
 pub mod rotation;
 mod rotation_source;
@@ -62,7 +60,7 @@ pub use audit::{Action, AuditEvent, AuditLog};
 pub use create::Create;
 pub use door::{AccessKind, AccessName, consent_name, entry_kind, no_door};
 pub use meta::{EntryMeta, Kind, Label, Purpose};
-pub use open::{OpenError, Opened, open_or_init, open_or_init_within, open_within};
+pub use open::{OpenError, Opened};
 pub use policy::DoorRules;
 pub use proof::{
     At, Challenge, ChallengeId, ChallengeWords, ConnectionId, Ledger, LedgerFlaw, NoPasswordProof,

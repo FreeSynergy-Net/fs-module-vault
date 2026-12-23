@@ -1,38 +1,18 @@
-//! Open the vault file, or make it: the one function and its table.
+//! What the open of the vault file hands out: the store, the seal and the start lock ([`Opened`]), and the error word of a failed engine open.
 //!
-//! Pattern: Template method – the fixed order take the start lock, fetch key, check the file, open encrypted, register
-//! the tables; the variants (lock busy / no file / no key / wrong key / plaintext file / I/O or engine error) all end
-//! in a refusal or a store, never in a silent new key. The start lock goes out with the store ([`Opened`]) and lives
-//! as long as the [`crate::VaultCore`] that holds it: one core per file, in this process and in any other.
+//! Pattern: Guard + Data holder – the open itself is `open_record` (the files decide the way, O2; a db without `vault.key` is refused, never given
+//! a new key). The start lock goes out with the store ([`Opened`]) and lives as long as the [`crate::VaultCore`] that holds it: one core per file,
+//! in this process and in any other.
 
-use std::io::Read;
-use std::path::Path;
 use std::sync::Arc;
 
 use fs_objects::v5::Store;
 use fs_vault_envelope::{Ask, Unsealer};
 
-use crate::create::Create;
-use crate::old_shapes::{refuse_plain_identity, refuse_plain_values};
-use crate::resolve::resolve_key;
-use crate::root_key::{KeyAccount, RootKeySource, VaultFileKey};
 use crate::seal::ValueSeal;
-use crate::start_lock::{DEFAULT_WAIT, StartLock};
-use crate::store_v5::V5Entries;
-use crate::tables::DOMAIN;
+use crate::start_lock::StartLock;
 
 pub use crate::open_error::OpenError;
-
-/// The first 16 bytes of every plain `SQLite` file.
-const PLAIN_HEADER: &[u8; 16] = b"SQLite format 3\0";
-
-fn is_plaintext(path: &Path) -> bool {
-    let mut head = [0_u8; 16];
-    std::fs::File::open(path)
-        .and_then(|mut f| f.read_exact(&mut head))
-        .is_ok()
-        && &head == PLAIN_HEADER
-}
 
 /// Only a failed decryption is the key's fault; every other engine message (damaged, short, locked) is `Store`, so
 /// no screen may offer "new key" (= data loss) for a file that merely cannot be read now.
@@ -45,7 +25,7 @@ pub(crate) fn open_failed(e: &impl std::fmt::Display) -> OpenError {
     }
 }
 
-/// What `open_or_init` hands out: the store and the start lock that must live as long as the core built on it.
+/// What `open_record` hands out: the store and the start lock that must live as long as the core built on it.
 ///
 /// Pattern: Guard + Data holder – the lock rides along with the store; [`crate::VaultCore::open`] consumes it, so the
 /// lock and every store clone fall together with the core. The fields are private: nobody can keep a store clone
@@ -134,116 +114,4 @@ impl Opened {
     pub fn into_lock(self) -> StartLock {
         self.lock
     }
-}
-
-/// | lock | file | key in the source | result |
-/// |---|---|---|---|
-/// | held by another | any | any | `Busy` after the wait (default 30 s) |
-/// | free | missing | missing | `create`, new encrypted file |
-/// | free | missing | there | use it, new file |
-/// | free | there | missing | `KeyMissing` |
-/// | free | there, plain | there | `Plaintext` |
-/// | free | there | there, wrong | `KeyWrong` |
-/// | free | there | there | open, then the identity is opened by the way handed in |
-/// | free | existence or file creation fails (I/O) | any | `Io`, no key made |
-/// | free | there, damaged or engine says no (not decryption) | there | `Store` |
-///
-/// The identity of the sealed values is stored ONLY sealed by `unsealer` (the active way of the unseal profile; the
-/// caller finds it in its registry and hands in `ask`, the way to the person). Under the passphrase way `NoPerson`
-/// is refused as `Unseal(NoPerson)`; a file sealed by another way is `WayDiffers`; a file with an identity in the
-/// clear is `PlainIdentity` (refused, untouched).
-///
-/// The lock lives in the result: hold it as long as the vault is in use.
-///
-/// # Errors
-/// [`OpenError`].
-pub async fn open_or_init(
-    path: &Path,
-    account: &KeyAccount,
-    source: &dyn RootKeySource,
-    unsealer: &dyn Unsealer,
-    ask: &dyn Ask,
-    now: i64,
-) -> Result<Opened, OpenError> {
-    open_or_init_within(path, account, source, unsealer, ask, now, DEFAULT_WAIT).await
-}
-
-/// [`open_or_init`] with an own cap for the wait on the start lock.
-///
-/// # Errors
-/// [`OpenError`]; `Busy` when the lock is not free within `wait`.
-pub async fn open_or_init_within(
-    path: &Path,
-    account: &KeyAccount,
-    source: &dyn RootKeySource,
-    unsealer: &dyn Unsealer,
-    ask: &dyn Ask,
-    now: i64,
-    wait: std::time::Duration,
-) -> Result<Opened, OpenError> {
-    open_within(path, account, source, unsealer, ask, now, Create::May, wait).await
-}
-
-/// [`open_or_init_within`] with the policy of making a new vault: [`Create::Never`] refuses a missing file as
-/// [`OpenError::Missing`] under the start lock, before any key is fetched or made and before any file is created.
-///
-/// Honest limit: the file can still be removed by a program of the same OS user in the short time between this check and the
-/// engine opening it; that is the same-user limit of the whole vault (D8), not closed here.
-///
-/// # Errors
-/// [`OpenError`]; `Missing` for a missing file under [`Create::Never`].
-#[allow(clippy::too_many_arguments)] // one open: the file, who, the key, the way, the person, the clock, the policy, the wait
-pub async fn open_within(
-    path: &Path,
-    account: &KeyAccount,
-    source: &dyn RootKeySource,
-    unsealer: &dyn Unsealer,
-    ask: &dyn Ask,
-    now: i64,
-    create: Create,
-    wait: std::time::Duration,
-) -> Result<Opened, OpenError> {
-    // A first look, only so that a refusal makes not even a lock file; the one that counts is made again under the lock.
-    if create == Create::Never
-        && !path
-            .try_exists()
-            .map_err(|e| OpenError::Io(e.to_string()))?
-    {
-        return Err(OpenError::Missing);
-    }
-    let lock = StartLock::acquire(path, wait).await?;
-    let (exists, key) = resolve_key(path, account, source, create)?;
-    if exists && is_plaintext(path) {
-        return Err(OpenError::Plaintext);
-    }
-    let name = path
-        .to_str()
-        .ok_or_else(|| OpenError::Store("path is not text".into()))?;
-    let keys = VaultFileKey::new(key);
-    let store = Store::open_encrypted(name, now, &keys, "vault")
-        .await
-        .map_err(|e| open_failed(&e))?;
-    refuse_plain_values(&store).await?;
-    refuse_plain_identity(&store).await?;
-    store
-        .register_domain(&DOMAIN, now)
-        .await
-        .map_err(|e| OpenError::Store(e.to_string()))?;
-    let seal = ValueSeal::load_or_make(&store, unsealer, ask).await?;
-    let (store, seal) = (Arc::new(store), Arc::new(seal));
-    // Every value gets its own key (K-09, R7): the pass runs right after the unseal, before anyone reads; a failure refuses the open.
-    let entries = V5Entries::new(store.clone(), seal.clone());
-    entries
-        .reseal_legacy()
-        .await
-        .map_err(|_| OpenError::Store("entry keys: a value could not be sealed again".into()))?;
-    // The old ciphertext leaves the log now; a busy log is tried again at the next start and never refuses the open (K5 on R2).
-    let log_truncated = entries.settle_log().await;
-    Ok(Opened {
-        store,
-        seal,
-        lock,
-        log_truncated,
-        record: None,
-    })
 }

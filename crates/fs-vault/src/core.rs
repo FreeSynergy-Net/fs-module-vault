@@ -55,7 +55,7 @@ pub struct VaultCore {
 }
 
 impl VaultCore {
-    /// The one public way to a core: it consumes the [`Opened`] of `open_or_init`, so the start lock and every clone of the
+    /// The one public way to a core: it consumes the [`Opened`] of `open_record`, so the start lock and every clone of the
     /// store live and die with this core (the repository and the audit log hold the only clones). The audit log is the
     /// one in the vault file ([`StoreAudit`]); `me` is the owner of every entry.
     #[must_use]

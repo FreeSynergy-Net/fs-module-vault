@@ -4,7 +4,7 @@
 //! matching row must fail).
 
 mod common;
-use common::{account, door, me, runner};
+use common::{door, me, runner};
 use fs_kernel_types::SecretId;
 use fs_vault::{
     At, Challenge, ChallengeId, ConnectionId, Ledger, LedgerFlaw, PresenceProof, ProofKind,
@@ -104,7 +104,7 @@ fn rows(flaw: LedgerFlaw) -> Vec<&'static str> {
 
 #[test]
 fn the_real_ledger_keeps_every_rule() {
-    let _ = (account(), me());
+    let _ = me();
     assert_eq!(rows(LedgerFlaw::None), Vec::<&str>::new());
 }
 
