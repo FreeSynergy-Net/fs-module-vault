@@ -244,3 +244,5 @@ These are the open items for this repo.
 - [ ] 23.12.2026 (advisor 4 K7 on K5) `log_settled` folds every checkpoint error into "not truncated": keep busy as the named state but give a real engine error (I/O, corrupt) its own word and a log line.
 - [ ] 23.12.2026 (advisors 3 + 4 K8 on K5) show `Opened::log_truncated() == false` as a warn log line and a status word, so a log that stays busy is seen.
 - [ ] 23.12.2026 (K-19 built, K-21 met by construction) the tombstone keeps no "forgotten-at": the repository has no clock; the audit line carries the time. Add it only if a reader needs it.
+
+- [ ] 23.12.2026 (Advisor 4, W1 musts for the head that FIRST uses the record, W3/W4) R1: the record payload is sealed under the fixed reserved binding (`key_record.rs`) with the same envelope and recipient as the wrapped entry keys: the vault MUST refuse that reserved id as an entry id (or the K2 layer word lands first), so a record and a wrapped key are never readable as each other; row. R2: the FILE KEY comes from the OS random source (`getrandom`), with a row (a fresh key is never equal to another and has the full length).
