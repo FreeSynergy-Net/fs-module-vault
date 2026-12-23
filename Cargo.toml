@@ -8,7 +8,7 @@ authors = ["FreeSynergy <support@freesynergy.net>"]
 repository = "https://github.com/FreeSynergy-Net/fs-module-vault"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-rust-version = "1.89"
+rust-version = "1.95"
 
 # scrypt (age passphrase) is memory-hard: dependencies are optimised in dev and test builds so the tests stay fast.
 [profile.dev.package."*"]
