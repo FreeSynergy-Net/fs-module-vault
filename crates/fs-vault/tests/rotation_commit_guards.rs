@@ -112,3 +112,55 @@ async fn a_prepared_pair_of_another_vault_and_a_foreign_old_way_are_refused() {
     .await;
     assert_eq!(r.err(), Some(ChangeRefusal::NotChangeable));
 }
+
+/// K7 (TAG condition of Advisor3 + Advisor4): an UPDATE-only verb (`rotate` starts a rotation: no new row in any copied table but its audit line, an update of the entry state) between prepare and commit, on a core over the REAL audit store, is refused.
+#[tokio::test]
+async fn an_update_only_verb_between_prepare_and_commit_is_refused_on_the_real_audit_store() {
+    use fs_vault::{VaultCore, testing::spent};
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("vault.db");
+    let opened = vault(dir.path()).await;
+    let core_over = |o: &Opened| {
+        VaultCore::new(
+            Box::new(V5Entries::new(o.store().clone(), o.seal().clone())),
+            Box::new(fs_vault::audit_store::StoreAudit::new(o.store().clone())),
+            common::me(),
+            common::clock(),
+        )
+    };
+    let core = core_over(&opened);
+    let id = core
+        .input(&common::door(), common::new_entry(), common::secret(b"one"))
+        .await
+        .unwrap();
+    common::agree(&core, id).await;
+    drop(core);
+    let made = change(&opened, dir.path()).await;
+    let core = core_over(&opened);
+    core.rotate(
+        &common::door(),
+        id,
+        spent(Verb::Rotate, id, &common::door(), None),
+    )
+    .await
+    .unwrap();
+    drop(core);
+    let r = fs_vault::rotation::commit(opened, &db, made).await;
+    assert!(matches!(r, Err(OpenError::Store(_))));
+    assert!(!dir.path().join("vault.db.new").exists());
+    let again = open_record(
+        &db,
+        &Way(Proof::Knowledge),
+        &Types::new("old-password"),
+        1,
+        Create::Never,
+        WAIT,
+    )
+    .await
+    .unwrap();
+    let repo = V5Entries::new(again.store().clone(), again.seal().clone());
+    assert_eq!(
+        repo.value(id).await.unwrap().unwrap().expose_secret(),
+        b"one"
+    );
+}
