@@ -30,6 +30,7 @@ pub mod rules_kit;
 pub mod seal;
 pub mod start_lock;
 pub mod state;
+mod store_erase;
 mod store_read;
 mod store_reseal;
 mod store_tx;

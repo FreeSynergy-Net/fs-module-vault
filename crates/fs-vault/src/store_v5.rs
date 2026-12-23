@@ -279,6 +279,10 @@ impl EntryRepository for V5Entries {
 
     async fn wipe(&self, id: SecretId) -> Result<(), RepoError> {
         let i = id_value(id.object_id());
+        // K-09 R2, the part the engine lets us do: the write-ahead log is truncated BEFORE and AFTER the delete, so no copy of the row's pages (value and
+        // WRAPPED KEY) is left in the log. The freed page in the main file is NOT overwritten: the engine has no `secure_delete` and its `VACUUM` is an
+        // experimental switch of the store layer (see `store_erase.rs`).
+        self.checkpoint().await?;
         self.tx(vec![
             ("DELETE FROM vault_value WHERE entry = ?", vec![i.clone()]),
             (
@@ -286,6 +290,7 @@ impl EntryRepository for V5Entries {
                 vec![i],
             ),
         ])
-        .await
+        .await?;
+        self.checkpoint().await
     }
 }
