@@ -10,7 +10,7 @@ rust-version.workspace = true
 publish = false
 
 [features]
-# Test sources (MemoryKeySource, RecordingAudit, ScriptedAudit); never compiled into the service binary.
+# Test doubles (RecordingAudit, TestUnsealer, ScriptedAudit); never compiled into the service binary.
 testing = []
 
 [dependencies]

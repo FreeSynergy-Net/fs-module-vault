@@ -5,9 +5,8 @@
 //! (twice, by the prompt's own confirmation) and never comes from a caller. The old password was proved before by the caller of this
 //! object (a fresh proof, `Verb::ChangeWay`), so nothing here asks for it again.
 //!
-//! Atomic: the new seal is made first, then ONE transaction replaces the stored row (`ValueSeal::rewrap`), so a stop between the two
-//! steps leaves the OLD seal, and a finished replace leaves the NEW one; there is no state with neither. Honest limit: the old sealed
-//! row can stay in free pages or the log of the file until they are reused (card S3); a leaked old password is not made harmless.
+//! The act itself is the ROTATION of a record vault (`rotation_way.rs`): a new identity and a new file key in a new file pair, swapped in under a
+//! lock-out of the running core; the old password opens nothing of the new pair. This file holds the rule for the new password and the trait.
 
 use std::sync::Arc;
 

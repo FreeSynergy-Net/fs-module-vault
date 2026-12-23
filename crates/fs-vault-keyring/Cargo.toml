@@ -1,6 +1,6 @@
 [package]
 name = "fs-vault-keyring"
-description = "FreeSynergy module vault: the Unsealer registry (passphrase by default, os keyring as the convenient choice) and OsKeyring, the RootKeySource over the system keyring"
+description = "FreeSynergy module vault: the Unsealer registry (passphrase by default, os keyring as the convenient choice) and OsKeyring, the secret store over the system keyring (for the keyring way)"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
