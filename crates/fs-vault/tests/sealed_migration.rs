@@ -68,6 +68,8 @@ async fn an_old_file_without_values_is_migrated_and_works() {
     let opened = open_or_init(&path, &account(), &keys, &TestUnsealer, &NoPerson, 2)
         .await
         .unwrap();
+    // An idle log is truncated at the open; a busy one would be a named state, never a refusal (K5 on R2).
+    assert!(opened.log_truncated());
     let core = VaultCore::open(opened, me(), clock());
     let id = core
         .input(&door(), new_entry(), secret(b"after-migration"))

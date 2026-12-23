@@ -138,9 +138,17 @@ pub struct Opened {
     pub(crate) store: Arc<Store>,
     pub(crate) seal: Arc<ValueSeal>,
     lock: StartLock,
+    log_truncated: bool,
 }
 
 impl Opened {
+    /// `false` when the write-ahead log was busy at the open (a second reader held it): the old sealed bytes may still be in the log until the
+    /// next start tries again. The open itself succeeded; this is a named state, never a refusal.
+    #[must_use]
+    pub fn log_truncated(&self) -> bool {
+        self.log_truncated
+    }
+
     pub(crate) fn into_parts(self) -> (Arc<Store>, Arc<ValueSeal>, StartLock) {
         (self.store, self.seal, self.lock)
     }
@@ -276,9 +284,17 @@ pub async fn open_within(
     let seal = ValueSeal::load_or_make(&store, unsealer, ask).await?;
     let (store, seal) = (Arc::new(store), Arc::new(seal));
     // Every value gets its own key (K-09, R7): the pass runs right after the unseal, before anyone reads; a failure refuses the open.
-    V5Entries::new(store.clone(), seal.clone())
+    let entries = V5Entries::new(store.clone(), seal.clone());
+    entries
         .reseal_legacy()
         .await
         .map_err(|_| OpenError::Store("entry keys: a value could not be sealed again".into()))?;
-    Ok(Opened { store, seal, lock })
+    // The old ciphertext leaves the log now; a busy log is tried again at the next start and never refuses the open (K5 on R2).
+    let log_truncated = entries.settle_log().await;
+    Ok(Opened {
+        store,
+        seal,
+        lock,
+        log_truncated,
+    })
 }
