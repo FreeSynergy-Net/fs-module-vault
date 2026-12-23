@@ -3,7 +3,7 @@
 //! Pattern: Facade over `Consent` - what the person is asked is built here, from what the verb is about, once.
 
 use fs_kernel_interfaces::vault::VaultDenied;
-use fs_kernel_types::SecretId as WireId;
+use fs_kernel_types::SecretId;
 use fs_vault::{AccessName, Spent, Verb};
 
 use crate::bridge;
@@ -17,7 +17,7 @@ impl ServedAccess {
     pub(crate) async fn confirmed(
         &self,
         verb: Verb,
-        id: &WireId,
+        id: &SecretId,
         door: Option<&AccessName>,
     ) -> Result<Spent, VaultDenied> {
         let meta = self

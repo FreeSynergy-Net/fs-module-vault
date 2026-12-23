@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use fs_kernel_interfaces::vault::{LeaseSource, StampClock, VaultDenied, VaultReason};
-use fs_kernel_types::Secret as WireSecret;
+use fs_kernel_types::Secret;
 use fs_vault::{Lease, VaultCore};
 
 use crate::bridge;
@@ -74,7 +74,7 @@ impl OneUse {
 
 #[async_trait(?Send)]
 impl LeaseSource for OneUse {
-    async fn material(self: Box<Self>) -> Result<WireSecret<Vec<u8>>, VaultDenied> {
+    async fn material(self: Box<Self>) -> Result<Secret<Vec<u8>>, VaultDenied> {
         if self.over() {
             return Err(VaultDenied::because(VaultReason::LeaseUsed));
         }

@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use fs_kernel_interfaces::vault::{AccessKind, FieldSink, PendingInput, PendingSink, VaultDenied};
-use fs_kernel_types::{Secret as WireSecret, SecretId as WireId};
+use fs_kernel_types::{Secret, SecretId};
 use fs_vault::{NewEntry, PendingTarget, VaultCore};
 
 use crate::bridge;
@@ -20,7 +20,7 @@ pub struct Parts {
     /// The access that made the field.
     pub access: AccessKind,
     /// The entry of a rotation.
-    pub id: Option<WireId>,
+    pub id: Option<SecretId>,
     /// The entry of an input.
     pub new: Option<NewEntry>,
     /// Whom a typed secret is for: with it the secret waits for that module's door.
@@ -42,14 +42,14 @@ impl InputSink {
 
 #[async_trait(?Send)]
 impl FieldSink for InputSink {
-    async fn submit(self: Box<Self>, value: WireSecret<Vec<u8>>) -> Result<WireId, VaultDenied> {
+    async fn submit(self: Box<Self>, value: Secret<Vec<u8>>) -> Result<SecretId, VaultDenied> {
         self.store(value).await.map(|(id, _)| id)
     }
 
     async fn submit_pending(
         self: Box<Self>,
-        value: WireSecret<Vec<u8>>,
-    ) -> Result<(WireId, PendingInput), VaultDenied> {
+        value: Secret<Vec<u8>>,
+    ) -> Result<(SecretId, PendingInput), VaultDenied> {
         let core = Rc::clone(&self.0.core);
         let guard = Rc::clone(&self.0.guard);
         let (id, waiting) = self.store(value).await?;
@@ -66,7 +66,7 @@ impl FieldSink for InputSink {
 
 impl InputSink {
     /// Takes the value into the core: waiting for the target's door when the dialog named one, else a new entry at once.
-    async fn store(self, value: WireSecret<Vec<u8>>) -> Result<(WireId, bool), VaultDenied> {
+    async fn store(self, value: Secret<Vec<u8>>) -> Result<(SecretId, bool), VaultDenied> {
         let Parts {
             core,
             access,
@@ -129,7 +129,7 @@ impl RotateSink {
 
 #[async_trait(?Send)]
 impl FieldSink for RotateSink {
-    async fn submit(self: Box<Self>, value: WireSecret<Vec<u8>>) -> Result<WireId, VaultDenied> {
+    async fn submit(self: Box<Self>, value: Secret<Vec<u8>>) -> Result<SecretId, VaultDenied> {
         let Parts {
             core,
             access,

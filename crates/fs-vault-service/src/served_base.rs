@@ -7,7 +7,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use fs_kernel_interfaces::vault::{AccessKind, VaultAction, VaultDenied};
-use fs_kernel_types::SecretId as WireId;
+use fs_kernel_types::SecretId;
 
 use crate::shared::Shared;
 
@@ -51,7 +51,7 @@ impl ServedAccess {
 
     pub(crate) fn sink(
         &self,
-        id: Option<WireId>,
+        id: Option<SecretId>,
         new: Option<fs_vault::NewEntry>,
     ) -> crate::field::Parts {
         crate::field::Parts {

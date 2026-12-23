@@ -14,7 +14,7 @@ use fs_kernel_interfaces::vault::{
     AccessName, EntryMeta as WireMeta, Lease as WireLease, NewEntry as WireNew, Purpose,
     SecretField, VaultAccess, VaultAction, VaultDenied,
 };
-use fs_kernel_types::{Secret as WireSecret, SecretId as WireId};
+use fs_kernel_types::{Secret, SecretId};
 use fs_vault::Verb;
 
 use crate::bridge;
@@ -27,7 +27,7 @@ use crate::served_base::ServedAccess;
 impl VaultAccess for ServedAccess {
     async fn lease(
         &self,
-        id: &WireId,
+        id: &SecretId,
         purpose: &Purpose,
         _stamped: &Stamped,
     ) -> Result<WireLease, VaultDenied> {
@@ -71,9 +71,9 @@ impl VaultAccess for ServedAccess {
 
     async fn show_once(
         &self,
-        id: &WireId,
+        id: &SecretId,
         _stamped: &Stamped,
-    ) -> Result<WireSecret<Vec<u8>>, VaultDenied> {
+    ) -> Result<Secret<Vec<u8>>, VaultDenied> {
         self.looked(VaultAction::ShowOnce)?;
         // A fresh proof first (the person sees WHAT is shown and to whom), then the core marks the entry shown and reads the value.
         let proof = self.confirmed(Verb::ShowOnce, id, None).await?;
@@ -99,7 +99,7 @@ impl VaultAccess for ServedAccess {
         entry: &WireNew,
         bytes: u16,
         _: &Stamped,
-    ) -> Result<WireId, VaultDenied> {
+    ) -> Result<SecretId, VaultDenied> {
         self.looked(VaultAction::Generate)?;
         let new = bridge::new_entry_in(entry)?;
         let core = &self.shared.core;
@@ -121,7 +121,7 @@ impl VaultAccess for ServedAccess {
         Ok(made)
     }
 
-    async fn rotate(&self, id: &WireId, _: &Stamped) -> Result<SecretField, VaultDenied> {
+    async fn rotate(&self, id: &SecretId, _: &Stamped) -> Result<SecretField, VaultDenied> {
         self.looked(VaultAction::Rotate)?;
         let proof = self.confirmed(Verb::Rotate, id, None).await?;
         let core = &self.shared.core;
@@ -133,42 +133,42 @@ impl VaultAccess for ServedAccess {
         ))))
     }
 
-    async fn confirm(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+    async fn confirm(&self, id: &SecretId, _: &Stamped) -> Result<(), VaultDenied> {
         self.looked(VaultAction::Confirm)?;
         let core = &self.shared.core;
         let done = core.confirm(&self.access, *id).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
-    async fn cancel_rotate(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+    async fn cancel_rotate(&self, id: &SecretId, _: &Stamped) -> Result<(), VaultDenied> {
         self.looked(VaultAction::CancelRotate)?;
         let core = &self.shared.core;
         let done = core.cancel_rotate(&self.access, *id).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
-    async fn disable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+    async fn disable(&self, id: &SecretId, _: &Stamped) -> Result<(), VaultDenied> {
         self.looked(VaultAction::Disable)?;
         let proof = self.confirmed(Verb::Disable, id, None).await?;
         let done = self.shared.core.disable(&self.access, *id, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
-    async fn enable(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+    async fn enable(&self, id: &SecretId, _: &Stamped) -> Result<(), VaultDenied> {
         self.looked(VaultAction::Enable)?;
         let proof = self.confirmed(Verb::Enable, id, None).await?;
         let done = self.shared.core.enable(&self.access, *id, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
-    async fn forget(&self, id: &WireId, _: &Stamped) -> Result<(), VaultDenied> {
+    async fn forget(&self, id: &SecretId, _: &Stamped) -> Result<(), VaultDenied> {
         self.looked(VaultAction::Forget)?;
         let proof = self.confirmed(Verb::Forget, id, None).await?;
         let done = self.shared.core.forget(&self.access, *id, proof).await;
         done.map_err(|e| bridge::denied(&e))
     }
 
-    async fn claim_input(&self, id: &WireId, stamped: &Stamped) -> Result<(), VaultDenied> {
+    async fn claim_input(&self, id: &SecretId, stamped: &Stamped) -> Result<(), VaultDenied> {
         self.looked(VaultAction::ClaimInput)?;
         crate::claim::claimed(&self.shared, &self.access, id, stamped).await
     }
@@ -180,7 +180,7 @@ impl VaultAccess for ServedAccess {
         done.map_err(|e| bridge::denied(&e))
     }
 
-    async fn meta(&self, id: &WireId, _: &Stamped) -> Result<WireMeta, VaultDenied> {
+    async fn meta(&self, id: &SecretId, _: &Stamped) -> Result<WireMeta, VaultDenied> {
         self.looked(VaultAction::Meta)?;
         let meta = self
             .shared
@@ -204,7 +204,7 @@ impl VaultAccess for ServedAccess {
 
     async fn allow(
         &self,
-        id: &WireId,
+        id: &SecretId,
         access: &AccessName,
         _: &Stamped,
     ) -> Result<(), VaultDenied> {

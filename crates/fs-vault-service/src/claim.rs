@@ -5,7 +5,7 @@
 
 use fs_kernel_interfaces::object::Stamped;
 use fs_kernel_interfaces::vault::{AccessKind, VaultAction, VaultDenied};
-use fs_kernel_types::SecretId as WireId;
+use fs_kernel_types::SecretId;
 
 use crate::bridge;
 use crate::shared::Shared;
@@ -18,7 +18,7 @@ use crate::shared::Shared;
 pub(crate) async fn claimed(
     shared: &Shared,
     access: &AccessKind,
-    id: &WireId,
+    id: &SecretId,
     stamped: &Stamped,
 ) -> Result<(), VaultDenied> {
     if !access.may(VaultAction::ClaimInput) {
