@@ -24,6 +24,9 @@ pub enum RepoError {
     /// The value is forgotten (the delete is committed), but the write-ahead log could not be truncated afterwards: a retry of the Forget is not
     /// needed, only of the truncation (K-09 R2, advisor 3 K1).
     ForgottenLogOpen,
+    /// A door name that is not in the one spelling a consent is stored under (upper case): nothing is written, because the read path
+    /// refuses such a name and the entry would read as a damaged row.
+    BadDoor,
 }
 
 impl std::fmt::Display for RepoError {
@@ -34,6 +37,7 @@ impl std::fmt::Display for RepoError {
             Self::Mismatch => f.write_str("mismatch"),
             Self::VersionEnd => f.write_str("entry version exhausted"),
             Self::ForgottenLogOpen => f.write_str("forgotten, log not truncated"),
+            Self::BadDoor => f.write_str("door name not canonical"),
         }
     }
 }

@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Changed (security, small; AI-written, Claude Sonnet 5.5, c4; advisor 3 card, row 7110): the repository write path refuses what its own read path refuses: `insert` with an upper-case door in `allowed` and `allow` of an upper-case door answer the new `RepoError::BadDoor` and write nothing, so no path stores a consent that reads back as a damaged row. The pinning row now plants its damaged row by raw SQL.
+
 - Changed (security; AI-written, Claude Sonnet 5.5, c4; advisor 4 K1 and K2 on the small heads): (K1) the proof ledger binds the ASKING door of a challenge like the door: a proof given for another asker is refused (`proof-wrong-asker`, `ProofRefusal::WrongAsker`), with the mutant `LedgerFlaw::IgnoresAsker` and its row. (K2) a door name with upper case is refused before any consent is stored for it (`consent_name`, `allow`: `bad-input`; `is_canonical`), so `runner:FS-X` cannot become a second door for `runner:fs-x`. A store that already holds a consent under an upper-case name now reads that entry as a damaged row, and the whole answer fails (H3b): it does NOT keep matching. The vault is unreleased, so there is no migration (test `a_consent_stored_under_an_upper_case_door_reads_as_a_damaged_row`).
 
 - Changed (breaking for a template set and for `Challenge`; AI-written, Claude Sonnet 5.5, c4; advisors 1 + 2, 21.12.2026): the sentence of an `allow` names the door that ASKS as well as the door that is given consent: `Challenge` has the field `asker`, the placeholder `{asker}` exists, and the `allow` template must contain it (`TemplateWords::new` refuses a set without it). Shipped words: `Allow {door} to use "{entry}" (asked by {asker}).`

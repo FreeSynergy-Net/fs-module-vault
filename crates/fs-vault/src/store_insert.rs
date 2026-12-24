@@ -13,6 +13,13 @@ use crate::store_v5::{V5Entries, err, int_of, sealed_text, wrapped_text};
 
 impl V5Entries {
     pub(crate) async fn insert_rows(&self, m: &EntryMeta, value: Value) -> Result<(), RepoError> {
+        // No path stores a door its own read refuses (`consent_name`): refuse before any row is written.
+        if m.allowed
+            .iter()
+            .any(|door| !crate::door::is_canonical(door))
+        {
+            return Err(RepoError::BadDoor);
+        }
         let id = id_text(m.id.object_id());
         let first = EntryVersion::new(1);
         let (sealed, wrapped) = self.seal.seal_entry(Binding::new(m.id, first), &value)?;

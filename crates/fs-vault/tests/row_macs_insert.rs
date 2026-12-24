@@ -78,21 +78,59 @@ async fn an_entry_with_a_free_id_is_inserted_as_before() {
     assert!(repo(&e).value(id).await.unwrap().is_some());
 }
 
-/// A consent stored under an upper-case door name (made before the vault refused such names, or by a repository that did not look) is
-/// read back through `consent_name`, which refuses upper case: the entry reads as a damaged row and, as for every damaged row, the
-/// whole answer fails (H3b). The consent does NOT keep matching.
+/// A consent row under an upper-case door name that stands in the file anyway (made before the vault refused such names; planted by raw
+/// SQL here, since no write path stores one any more) reads back as a damaged row, and the whole answer fails (H3b). The planted row has
+/// no valid MAC either, so this row pins the damaged-row answer; that the NAME is refused is pinned at the write by the two rows below.
 #[tokio::test]
-async fn a_consent_stored_under_an_upper_case_door_reads_as_a_damaged_row() {
-    use fs_kernel_interfaces::vault::AccessName;
-    use fs_kernel_types::CheckedName;
+async fn a_consent_row_planted_under_an_upper_case_door_reads_as_a_damaged_row() {
     let e = env().await;
     let id = SecretId::new(fs_kernel_types::ObjectId([0x44; 16]));
-    let mut meta = meta_of_id(id);
-    meta.allowed = vec![AccessName::parse("runner:FS-UPPER").unwrap()];
-    repo(&e).insert(&meta, secret(b"v")).await.unwrap();
+    repo(&e)
+        .insert(&meta_of_id(id), secret(b"v"))
+        .await
+        .unwrap();
+    raw(
+        &e,
+        "INSERT INTO vault_allowed (entry, door, mac) VALUES (?, 'runner:FS-UPPER', '00')",
+        vec![id_value(id.object_id())],
+    )
+    .await;
     let r = repo(&e).meta(id).await;
     assert!(
         matches!(&r, Err(RepoError::Store(m)) if m == "damaged row"),
         "{r:?}"
     );
+}
+
+/// The write path refuses what the read path refuses: an insert naming an upper-case door writes nothing.
+#[tokio::test]
+async fn an_insert_with_an_upper_case_door_is_refused_and_writes_nothing() {
+    use fs_kernel_interfaces::vault::AccessName;
+    use fs_kernel_types::CheckedName;
+    let e = env().await;
+    let id = SecretId::new(fs_kernel_types::ObjectId([0x45; 16]));
+    let mut meta = meta_of_id(id);
+    meta.allowed = vec![AccessName::parse("runner:FS-UPPER").unwrap()];
+    let r = repo(&e).insert(&meta, secret(b"v")).await;
+    assert!(matches!(r, Err(RepoError::BadDoor)), "{r:?}");
+    assert_eq!(count_entries(&e, id).await, 0);
+}
+
+/// The same for `allow` on an entry that exists: the consent is not stored and the entry keeps reading.
+#[tokio::test]
+async fn an_allow_of_an_upper_case_door_is_refused_and_the_entry_keeps_reading() {
+    use fs_kernel_interfaces::vault::AccessName;
+    use fs_kernel_types::CheckedName;
+    let e = env().await;
+    let id = SecretId::new(fs_kernel_types::ObjectId([0x46; 16]));
+    repo(&e)
+        .insert(&meta_of_id(id), secret(b"v"))
+        .await
+        .unwrap();
+    let r = repo(&e)
+        .allow(id, &AccessName::parse("runner:FS-UPPER").unwrap())
+        .await;
+    assert!(matches!(r, Err(RepoError::BadDoor)), "{r:?}");
+    let kept = repo(&e).meta(id).await.unwrap().expect("entry");
+    assert_eq!(kept.allowed, Vec::new());
 }

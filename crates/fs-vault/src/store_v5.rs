@@ -142,6 +142,9 @@ impl EntryRepository for V5Entries {
     }
 
     async fn allow(&self, id: SecretId, name: &AccessName) -> Result<(), RepoError> {
+        if !crate::door::is_canonical(name) {
+            return Err(RepoError::BadDoor);
+        }
         let (e, n) = (id_text(id.object_id()), name.to_string());
         self.tx(&e, vec![(
             "INSERT INTO vault_allowed (entry, door, mac) SELECT ?, ?, '' WHERE NOT EXISTS (SELECT 1 FROM vault_allowed WHERE entry = ? AND door = ?)",
