@@ -2,6 +2,7 @@
 
 These are the open items for this repo.
 
+- [ ] 24.12.2026 Vault package: an rpm and a service unit for the vault service, then a container step in C3's recipe (/srv/FreeSynergy/.scratch/c3/proof/PROOF.md) that installs it, starts it and checks the door and the beat file. Until then the move to the 0.17 family is proven only by the real-socket integration tests (`wire_serve` and the others, with the real `Reach` and `PrivateDataDir`), NOT from an installed package; the real start (`program::serve`) asks a passphrase through pinentry.
 - [ ] After CN-1 (fs-kernel-connection base): long-lived revocable session leases for userbot ways (`setup-shared`, `setup-system`): the holder sees the session (device, since when, last use), one button revokes it (the kind ends it at the platform, the lease is deleted and never re-used); only the one process of that account opens the lease, the secret never appears in a log, error or crash report (PLAN-cooperation-platforms Revision 9, CONTRACT-connection Rev 2 and kit row 12). Changes: this repo.
 - [ ] `fs-vault-envelope`: regenerate `src/sealed_value_capnp.rs` by a tool in fs-tool-release (today: the `regenerate` way of fs-kernel-interfaces, by hand).
 - [ ] P6 rest: the facts are read ONCE at start (the catalog module must be running then; with nothing read the service refuses every introduction): re-read when a package is installed or removed (the catalog feed or a retry on a miss); a by-hand run against the real catalog service; the old file-source types removed when nothing uses them.
