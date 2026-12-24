@@ -40,12 +40,32 @@ impl OwnTerminal {
 
     /// The terminal this process is attached to through its standard input, with the terminal type of its environment; `None` without one.
     pub(crate) fn of_this_process() -> Option<Self> {
-        if !std::io::stdin().is_terminal() {
+        Self::of_this_process_in(std::env::vars_os())
+    }
+
+    /// The same for the environment `env` (what the prompt would inherit): a graphical session wins, the prompt is then a window and keeps its own
+    /// process group and the group kill (Advisor 1, M1).
+    pub(crate) fn of_this_process_in(
+        env: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+    ) -> Option<Self> {
+        if graphical(env) || !std::io::stdin().is_terminal() {
             return None;
         }
-        // `/proc/self/fd/0` names the terminal on Linux; where it does not exist nothing is passed (the curses flavour then fails closed).
-        let name = std::fs::read_link("/proc/self/fd/0").ok()?;
-        Self::checked(name.to_str()?, &std::env::var("TERM").ok()?)
+        let stdin = rustix::stdio::stdin();
+        // The terminal must be OURS: a service that was given someone else's terminal (sudo, su, a shared console) would draw the passphrase prompt
+        // on their screen and take their keys (Advisor 2). Nothing is passed then, and the curses flavour fails closed.
+        let owner = rustix::fs::fstat(stdin).ok()?.st_uid;
+        if !ours(owner, rustix::process::geteuid().as_raw()) {
+            return None;
+        }
+        // The name of the terminal of this process, as the system gives it (Linux, macOS, BSD).
+        let name = rustix::termios::ttyname(stdin, Vec::new()).ok()?;
+        Self::checked(name.to_str().ok()?, &std::env::var("TERM").ok()?)
+    }
+
+    /// The terminal type, already checked: the only `TERM` the prompt gets.
+    pub(crate) fn kind(&self) -> &str {
+        &self.kind
     }
 
     /// The two `OPTION` parameters, in the order they are sent.
@@ -57,9 +77,40 @@ impl OwnTerminal {
     }
 }
 
+/// Whether the terminal's owner is the user the service runs as.
+const fn ours(owner: u32, effective: u32) -> bool {
+    owner == effective
+}
+
+/// Whether the environment names a window system.
+fn graphical(env: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>) -> bool {
+    env.into_iter()
+        .any(|(name, value)| (name == "DISPLAY" || name == "WAYLAND_DISPLAY") && !value.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn pair(a: &str, b: &str) -> (std::ffi::OsString, std::ffi::OsString) {
+        (a.into(), b.into())
+    }
+
+    #[test]
+    fn only_a_terminal_of_the_user_the_service_runs_as_is_used() {
+        assert!(ours(1002, 1002));
+        assert!(!ours(0, 1002), "root's console is not ours");
+        assert!(!ours(1001, 1002), "another user's terminal is not ours");
+    }
+
+    #[test]
+    fn a_window_system_in_the_environment_wins_over_the_terminal() {
+        assert!(graphical([pair("DISPLAY", ":0")]));
+        assert!(graphical([pair("WAYLAND_DISPLAY", "wayland-1")]));
+        assert!(!graphical([pair("DISPLAY", ""), pair("TERM", "xterm")]));
+        assert!(!graphical([pair("TERM", "xterm")]));
+        assert!(OwnTerminal::of_this_process_in([pair("DISPLAY", ":0")]).is_none());
+    }
 
     #[test]
     fn a_plain_terminal_is_accepted() {

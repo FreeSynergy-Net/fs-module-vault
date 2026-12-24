@@ -6,6 +6,11 @@
 //!
 //! The program is started and ended by this crate (`session.rs`): a prompt that outlives its timeout is killed.
 //!
+//! A curses flavour draws on the terminal of the SERVICE itself (`tty.rs`: only when no window system is in the environment, the terminal is
+//! the service's own user's and its name is of a plain shape). The program then shares the foreground group of that terminal: a Ctrl-C there
+//! also reaches the service; a curses prompt starts no helper (without its own group a helper would not be ended); the program opens the
+//! terminal again by its name, so the name is re-resolved (same user only).
+//!
 //! Honest limit: the prompt is as trustworthy as the pinentry binary at that path and the display it opens on; a program of the
 //! same OS user could still read the typed text from a compromised display server. This is the proof kind that exists on
 //! Linux and macOS today; the OS presence check follows before V1.

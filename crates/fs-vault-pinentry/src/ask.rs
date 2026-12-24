@@ -101,7 +101,7 @@ impl PinentryAsk {
             self.program.as_path(),
             deadline,
             self.courtesy,
-            own.is_none(),
+            own.as_ref(),
         )
         .ok()?;
         let typed = Self::converse(&mut session, dialog, own.as_ref()).ok()??;

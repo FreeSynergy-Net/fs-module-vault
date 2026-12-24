@@ -13,7 +13,7 @@ fn the_terminal_options_come_first_and_name_the_given_terminal() {
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("cmds");
     let script = format!(
-        "#!/bin/sh\necho 'OK hi'\nwhile read -r line; do\n  echo \"$line\" >> {}\n  case \"$line\" in\n    GETPIN*) echo 'D pw'; echo OK ;;\n    BYE*) echo OK; exit 0 ;;\n    *) echo OK ;;\n  esac\ndone\n",
+        "#!/bin/sh\necho \"TERM=${{TERM:-unset}}\" > {0}.term\necho 'OK hi'\nwhile read -r line; do\n  echo \"$line\" >> {0}\n  case \"$line\" in\n    GETPIN*) echo 'D pw'; echo OK ;;\n    BYE*) echo OK; exit 0 ;;\n    *) echo OK ;;\n  esac\ndone\n",
         log.display()
     );
     let path = dir.path().join("pinentry-log");
@@ -32,6 +32,9 @@ fn the_terminal_options_come_first_and_name_the_given_terminal() {
         lines[2].starts_with("SETDESC"),
         "the options come before any question: {seen}"
     );
+    // The only TERM the program gets is the checked type of the terminal it draws on, never the inherited one.
+    let term = std::fs::read_to_string(format!("{}.term", log.display())).unwrap();
+    assert_eq!(term.trim(), "TERM=xterm");
 }
 
 #[test]
@@ -84,4 +87,6 @@ fn a_prompt_on_the_terminal_that_ignores_its_timeout_is_still_ended() {
         !std::path::Path::new(&format!("/proc/{}", pid.trim())).exists(),
         "the program is gone, not left on the screen"
     );
+    // The end signals the program, never the group of the service: this test process is still here.
+    assert!(std::path::Path::new(&format!("/proc/{}", std::process::id())).exists());
 }

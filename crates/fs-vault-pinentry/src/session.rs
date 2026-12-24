@@ -64,7 +64,7 @@ impl Session {
         program: &Path,
         deadline: Option<Duration>,
         courtesy: Duration,
-        own_group: bool,
+        terminal: Option<&crate::tty::OwnTerminal>,
     ) -> Result<Self, SessionError> {
         let mut command = Command::new(program);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
@@ -74,11 +74,13 @@ impl Session {
         // process group that is not the foreground group of that terminal is stopped by it (job control) and the prompt would hang; the end
         // then reaches the program itself (a curses prompt starts no helper).
         #[cfg(unix)]
-        if own_group {
+        if terminal.is_none() {
             std::os::unix::process::CommandExt::process_group(&mut command, 0);
         }
-        #[cfg(not(unix))]
-        let _ = own_group;
+        // The only TERM the program gets is the checked type of the terminal it draws on.
+        if let Some(t) = terminal {
+            command.env("TERM", t.kind());
+        }
         let mut child = command.spawn()?;
         let output = child.stdin.take().ok_or(SessionError::Broken)?;
         let input = BufReader::new(child.stdout.take().ok_or(SessionError::Broken)?);

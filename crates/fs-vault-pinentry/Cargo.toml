@@ -23,7 +23,7 @@ fs-trusted-path = { version = "0.14.0", registry = "freesynergy" }
 
 [target.'cfg(unix)'.dependencies]
 # The group kill of a pinentry that forks (K1): one safe call; rustix is already in the graph.
-rustix = { version = "1", default-features = false, features = ["std", "process"] }
+rustix = { version = "1", default-features = false, features = ["std", "process", "termios", "fs", "stdio"] }
 
 [dev-dependencies]
 tempfile = "3"
