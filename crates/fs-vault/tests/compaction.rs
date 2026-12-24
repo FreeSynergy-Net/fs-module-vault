@@ -167,3 +167,25 @@ async fn a_row_that_does_not_verify_is_never_copied_and_the_old_file_stays() {
     let old = db_binding::read(&w.old).await.unwrap().unwrap();
     assert_eq!(old.generation, 0, "the old pair stays as it was");
 }
+
+#[tokio::test]
+async fn a_child_row_without_its_entry_stops_the_rotation() {
+    let w = world().await;
+    let c = w.old.begin().await.unwrap();
+    let r = c
+        .exec("PRAGMA foreign_keys = OFF", Vec::new())
+        .await
+        .and(
+            c.exec(
+                "INSERT INTO vault_allowed (entry, door, mac) VALUES ('0190aaaa-0000-7000-8000-0000000000bb', 'runner:x', '00')",
+                Vec::new(),
+            )
+            .await,
+        )
+        .map(|_| ());
+    c.finish(r).await.unwrap();
+    let (new_seal, _) = new_seal(&TestUnsealer, &NoPerson).unwrap();
+    let r = copy_into(&w.old, &w.old_seal, &w.new, &new_seal, w.next).await;
+    assert!(r.is_err(), "an orphan child must stop the rotation");
+    assert!(db_binding::read(&w.new).await.unwrap().is_none());
+}
