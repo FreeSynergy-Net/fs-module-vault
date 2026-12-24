@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Added (test; AI-written, Claude Sonnet 5.5, c4; card "homoglyph door names"): `a_look_alike_door_name_is_refused` shows that a door name with another script, a full-width letter, an invisible or format character is refused by `consent_name`. It also found that upper case is accepted (a new card names the owner).
+
 - Changed (security, small; AI-written, Claude Sonnet 5.5, c4; card "bridge::secret_out clones the value"): `bridge::secret_out` is removed: `show_once` and `material` MOVE the value out of the core to the contract (same `Secret<Vec<u8>>` type), so the service keeps no second copy of it. What is left is named in a new card: the Cap'n Proto response buffer is not wiped.
 
 - Changed (BREAKING for the service's Rust API; AI-written, Claude Sonnet 5.5, c4; user order 24.12. "move the made modules to the 0.17 family"): the vault moves to fs-rpc 0.17.0 and fs-kernel-interfaces 0.9.0 (lock: rights 0.16.0, way 0.15.1, storage 0.9.0). The place of the service is a `Reach` of the way (`Reach::default_of`, made from `fs_kernel_service_shell::edge_way()`), no longer a socket path: `serve_until`, `run_service`, `read_facts_from` and `read_facts_within` take `&Reach`. The caller of a connection is the measured `fs_kernel_way::Caller` (`ServiceStamp::of_connection` takes it; nobody here can make one up; the tests use `made_up` behind the `fake` feature of the way crate, dev-dependency only). The data folder is made private by `PrivateDataDir::prepare`. `fs-trusted-path` is now `fs-kernel-trusted-path` 0.14.6. No behaviour of the vault itself changed.

@@ -243,3 +243,26 @@ async fn consent_for_a_kind_the_catalog_does_not_run_is_still_no() {
     );
     let _ = e.core.meta(&door(), id).await.unwrap();
 }
+
+/// A door name is ASCII by the rules of its parts (`runner:` + provider name, `field:` + provider name + `/` + field name): a name that
+/// only LOOKS like a real one (another script, full-width, invisible or format characters) is refused, so no consent can be stored for
+/// a look-alike of a program the person knows.
+#[test]
+fn a_look_alike_door_name_is_refused() {
+    let real = fs_vault::consent_name("runner:fs-module-broadcast");
+    assert!(real.is_ok());
+    for fake in [
+        "runner:fs-module-br\u{43e}adcast",    // Cyrillic o in "broadcast"
+        "runner:fs-module-bro\u{430}dcast",    // Cyrillic a
+        "runner:fs-module-broadcast\u{200b}",  // zero width space
+        "runner:fs-module-broad\u{ff43}ast",   // full-width c
+        "runner:fs\u{2011}module-broadcast",   // non-breaking hyphen
+        "runner:fs-module-broadcast\u{202e}",  // right-to-left override
+        "field:fs-broadcast/stream-k\u{435}y", // Cyrillic e
+    ] {
+        assert!(
+            fs_vault::consent_name(fake).is_err(),
+            "look-alike accepted: {fake:?}"
+        );
+    }
+}
