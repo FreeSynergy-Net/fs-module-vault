@@ -16,10 +16,9 @@ use std::time::Duration;
 
 use fs_kernel_interfaces::vault::VaultSettings;
 use fs_kernel_interfaces::vault::conformance::{VaultWorld, standard_world};
-use fs_kernel_interfaces::vault_capnp::{secret_id, vault, vault_access};
+use fs_kernel_interfaces::vault_capnp::vault;
 use fs_kernel_types::{BasicValue, CheckedName, PersonArt, PersonRef, Reference};
 use fs_vault_service::fakes::{FakeSource, FixedLife, ScriptedProof};
-use fs_vault_service::wire::problem::word_of;
 use fs_vault_service::{
     Connections, Consent, ConsentLimits, FixedHygiene, Flaws, FreshProof, Hardened, NoManagement,
     ProgramFile, ReaderLook, ServeFlaw, Wiring, serve_until,
@@ -29,6 +28,10 @@ use serde_json::json;
 use tokio::sync::oneshot;
 
 static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+/// Builds the core of a test server ON the service thread (every object of the service is `Rc`).
+pub type CoreMaker =
+    Box<dyn FnOnce() -> std::pin::Pin<Box<dyn Future<Output = Rc<fs_vault::VaultCore>>>> + Send>;
 
 /// The folder of one test server: private to this user, under the target dir.
 pub fn private_dir() -> PathBuf {
@@ -145,6 +148,23 @@ impl WireServer {
         proves: Option<bool>,
         pace: Option<(u32, u64)>,
     ) -> Self {
+        Self::start_full(dir, flaw, program, proves, pace, None)
+    }
+
+    /// The same where the core is the one `maker` builds on the service thread (a real file, a real way changer).
+    pub fn start_with_core(dir: PathBuf, maker: CoreMaker) -> Self {
+        let program = Some(ProgramFile::new("module:test").unwrap());
+        Self::start_full(dir, ServeFlaw::None, program, Some(true), None, Some(maker))
+    }
+
+    fn start_full(
+        dir: PathBuf,
+        flaw: ServeFlaw,
+        program: Option<ProgramFile>,
+        proves: Option<bool>,
+        pace: Option<(u32, u64)>,
+        maker: Option<CoreMaker>,
+    ) -> Self {
         let socket = socket_in(&dir);
         let (stop, stopped) = oneshot::channel::<()>();
         let path = socket.clone();
@@ -156,7 +176,10 @@ impl WireServer {
             let local = tokio::task::LocalSet::new();
             local.block_on(&runtime, async move {
                 let world = standard_world();
-                let served = super::serve(&world, flaw);
+                let mut served = super::serve(&world, flaw);
+                if let Some(maker) = maker {
+                    served.core = maker().await;
+                }
                 let consent: Rc<dyn Consent> = match proves {
                     Some(yes) => Rc::new(FreshProof::new(
                         served.core.clone(),
@@ -251,47 +274,5 @@ pub fn run<F: Future>(f: F) -> F::Output {
     tokio::task::LocalSet::new().block_on(&runtime, f)
 }
 
-/// The id of entry `n` of the standard world.
-pub fn set_id(mut out: secret_id::Builder<'_>, n: u8) {
-    let bits = u128::from_be_bytes([n; 16]);
-    let mut uuid = out.reborrow().init_id();
-    uuid.set_hi(u64::try_from(bits >> 64).unwrap());
-    uuid.set_lo(u64::try_from(bits & u128::from(u64::MAX)).unwrap());
-}
-
-/// The word of the refusal in an RPC error.
-pub fn word_in(error: &capnp::Error) -> String {
-    fs_rpc::Problem::from_error(error)
-        .map(|p| word_of(&p.problem_type).to_owned())
-        .unwrap_or_default()
-}
-
-/// The word of a `problem` in an answer; `None` when it is not set.
-pub fn word_of_problem(
-    p: fs_kernel_interfaces::common_capnp::problem::Reader<'_>,
-) -> Option<String> {
-    let t = p.get_type().ok()?.to_str().ok()?;
-    (!t.is_empty()).then(|| word_of(t).to_owned())
-}
-
-/// `introduce`: the access, or the word of the refusal.
-pub async fn introduce(
-    root: &vault::Client,
-    kind: &str,
-    package: &str,
-    part: &str,
-) -> Result<vault_access::Client, String> {
-    let mut req = root.introduce_request();
-    {
-        let mut spec = req.get().init_spec();
-        spec.set_kind(kind);
-        spec.set_package(package);
-        spec.set_part(part);
-    }
-    let reply = req.send().promise.await.map_err(|e| word_in(&e))?;
-    let r = reply.get().map_err(|e| word_in(&e))?;
-    if r.has_problem() {
-        return Err(word_of_problem(r.get_problem().unwrap()).unwrap_or_default());
-    }
-    r.get_access().map_err(|e| word_in(&e))
-}
+#[allow(unused_imports)]
+pub use super::wire_calls::*;
