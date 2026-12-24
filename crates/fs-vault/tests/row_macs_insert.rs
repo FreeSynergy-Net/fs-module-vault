@@ -77,3 +77,22 @@ async fn an_entry_with_a_free_id_is_inserted_as_before() {
         .unwrap();
     assert!(repo(&e).value(id).await.unwrap().is_some());
 }
+
+/// A consent stored under an upper-case door name (made before the vault refused such names, or by a repository that did not look) is
+/// read back through `consent_name`, which refuses upper case: the entry reads as a damaged row and, as for every damaged row, the
+/// whole answer fails (H3b). The consent does NOT keep matching.
+#[tokio::test]
+async fn a_consent_stored_under_an_upper_case_door_reads_as_a_damaged_row() {
+    use fs_kernel_interfaces::vault::AccessName;
+    use fs_kernel_types::CheckedName;
+    let e = env().await;
+    let id = SecretId::new(fs_kernel_types::ObjectId([0x44; 16]));
+    let mut meta = meta_of_id(id);
+    meta.allowed = vec![AccessName::parse("runner:FS-UPPER").unwrap()];
+    repo(&e).insert(&meta, secret(b"v")).await.unwrap();
+    let r = repo(&e).meta(id).await;
+    assert!(
+        matches!(&r, Err(RepoError::Store(m)) if m == "damaged row"),
+        "{r:?}"
+    );
+}
