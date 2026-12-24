@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Changed (SECURITY, schema, one way, no migration; AI-written, Claude Sonnet 5.5, c4; H3b, Advisor 3 + 4 musts): every row of `vault_entry`, `vault_allowed`, `vault_entry_props` and `vault_value` carries a MAC (column `mac`, HMAC-SHA256 under a per-table key of the vault identity, over the db id hash, schema, table, row id and every column); the entry's MAC also binds the digest of its child rows, so a deleted, added, older or foreign child is a damaged row. Every read verifies, every change verifies first and seals again in the same transaction, `copy_into` verifies the old file before it copies and seals the new one. One answer: `damaged row`. `RowRef.db` is now the bytes of the db id hash. Limit: no replay protection yet (THREATS K-25).
+
 - Changed (AI-written, Claude Sonnet 5.5, c4; advisors 3 + 4 cards on R2): the checkpoint reads the answer row of `wal_checkpoint(TRUNCATE)` (busy = the log was NOT truncated, an error); a failed checkpoint AFTER a committed Forget is its own word `RepoError::ForgottenLogOpen` ("forgotten, log not truncated"); the log is also truncated after the reseal pass; THREATS K-09 reworded.
 
 - Changed (SECURITY, AI-written, Claude Sonnet 5.5, c4; K-09 R2, the part the engine allows): a Forget truncates the write-ahead log before and after the delete (`PRAGMA wal_checkpoint(TRUNCATE)`), so no copy of the row's pages with the wrapped key is left in the log. NOT erased: the freed cell in the main file (no secure delete in the engine; VACUUM needs an experimental switch of fs-objects): THREATS K-09 and the README say so. Row `erase_after_forget.rs` (red without the truncation).
