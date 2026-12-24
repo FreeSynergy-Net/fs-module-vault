@@ -188,6 +188,9 @@ pub async fn open_connections(
             OpenError::Missing => io::Error::new(io::ErrorKind::NotFound, e.code()),
             other => io::Error::other(other.code()),
         })?;
+    if let Some(note) = truncation_note(opened.log_truncated()) {
+        eprintln!("fs-vault-service: {note}");
+    }
     // The proof is made from the opened file BEFORE the core takes it over (the store never leaves `Opened`).
     let prepared = match management {
         None => Err("no-management-kit"),
@@ -224,3 +227,20 @@ pub async fn open_connections(
 
 #[cfg(test)]
 mod tests;
+
+/// The warn line of a start whose write-ahead log could not be truncated at the open (it stays busy and grows): `None` when it was.
+/// A fixed word, never a value.
+fn truncation_note(truncated: bool) -> Option<&'static str> {
+    (!truncated).then_some("write-ahead log not truncated at the open (it stays busy)")
+}
+
+#[cfg(test)]
+mod truncation_tests {
+    use super::truncation_note;
+
+    #[test]
+    fn a_log_that_stays_busy_is_said_and_a_truncated_one_is_silent() {
+        assert_eq!(truncation_note(true), None);
+        assert!(truncation_note(false).is_some_and(|n| n.contains("not truncated")));
+    }
+}
