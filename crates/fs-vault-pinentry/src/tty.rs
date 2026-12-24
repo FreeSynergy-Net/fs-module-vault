@@ -51,6 +51,12 @@ impl OwnTerminal {
         if graphical(env) || !std::io::stdin().is_terminal() {
             return None;
         }
+        Self::of_stdin()
+    }
+
+    /// The terminal of standard input, when it is the service user's own (unix only; elsewhere there is none and the prompt is a window).
+    #[cfg(unix)]
+    fn of_stdin() -> Option<Self> {
         let stdin = rustix::stdio::stdin();
         // The terminal must be OURS: a service that was given someone else's terminal (sudo, su, a shared console) would draw the passphrase prompt
         // on their screen and take their keys (Advisor 2). Nothing is passed then, and the curses flavour fails closed.
@@ -61,6 +67,11 @@ impl OwnTerminal {
         // The name of the terminal of this process, as the system gives it (Linux, macOS, BSD).
         let name = rustix::termios::ttyname(stdin, Vec::new()).ok()?;
         Self::checked(name.to_str().ok()?, &std::env::var("TERM").ok()?)
+    }
+
+    #[cfg(not(unix))]
+    fn of_stdin() -> Option<Self> {
+        None
     }
 
     /// The terminal type, already checked: the only `TERM` the prompt gets.
@@ -78,6 +89,7 @@ impl OwnTerminal {
 }
 
 /// Whether the terminal's owner is the user the service runs as.
+#[cfg(unix)]
 const fn ours(owner: u32, effective: u32) -> bool {
     owner == effective
 }
@@ -96,6 +108,7 @@ mod tests {
         (a.into(), b.into())
     }
 
+    #[cfg(unix)]
     #[test]
     fn only_a_terminal_of_the_user_the_service_runs_as_is_used() {
         assert!(ours(1002, 1002));
