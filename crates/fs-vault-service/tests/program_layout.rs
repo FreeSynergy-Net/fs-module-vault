@@ -4,7 +4,7 @@
 //! that depend on the system's rule for file names (case) are gated.
 use std::path::{Path, PathBuf};
 
-use fs_trusted_path::ImagePath;
+use fs_kernel_trusted_path::ImagePath;
 use fs_vault_service::ProgramLayout;
 
 fn layout(suffix: &str) -> ProgramLayout {

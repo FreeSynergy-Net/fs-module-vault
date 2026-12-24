@@ -221,7 +221,7 @@ fn every_call_of_the_access_looks_at_the_peer_first() {
 /// Hygiene that execs the peer WHILE it judges it: the scripted exec between the snapshot and the judgement.
 struct ExecDuringLook(Rc<Flip>);
 impl fs_vault_service::hygiene::HygieneSource for ExecDuringLook {
-    fn look(&self, _: &fs_rpc::Caller) -> Option<fs_vault_service::ProgramFile> {
+    fn look(&self, _: &fs_kernel_way::Caller) -> Option<fs_vault_service::ProgramFile> {
         self.0.0.set(false);
         fs_vault_service::ProgramFile::new("module:test")
     }
@@ -229,7 +229,7 @@ impl fs_vault_service::hygiene::HygieneSource for ExecDuringLook {
 
 struct Watching(Rc<Flip>);
 impl fs_vault_service::peer_watch::PeerWatch for Watching {
-    fn guard_for(&self, _: &fs_rpc::Caller) -> Rc<dyn PeerGuard> {
+    fn guard_for(&self, _: &fs_kernel_way::Caller) -> Rc<dyn PeerGuard> {
         self.0.clone()
     }
 }
@@ -238,7 +238,7 @@ impl fs_vault_service::peer_watch::PeerWatch for Watching {
 fn a_peer_that_execs_between_the_snapshot_and_the_judgement_is_a_stranger_for_good() {
     use fs_vault_service::peer_watch::watched_peer;
     let flip = Rc::new(Flip(Cell::new(true)));
-    let caller = fs_rpc::Caller::new("1000", None);
+    let caller = fs_kernel_way::Caller::made_up("1000", None);
     let (seen, guard) = watched_peer(&ExecDuringLook(flip.clone()), &Watching(flip), &caller);
     assert!(
         seen.is_none(),
@@ -250,7 +250,7 @@ fn a_peer_that_execs_between_the_snapshot_and_the_judgement_is_a_stranger_for_go
 /// Hygiene of a peer that does not change.
 struct Plain;
 impl fs_vault_service::hygiene::HygieneSource for Plain {
-    fn look(&self, _: &fs_rpc::Caller) -> Option<fs_vault_service::ProgramFile> {
+    fn look(&self, _: &fs_kernel_way::Caller) -> Option<fs_vault_service::ProgramFile> {
         fs_vault_service::ProgramFile::new("module:test")
     }
 }
@@ -259,7 +259,7 @@ impl fs_vault_service::hygiene::HygieneSource for Plain {
 fn a_peer_that_stays_the_same_keeps_its_identity() {
     use fs_vault_service::peer_watch::watched_peer;
     let flip = Rc::new(Flip(Cell::new(true)));
-    let caller = fs_rpc::Caller::new("1000", None);
+    let caller = fs_kernel_way::Caller::made_up("1000", None);
     let (seen, guard) = watched_peer(&Plain, &Watching(flip), &caller);
     assert!(seen.is_some() && guard.unchanged());
 }

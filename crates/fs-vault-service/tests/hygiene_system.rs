@@ -4,9 +4,9 @@
 #[cfg(unix)]
 use std::path::Path;
 
-use fs_rpc::Caller;
 #[cfg(unix)]
-use fs_trusted_path::SystemPlaces;
+use fs_kernel_trusted_path::SystemPlaces;
+use fs_kernel_way::Caller;
 #[cfg(target_os = "linux")]
 use fs_vault_service::program_file::runs_from;
 #[cfg(unix)]
@@ -35,7 +35,7 @@ fn the_test_process_itself_comes_from_target_and_has_no_identity() {
 
 #[test]
 fn a_caller_without_a_pid_has_no_identity() {
-    let caller = Caller::new("1000", Some("user".into()));
+    let caller = Caller::made_up("1000", Some("user".into()));
     assert_eq!(caller.pid(), None);
     assert_eq!(SystemHygiene::standard().look(&caller), None);
 }

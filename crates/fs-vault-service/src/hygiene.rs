@@ -10,8 +10,8 @@
 use std::path::Path;
 
 use crate::program_file::{ProgramFile, ProgramLayout, exe_of_pid, runs_from};
-use fs_rpc::Caller;
-use fs_trusted_path::{ImagePath, SystemPlaces};
+use fs_kernel_trusted_path::{ImagePath, SystemPlaces};
+use fs_kernel_way::Caller;
 
 /// Pattern: Strategy – how the program file behind a connection is looked at (the system in production, a script in tests).
 pub trait HygieneSource {

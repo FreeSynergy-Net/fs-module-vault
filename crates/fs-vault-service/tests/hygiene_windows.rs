@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
 use capnp::capability::Client;
-use fs_rpc::{PerConnection, bind_socket, default_socket, serve_callers};
-use fs_trusted_path::windows::PeerProcess;
-use fs_trusted_path::{ConnectedAt, ImagePath};
+use fs_kernel_trusted_path::windows::PeerProcess;
+use fs_kernel_trusted_path::{ConnectedAt, ImagePath};
+use fs_kernel_types::{CheckedName, ProviderName};
+use fs_rpc::{PerConnection, Reach, serve_callers};
 use fs_vault_service::{HygieneSource, ProgramLayout, SystemHygiene};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::task::LocalSet;
@@ -146,7 +147,7 @@ struct Recorder {
 }
 
 impl PerConnection for Recorder {
-    fn bootstrap(&mut self, caller: &fs_rpc::Caller) -> Client {
+    fn bootstrap(&mut self, caller: &fs_kernel_way::Caller) -> Client {
         let by_layout = caller
             .peer_image()
             .and_then(|i| self.layout.identify(i))
@@ -166,7 +167,9 @@ impl PerConnection for Recorder {
 
 /// A real service accept (fs-rpc's `serve_callers` on a real pipe) of a real child copy that runs from `place`.
 async fn seen_by_the_service(place: &Path, modules: &Path, tag: &str) -> Seen {
-    let socket = default_socket(&format!("fs-vault-g3-svc-{tag}-{}", std::process::id())).unwrap();
+    let name =
+        ProviderName::parse(&format!("fs-vault-g3-svc-{tag}-{}", std::process::id())).unwrap();
+    let reach = Reach::default_of(fs_kernel_service_shell::edge_way(), &name).unwrap();
     let (seen, mut heard) = tokio::sync::mpsc::unbounded_channel();
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
     let recorder = Recorder {
@@ -176,11 +179,11 @@ async fn seen_by_the_service(place: &Path, modules: &Path, tag: &str) -> Seen {
     let local = LocalSet::new();
     local
         .run_until(async {
-            let bound = bind_socket(&socket).await.unwrap();
+            let bound = reach.listen().await.unwrap();
             let service = tokio::task::spawn_local(serve_callers(bound, recorder, async {
                 let _ = stopped.await;
             }));
-            let child = spawn_copy(place, socket.as_os_str());
+            let child = spawn_copy(place, reach.path().as_os_str());
             let got = tokio::time::timeout(std::time::Duration::from_secs(30), heard.recv())
                 .await
                 .expect("the service saw no connection")

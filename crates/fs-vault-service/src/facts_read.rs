@@ -4,9 +4,8 @@
 //! service, a refusal, a page over a border, a row that is not text) gives NO facts, and no facts refuse every introduction. A page is
 //! read until its cursor is empty; the borders (pages, rows, text length) keep a hostile or broken service from holding the vault.
 
-use std::path::Path;
-
 use fs_kernel_interfaces::formsource_capnp::form_source;
+use fs_rpc::Reach;
 
 use crate::facts::{FactRow, Facts, Part};
 
@@ -137,12 +136,12 @@ pub async fn read_facts(client: &form_source::Client) -> Result<Facts, FactsProb
     Ok(Facts::from_rows(&read_rows(client).await?))
 }
 
-/// Connect to the catalog module on `socket` (read only: the service is never started from here) and read the facts.
+/// Connect to the catalog module at `reach` (read only: the service is never started from here) and read the facts.
 ///
 /// # Errors
 /// [`FactsProblem::NoService`] when nothing listens; else as [`read_facts`].
-pub async fn read_facts_from(socket: &Path) -> Result<Facts, FactsProblem> {
-    let connection = fs_rpc::connect::<form_source::Client>(socket)
+pub async fn read_facts_from(reach: &Reach) -> Result<Facts, FactsProblem> {
+    let connection = fs_rpc::connect::<form_source::Client>(reach)
         .await
         .map_err(|_| FactsProblem::NoService)?;
     read_facts(&connection.client).await
@@ -154,10 +153,10 @@ pub async fn read_facts_from(socket: &Path) -> Result<Facts, FactsProblem> {
 /// # Errors
 /// [`FactsProblem::TooSlow`] after `limit`; else as [`read_facts_from`].
 pub async fn read_facts_within(
-    socket: &Path,
+    reach: &Reach,
     limit: std::time::Duration,
 ) -> Result<Facts, FactsProblem> {
-    tokio::time::timeout(limit, read_facts_from(socket))
+    tokio::time::timeout(limit, read_facts_from(reach))
         .await
         .unwrap_or(Err(FactsProblem::TooSlow))
 }

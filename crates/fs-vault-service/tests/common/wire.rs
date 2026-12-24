@@ -59,12 +59,25 @@ pub fn socket_in(dir: &Path) -> PathBuf {
     #[cfg(windows)]
     let _ = dir;
     #[cfg(windows)]
-    return fs_rpc::default_socket(&format!(
+    return PathBuf::from(format!(
         "fs-vault-wire-{}-{}",
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::SeqCst)
-    ))
-    .unwrap();
+    ));
+}
+
+/// The place of the socket `socket` on the way of this system (a pipe name on Windows is made by the way from the name).
+pub fn reach_of(socket: &Path) -> fs_rpc::Reach {
+    let way = fs_kernel_service_shell::edge_way();
+    #[cfg(unix)]
+    return fs_rpc::Reach::named(way, socket.to_str().expect("a UTF-8 test path"));
+    #[cfg(windows)]
+    return fs_rpc::Reach::default_of(
+        way,
+        &fs_kernel_types::ProviderName::parse(socket.to_str().expect("a UTF-8 test name"))
+            .expect("a provider name"),
+    )
+    .expect("a place on this way");
 }
 
 fn contract_person() -> PersonRef {
@@ -95,6 +108,7 @@ fn source_of(world: &VaultWorld) -> FakeSource {
 pub struct WireServer {
     pub dir: PathBuf,
     pub socket: PathBuf,
+    pub reach: fs_rpc::Reach,
     stop: Option<oneshot::Sender<()>>,
     join: Option<JoinHandle<io::Result<()>>>,
 }
@@ -167,7 +181,7 @@ impl WireServer {
     ) -> Self {
         let socket = socket_in(&dir);
         let (stop, stopped) = oneshot::channel::<()>();
-        let path = socket.clone();
+        let reach = reach_of(&socket);
         let join = std::thread::spawn(move || {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -213,7 +227,7 @@ impl WireServer {
                     consent,
                     peers: Rc::new(fs_vault_service::peer_watch::Unwatched),
                 };
-                serve_until(&path, Connections::new(wiring), async move {
+                serve_until(&reach, Connections::new(wiring), async move {
                     let _ = stopped.await;
                 })
                 .await
@@ -221,6 +235,7 @@ impl WireServer {
         });
         Self {
             dir,
+            reach: reach_of(&socket),
             socket,
             stop: Some(stop),
             join: Some(join),
@@ -243,7 +258,7 @@ impl WireServer {
     pub async fn connect(&self) -> fs_rpc::Connection<vault::Client> {
         let mut last = None;
         for _ in 0..100 {
-            match fs_rpc::connect::<vault::Client>(&self.socket).await {
+            match fs_rpc::connect::<vault::Client>(&self.reach).await {
                 Ok(c) => return c,
                 Err(e) => last = Some(e),
             }

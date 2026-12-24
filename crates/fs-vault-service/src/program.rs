@@ -4,7 +4,7 @@
 //! everything else gets them handed in (so the tests of the parts use fakes). Every failure ends the program with a REASON CODE on
 //! stderr, never a value or an engine text (B9).
 //!
-//! Sources, first slice (CHECKLIST P5b2): the socket from `fs_rpc::default_socket("vault")`; the data folder from
+//! Sources, first slice (CHECKLIST P5b2): the place from the way (`Reach::default_of`); the data folder from
 //! `fs_rpc::default_data_dir("vault")` (the default vault place `vault.db` in it; a CHOSEN place waits for the human-only location
 //! setting with a B1 proof, so none is accepted here); the person from the environment variable the starter sets (`FS_PERSON_IRI`;
 //! interim until the card `ModuleStart` gives the starter's start data). The service refuses every introduction until the catalog
@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use fs_kernel_types::{BasicValue, PersonArt, PersonRef, Reference};
-use fs_rpc::ServerIdentity;
+use fs_kernel_types::{BasicValue, CheckedName, PersonArt, PersonRef, ProviderName, Reference};
+use fs_rpc::{PrivateDataDir, Reach, ServerIdentity};
 use fs_vault::{KeyAccount, OpenError, RuledAsk};
 use fs_vault_envelope::Unsealer;
 use fs_vault_keyring::{OsKeyring, PassphraseUnsealer, RawProfile, UnsealProfile, Unsealers};
@@ -31,7 +31,7 @@ use crate::prompt_texts;
 use crate::start::{Composition, ManagementKit, VaultFile, open_connections};
 use crate::wire::run_service;
 
-/// The module that carries what the packages declare (its socket is `default_socket`).
+/// The module that carries what the packages declare (its place is `Reach::default_of`).
 const CATALOG_MODULE: &str = "catalog";
 
 /// How often the service drops typed secrets nobody claimed in time (the life itself is the core's, at most ten minutes).
@@ -98,9 +98,12 @@ fn prompt_path() -> Option<PinentryPath> {
 pub fn serve() -> Result<(), NotStarted> {
     let iri = std::env::var(PERSON_VARIABLE).map_err(|_| NotStarted::NoPerson)?;
     let me = person(&iri).ok_or(NotStarted::NoPerson)?;
-    let socket = fs_rpc::default_socket("vault").ok_or(NotStarted::NoPlace)?;
+    let way = fs_kernel_service_shell::edge_way();
+    let reach = reach_of(&way, "vault").ok_or(NotStarted::NoPlace)?;
     let data: PathBuf = fs_rpc::default_data_dir("vault").ok_or(NotStarted::NoPlace)?;
-    let file = VaultFile::standard(data.join("vault.db"));
+    // The folder is made private (this user only) before anything is put into it.
+    let data = PrivateDataDir::prepare(&data).map_err(|_| NotStarted::NoPlace)?;
+    let file = VaultFile::standard(data.path().join("vault.db"));
     let texts = prompt_texts::parse(prompt_texts::SHIPPED).ok_or(NotStarted::NoTexts)?;
     // The prompt of the unseal at start ends like every other: it closes itself after the wait and is ended after the grace (K2).
     let limits = ConsentLimits::standard();
@@ -111,8 +114,7 @@ pub fn serve() -> Result<(), NotStarted> {
     // One person, one key account: made from the parsed identity, never from the raw text (two spellings of one person).
     let account = KeyAccount::of(&me.id.canonical());
     let identity = ServerIdentity::new("fs-vault-service", env!("CARGO_PKG_VERSION"));
-    std::fs::create_dir_all(&data).map_err(|_| NotStarted::NoPlace)?;
-    run_service(&socket, identity, || async move {
+    run_service(&reach, identity, || async move {
         let ways = Unsealers::standard(
             &profile,
             OsKeyring::new().map_err(|_| std::io::Error::other("no-key-store"))?,
@@ -142,16 +144,21 @@ pub fn serve() -> Result<(), NotStarted> {
     .map_err(|e| NotStarted::Failed(known_code(&e.to_string())))
 }
 
+/// The place of `program` on `way`, or `None` when the way has none here.
+fn reach_of(way: &fs_rpc::SharedWay, program: &str) -> Option<Reach> {
+    Reach::default_of(way.clone(), &ProviderName::parse(program).ok()?)
+}
+
 /// What the installed packages declare, read at start and then again every refresh time (K13) from the running catalog module (all
 /// pages). No catalog module running, or anything wrong with its answer: no facts, so every introduction is refused (the reason word
 /// goes to stderr). Must run on the service's `LocalSet` (the reading task is local).
 async fn catalog_look() -> Rc<dyn CatalogLook> {
-    let Some(socket) = fs_rpc::default_socket(CATALOG_MODULE) else {
+    let Some(reach) = reach_of(&fs_kernel_service_shell::edge_way(), CATALOG_MODULE) else {
         return Rc::new(RefreshedLook::new(Facts::none()));
     };
     let time = RefreshTime::standard();
     let (every, reading) = (time.every(), time.reading());
-    let first = read_facts_within(&socket, reading)
+    let first = read_facts_within(&reach, reading)
         .await
         .unwrap_or_else(|why| {
             eprintln!("fs-vault-service: no facts: {}", why.code());
@@ -163,8 +170,8 @@ async fn catalog_look() -> Rc<dyn CatalogLook> {
         every,
         RefreshTime::retry(),
         move || {
-            let socket = socket.clone();
-            async move { read_facts_within(&socket, reading).await }
+            let reach = reach.clone();
+            async move { read_facts_within(&reach, reading).await }
         },
         |code| eprintln!("fs-vault-service: no facts: {code}"),
     ));

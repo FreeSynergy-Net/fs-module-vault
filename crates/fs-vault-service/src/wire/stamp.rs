@@ -10,6 +10,7 @@ use fs_kernel_interfaces::module::{Actor, Caller, Context};
 use fs_kernel_interfaces::object::{Command, Stamped};
 use fs_kernel_interfaces::vault::StampClock;
 use fs_kernel_types::{CheckedName, CommandKey, KindName, PersonRef};
+use fs_kernel_way::Caller as MeasuredCaller;
 
 /// Pattern: Factory - the stamp of one connection, made once, from what the system measured.
 pub struct ServiceStamp {
@@ -17,21 +18,17 @@ pub struct ServiceStamp {
 }
 
 impl ServiceStamp {
-    /// The stamp of a connection of the system user `system_id` (and `system_name` where the system tells it).
+    /// The stamp of a connection of the measured `caller` (what the system says about the peer: nobody here can make one up).
     ///
     /// # Panics
     /// Never: the two fixed words are checked by a test.
     #[must_use]
     pub fn of_connection(
-        system_id: &str,
-        system_name: Option<&str>,
+        caller: &MeasuredCaller,
         person: PersonRef,
         clock: &dyn StampClock,
     ) -> Self {
-        let caller = Caller::Connection {
-            system_id: system_id.to_owned(),
-            system_name: system_name.map(str::to_owned),
-        };
+        let caller = Caller::Connection(caller.clone());
         let who = Context::from_connection(caller, Actor::Bot, person);
         let command = Command::new(
             KindName::parse("Entry").expect("a kind name"),

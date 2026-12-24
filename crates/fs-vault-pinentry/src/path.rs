@@ -36,11 +36,11 @@ impl PinentryPath {
     }
 
     /// The program as it really is, only when the system's check says nobody but the system can replace it: below a system place, no
-    /// link on the way, owned by the system, writable by nobody else (`fs_trusted_path::SystemPlaces::check`: owner and mode or ACL, one
+    /// link on the way, owned by the system, writable by nobody else (`fs_kernel_trusted_path::SystemPlaces::check`: owner and mode or ACL, one
     /// check for every program of ours). A link at the given path (an alternatives link) is followed ONCE here and the REAL path is what
     /// is checked AND what is started, so nothing can be swapped between the check and the start.
     #[must_use]
-    pub fn trusted_in(self, places: &fs_trusted_path::SystemPlaces) -> Option<Self> {
+    pub fn trusted_in(self, places: &fs_kernel_trusted_path::SystemPlaces) -> Option<Self> {
         let real = std::fs::canonicalize(&self.0).ok()?;
         places.check(&real).ok()?;
         Some(Self(real))
@@ -49,7 +49,7 @@ impl PinentryPath {
     /// [`Self::trusted_in`] over the real system places.
     #[must_use]
     pub fn trusted(self) -> Option<Self> {
-        self.trusted_in(&fs_trusted_path::SystemPlaces::standard())
+        self.trusted_in(&fs_kernel_trusted_path::SystemPlaces::standard())
     }
 }
 
@@ -57,7 +57,7 @@ impl PinentryPath {
 mod tests {
     use super::*;
 
-    use fs_trusted_path::SystemPlaces;
+    use fs_kernel_trusted_path::SystemPlaces;
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
     /// A folder of the test user as "the system": the places are that folder, the system owner is the test user.

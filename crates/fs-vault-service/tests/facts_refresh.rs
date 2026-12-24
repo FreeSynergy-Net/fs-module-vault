@@ -125,7 +125,13 @@ async fn a_catalog_that_accepts_and_never_answers_is_too_slow_not_a_hang() {
         drop(held);
     });
     let got = tokio::task::LocalSet::new()
-        .run_until(read_facts_within(&path, Duration::from_millis(200)))
+        .run_until(read_facts_within(
+            &fs_rpc::Reach::named(
+                fs_kernel_service_shell::edge_way(),
+                path.to_str().expect("a UTF-8 path"),
+            ),
+            Duration::from_millis(200),
+        ))
         .await;
     silent.abort();
     assert_eq!(got.err(), Some(FactsProblem::TooSlow));

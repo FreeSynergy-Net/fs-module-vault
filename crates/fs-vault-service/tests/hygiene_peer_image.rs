@@ -4,7 +4,7 @@
 //! so the pure mapping is tested here and the real accept path in `hygiene_windows.rs`.
 use std::path::Path;
 
-use fs_trusted_path::ImagePath;
+use fs_kernel_trusted_path::ImagePath;
 use fs_vault_service::SystemHygiene;
 
 fn image(p: &Path) -> ImagePath {

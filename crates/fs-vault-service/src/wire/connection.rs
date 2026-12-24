@@ -11,7 +11,8 @@ use capnp_rpc::new_client;
 use fs_kernel_interfaces::vault::{StampClock, VaultSettings};
 use fs_kernel_interfaces::vault_capnp::vault;
 use fs_kernel_types::PersonRef;
-use fs_rpc::{Caller, PerConnection};
+use fs_kernel_way::Caller;
+use fs_rpc::PerConnection;
 use fs_vault::{ConnectionId, VaultCore};
 
 use super::root::WireRoot;
@@ -108,12 +109,7 @@ impl PerConnection for Connections {
         )
         .with_consent(w.consent.clone(), ConnectionId::new(self.accepted))
         .with_peer_guard(guard);
-        let stamp = ServiceStamp::of_connection(
-            caller.id(),
-            caller.name(),
-            w.person.clone(),
-            w.clock.as_ref(),
-        );
+        let stamp = ServiceStamp::of_connection(caller, w.person.clone(), w.clock.as_ref());
         let served = WireRoot::new(Rc::new(root), Rc::new(stamp), w.flaws);
         let client: vault::Client = new_client(served);
         client.client

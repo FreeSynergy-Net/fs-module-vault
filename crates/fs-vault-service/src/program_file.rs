@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
-use fs_trusted_path::{EXE_SUFFIX, ImagePath, SERVICE_STEM, has_suffix, system_modules_dir};
+use fs_kernel_trusted_path::{EXE_SUFFIX, ImagePath, SERVICE_STEM, has_suffix, system_modules_dir};
 
 /// Pattern: Value object – the shape of a program file of the trusted path: `module:<name>` or `program:<stem>` with `[a-z0-9-]`
 /// names of at most 64 chars. A fact about a file for hygiene; it is no door name and the vault never stores it as consent.
@@ -116,11 +116,11 @@ impl ProgramLayout {
 fn standard_bin_dir() -> Option<PathBuf> {
     #[cfg(unix)]
     {
-        Some(PathBuf::from(fs_trusted_path::STARTER_DIR))
+        Some(PathBuf::from(fs_kernel_trusted_path::STARTER_DIR))
     }
     #[cfg(not(unix))]
     {
-        fs_trusted_path::system_share_dir()
+        fs_kernel_trusted_path::system_share_dir()
     }
 }
 

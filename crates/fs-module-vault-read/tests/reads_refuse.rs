@@ -16,10 +16,7 @@ use fs_kernel_types::Utc;
 use fs_module_vault_read::{NoCommands, VaultModule};
 
 fn person_in_person() -> Context {
-    let caller = Caller::Connection {
-        system_id: "1000".into(),
-        system_name: None,
-    };
+    let caller = Caller::Connection(fs_kernel_way::Caller::made_up("1000", None));
     let person = person("urn:uuid:018f3a52-7c1e-7b3a-9d4e-5a6b7c8d9e01");
     Context::from_connection(caller, Actor::Person, person)
 }

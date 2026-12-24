@@ -20,7 +20,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use fs_rpc::Caller;
+use fs_kernel_way::Caller;
 
 /// Pattern: Tell, don't ask - the look at the peer of ONE connection: does it still run what it ran at the accept?
 pub trait PeerGuard {

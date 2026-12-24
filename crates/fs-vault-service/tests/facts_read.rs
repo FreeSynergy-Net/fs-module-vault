@@ -172,7 +172,11 @@ fn a_row_the_vault_does_not_understand_is_dropped_not_granted() {
 #[test]
 fn nothing_listening_is_no_service() {
     let got = local(async {
-        fs_vault_service::read_facts_from(std::path::Path::new("/nonexistent/catalog.sock")).await
+        fs_vault_service::read_facts_from(&fs_rpc::Reach::named(
+            fs_kernel_service_shell::edge_way(),
+            "/nonexistent/catalog.sock",
+        ))
+        .await
     });
     assert_eq!(got.err(), Some(FactsProblem::NoService));
 }

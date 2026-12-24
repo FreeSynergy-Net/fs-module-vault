@@ -1,14 +1,14 @@
 //! Hygiene screens a door's decision: it may refuse earlier, and it can never turn a no into a yes (CUT-vault-door-V0 D1, T8).
 //!
 //! Pattern: Mutation test – the rows run against the real `screen` and against a flawed copy that grants on a clean file alone.
-use fs_rpc::Caller;
+use fs_kernel_way::Caller;
 use fs_vault::Refusal;
 use fs_vault_service::{HygieneSource, ProgramFile, ScriptedHygiene, screen};
 
 type Screen = fn(&dyn HygieneSource, &Caller, Result<(), Refusal>) -> Result<(), Refusal>;
 
 fn caller() -> Caller {
-    Caller::new("1000", None)
+    Caller::made_up("1000", None)
 }
 
 fn clean() -> ScriptedHygiene {
@@ -78,7 +78,8 @@ fn identified_by_shape() -> ScriptedHygiene {
     let layout =
         fs_vault_service::ProgramLayout::with(Some("/m".into()), Some("/b".into()), ".exe");
     let image =
-        fs_trusted_path::ImagePath::from_path(std::path::Path::new("/m/echo/service.exe")).unwrap();
+        fs_kernel_trusted_path::ImagePath::from_path(std::path::Path::new("/m/echo/service.exe"))
+            .unwrap();
     ScriptedHygiene::new([layout.identify(&image)])
 }
 

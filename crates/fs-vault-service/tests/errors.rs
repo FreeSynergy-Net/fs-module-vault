@@ -3,7 +3,7 @@
 //! Pattern: Value object test – the words are fixed and unique, and the text of an error never leaks.
 use std::collections::HashSet;
 
-use fs_rpc::Caller;
+use fs_kernel_way::Caller;
 use fs_vault::audit::AuditError;
 use fs_vault::repository::RepoError;
 use fs_vault::{Refusal, VaultError};
@@ -50,7 +50,7 @@ fn scripted_hygiene_answers_in_order_and_then_none() {
     let a = ProgramFile::new("module:broadcast").unwrap();
     let b = ProgramFile::new("module:stranger").unwrap();
     let peers = ScriptedHygiene::new([Some(a.clone()), None, Some(b.clone())]);
-    let c = Caller::new("1000", None);
+    let c = Caller::made_up("1000", None);
     assert_eq!(peers.look(&c), Some(a));
     assert_eq!(peers.look(&c), None);
     assert_eq!(peers.look(&c), Some(b));
