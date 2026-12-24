@@ -10,7 +10,6 @@ These are the open items for this repo.
 - [x] 15.12. V3 (`fs-vault`): the repository stores sealed text and a version column, hex column gone; canary test with the outer encryption off; uses `fs-vault-envelope`.
 - [x] 15.12. `fs-vault-envelope`: passphrase (scrypt) recipient and identity for V4 (done in `fs-vault-keyring`: `PassphraseUnsealer`, age scrypt, no extra feature); the `Unsealer` registry decides which recipient kinds exist.
 - [ ] `fs-vault-envelope`: regenerate `src/sealed_value_capnp.rs` by a tool in fs-tool-release (today: the `regenerate` way of fs-kernel-interfaces, by hand).
-- [ ] `fs-vault-envelope`: wipe the Cap'n Proto builder buffers (a zeroizing allocator) so the value is not left in freed memory; today a named honest limit.
 - [x] 16.12.2026 `fs-vault-service` (V6b): the service path reads the catalog through `ReaderLook` over `StandardCatalogReader` (fs-kernel-interfaces 0.7.6, registry pin); no second reader; `FakeCatalog` and `FakeSource` are feature `testing` only. The file source stays a card below.
 - [x] (21.12.2026, P6) `fs-vault-service` reads what the packages declare from the catalog module: `facts_read` (all pages of `declared@1.0.0`, borders on pages/rows/text), `Facts` (the tree: package -> kind -> field, package -> uses -> kind; no row = not declared), `FactsLook` (a runner by the kinds its package uses of the vault, a person field by a `secret` field; narrows, never widens), wired in `program.rs` (`Composition`). The old file source (`CatalogSource`, `NoCatalogs`, `ReaderLook`) stays as the test fake and the null object.
 - [ ] P6 rest: the facts are read ONCE at start (the catalog module must be running then; with nothing read the service refuses every introduction): re-read when a package is installed or removed (the catalog feed or a retry on a miss); a by-hand run against the real catalog service; the old file-source types removed when nothing uses them.
@@ -57,8 +56,6 @@ These are the open items for this repo.
 - [ ] 21.12. Default forgetting periods at first start · Connection data and places 7 days, history 30 days; messages and contents off; contracts, bookings and emergency data never automatic; birthdays and contacts never automatic
 - [ ] 21.12. Doors as objects replace the fixed program list · The fixed list of known programs and person doors goes; the allowed list holds door names; the peer check is renamed hygiene and never grants access
 - [ ] 21.12. Emergency records never deleted automatically · Emergency records have no deadline and no automatic trash; only an explicit deletion removes them (exception for legal reasons)
-- [x] 24.12.2026 Entry state mirror: `tables::STATES` already lists the four states; a test (`state_table.rs`) now ties the list to `EntryState::word` and `from_word`, so one cannot change without the other.
-- [x] 24.12.2026 Entry state submit rule: now the cell `Step::Submit` of the one transition table (`state.rs`), `submit` asks `after(Step::Submit)`.
 - [ ] 21.12. Enum match candidates to objects · 2 kind-A; audit actions, entry states
 - [ ] 21.12. Every read writes an audit row · the log grows without end and reads cause page writes; decide the retention and whether reads need a row
 - [ ] 21.12. File source of installed catalogs for secret fields · Build the file source that tells which secret fields a package declares

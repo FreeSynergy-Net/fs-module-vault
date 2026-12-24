@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Changed (security; AI-written, Claude Sonnet 5.5, c4; card "wipe the Cap'n Proto builder buffers"): the two builders of the sealed value (`header.rs`, `encode`) work in scratch space of our own that holds the whole message, so the value is no longer copied into heap segments that stay behind when freed; capnp writes zeroes over the used words when the builder is dropped. No `unsafe`, no new dependency; the honest limit in the crate docs now names only the age stream buffers.
+
 - Changed (breaking for an exhaustive `match` on `Step`; AI-written, Claude Sonnet 5.5, c4; card "entry state submit rule"): `Step` gains the variant `Submit` (the rotation's new value handed in; `Rotating` stays `Rotating`, `Active`/`Disabled` give `not-rotating`, `Forgotten` gives `forgotten`). `submit` asks the one transition table instead of its own match; behaviour unchanged cell by cell. A test now ties `tables::STATES` to `EntryState::word`.
 
 - Changed (SECURITY, small; AI-written, Claude Sonnet 5.5, c4; K4 of Advisor 3 on the H3b rows): a new entry is refused (`damaged row`) when any row already stands under its id in the four tables; before, such a row would have been bound into the entry's MACs. Rows in `row_macs_insert.rs`.

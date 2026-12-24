@@ -10,7 +10,8 @@
 //! What this does NOT catch (CUT-vault-door VA-M7, D9b): a whole row put back (metadata, version and ciphertext
 //! together) and a restore of the whole store. No protection against a program of the same OS user.
 //!
-//! Honest limit: copies of the value inside the Cap'n Proto builder and the age stream buffers are not all wiped by us.
+//! Honest limit: the age stream buffers are not all wiped by us. The Cap'n Proto builders are: they work in scratch space of ours that is
+//! wiped when the builder is dropped (`header.rs`).
 
 mod age_envelope;
 mod ask;
