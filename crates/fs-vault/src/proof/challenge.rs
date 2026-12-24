@@ -119,8 +119,11 @@ pub struct Challenge {
     pub kind: Option<Kind>,
     /// The label of that entry, as the person knows it (shown in the prompt; the id above is what the ledger matches).
     pub label: Label,
-    /// The door that asks (consent is for one door: a yes for door X is no yes for door Y).
+    /// The door the sentence names (consent is for one door: a yes for door X is no yes for door Y; for `allow` it is the door that is
+    /// given consent).
     pub door: AccessName,
+    /// The introduced door that ASKS (for `allow` the sentence names it too, so the person sees who wants the consent given).
+    pub asker: AccessName,
     /// The connection it was asked on.
     pub connection: ConnectionId,
     /// When it was asked.

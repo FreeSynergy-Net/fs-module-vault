@@ -60,6 +60,12 @@ mod tests {
     }
 
     #[test]
+    fn the_allow_sentence_must_name_the_asking_door_too() {
+        let no_asker = SHIPPED.replace(" (asked by {asker})", "");
+        assert!(parse_words(&no_asker).is_none());
+    }
+
+    #[test]
     fn the_vault_has_a_label_in_the_shipped_words() {
         assert!(vault_label(SHIPPED).is_some());
         assert!(vault_label("x = 1").is_none());

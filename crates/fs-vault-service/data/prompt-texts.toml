@@ -8,8 +8,8 @@ seal_repeat = "Repeat the password"
 seal_mismatch = "The two passwords differ."
 confirm_prompt = "Confirm with your vault password"
 
-# What a consent or a change says it does. {entry} is the label of the entry, {door} the program that asks. A line without both is refused.
-confirm_allow = "Allow {door} to use \"{entry}\"."
+# What a consent or a change says it does. {entry} is the label of the entry, {door} the program the sentence names (for `allow` the one that is given consent), {asker} the program that asks (the `allow` line must have it). A line without {entry} and {door} is refused.
+confirm_allow = "Allow {door} to use \"{entry}\" (asked by {asker})."
 confirm_forget = "Forget \"{entry}\" (asked by {door})."
 confirm_rotate = "Replace the value of \"{entry}\" (asked by {door})."
 confirm_disable = "Switch off \"{entry}\" (asked by {door})."

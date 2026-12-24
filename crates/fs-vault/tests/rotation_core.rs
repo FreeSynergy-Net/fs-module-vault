@@ -67,6 +67,7 @@ async fn shut_everywhere(core: &VaultCore, id: fs_kernel_types::SecretId) {
         kind: None,
         label: fs_vault::Label::new("Mail login").unwrap(),
         door: r.name().unwrap().clone(),
+        asker: r.name().unwrap().clone(),
         connection: fs_vault::ConnectionId::new(7),
         asked_at: fs_vault::At::from_millis(1_000),
         within: Duration::from_secs(60),

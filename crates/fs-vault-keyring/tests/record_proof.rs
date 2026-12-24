@@ -25,6 +25,7 @@ fn challenge() -> Challenge {
         kind: None,
         label: fs_vault::Label::new("Mail login").unwrap(),
         door: fs_vault::consent_name("runner:fs-module-broadcast").unwrap(),
+        asker: fs_vault::consent_name("runner:fs-module-broadcast").unwrap(),
         connection: ConnectionId::new(1),
         asked_at: At::from_millis(1_000),
         within: Duration::from_secs(60),
@@ -33,8 +34,13 @@ fn challenge() -> Challenge {
 
 fn words() -> Arc<TemplateWords> {
     Arc::new(
-        TemplateWords::new(|verb| Some(format!("{}: {{entry}} for {{door}}", verb.word())))
-            .unwrap(),
+        TemplateWords::new(|verb| {
+            Some(format!(
+                "{}: {{entry}} for {{door}} (asked by {{asker}})",
+                verb.word()
+            ))
+        })
+        .unwrap(),
     )
 }
 
@@ -83,4 +89,28 @@ async fn a_way_that_proves_nothing_or_another_way_offers_no_password_proof() {
         nothing.err(),
         Some(NoPasswordProof::ProvesNothing)
     ));
+}
+
+#[test]
+fn the_allow_sentence_shows_the_door_given_consent_and_the_door_that_asks() {
+    use fs_vault::ChallengeWords;
+    let words = TemplateWords::new(|verb| {
+        Some(match verb {
+            Verb::Allow => "Allow {door} to use {entry} (asked by {asker})".to_owned(),
+            other => format!("{}: {{entry}} for {{door}}", other.word()),
+        })
+    })
+    .expect("every verb has its words");
+    let mut challenge = challenge();
+    challenge.verb = Verb::Allow;
+    challenge.asker = fs_vault::consent_name("runner:fs-module-mail").unwrap();
+    let line = words.say(&challenge).expect("a sentence");
+    let text = line.as_str();
+    assert!(text.contains("runner:fs-module-broadcast"), "{text}");
+    assert!(text.contains("asked by runner:fs-module-mail"), "{text}");
+    // An allow template without the asking door makes no words at all.
+    assert!(
+        TemplateWords::new(|verb| Some(format!("{}: {{entry}} for {{door}}", verb.word())))
+            .is_none()
+    );
 }

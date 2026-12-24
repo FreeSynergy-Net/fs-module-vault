@@ -25,6 +25,7 @@ fn asked(id: u64) -> Challenge {
         kind: None,
         label: fs_vault::Label::new("Mail login").unwrap(),
         door: runner().name().unwrap().clone(),
+        asker: runner().name().unwrap().clone(),
         connection: ConnectionId::new(7),
         asked_at: At::from_millis(1_000),
         within: std::time::Duration::from_secs(60),

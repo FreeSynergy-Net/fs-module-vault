@@ -108,6 +108,7 @@ impl Issuer {
             kind: wanted.kind,
             label: wanted.label,
             door: wanted.door,
+            asker: wanted.asker,
             connection: wanted.connection,
             asked_at: now,
             within,
