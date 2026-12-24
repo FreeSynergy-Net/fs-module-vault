@@ -6,7 +6,7 @@ use capnp::Word;
 use capnp::message::{Builder, ReaderOptions, ScratchSpaceHeapAllocator};
 use capnp::serialize;
 use fs_kernel_types::{ObjectId, Secret, SecretId};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::binding::{Binding, EntryVersion};
 use crate::refusal::Refusal;
@@ -17,14 +17,70 @@ pub(crate) fn encode(
     bind: Binding,
     value: &Secret<Vec<u8>>,
 ) -> Result<Zeroizing<Vec<u8>>, Refusal> {
-    // Both builders work in scratch space of OUR own that is sized to hold the whole message, so no segment of the value is ever
-    // allocated on the heap: `ScratchSpaceHeapAllocator` writes zeroes over the words it used when the builder is dropped. (If the
-    // size were ever too small, capnp would take a heap segment: still correct, only not wiped. The size below has slack.)
     let words = scratch_words(value.expose_secret().len());
-    let mut plain_space = Word::allocate_zeroed_vec(words);
-    let mut canonical_space = Word::allocate_zeroed_vec(words);
+    encode_in(bind, value, words, words)
+}
+
+/// Scratch space of ours for one builder; wiped when it goes out of scope, whatever the builder did (capnp's own wipe of the used words
+/// is a plain write, so this one is the `zeroize` one that the compiler may not drop).
+struct Scratch(Vec<Word>);
+
+impl Scratch {
+    fn new(words: usize) -> Self {
+        Self(Word::allocate_zeroed_vec(words))
+    }
+
+    fn start(&self) -> usize {
+        self.0.as_ptr() as usize
+    }
+
+    fn end(&self) -> usize {
+        self.start() + self.0.len() * 8
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        Word::words_to_bytes_mut(&mut self.0[..]).zeroize();
+    }
+}
+
+/// Is the ONE segment of `builder` inside the scratch space `start..end`? Then it is a segment that is wiped; a heap segment (scratch
+/// too small) is not, and a second segment is not either.
+fn in_scratch<A: capnp::message::Allocator>(
+    builder: &Builder<A>,
+    start: usize,
+    end: usize,
+) -> bool {
+    let segments = builder.get_segments_for_output();
+    match &*segments {
+        [segment] => {
+            let at = segment.as_ptr() as usize;
+            at >= start && at + segment.len() <= end
+        }
+        _ => false,
+    }
+}
+
+/// `encode` with the size of the scratch space of each builder given (the canonical builder panics inside capnp when its single segment
+/// does not fit, so only the plain one can be made too small here). The message is refused (never sealed) when a builder had to leave
+/// its scratch space, because only the words the builder used INSIDE the scratch space are wiped when it is dropped.
+fn encode_in(
+    bind: Binding,
+    value: &Secret<Vec<u8>>,
+    plain_words: usize,
+    canonical_words: usize,
+) -> Result<Zeroizing<Vec<u8>>, Refusal> {
+    // Both builders work in scratch space of OUR own that is sized to hold the whole message, so no segment of the value is ever
+    // allocated on the heap. The scratch spaces are declared FIRST: the builders drop first, then the spaces are wiped.
+    let mut plain_space = Scratch::new(plain_words);
+    let mut canonical_space = Scratch::new(canonical_words);
+    let (plain_range, canonical_range) = (
+        plain_space.start()..plain_space.end(),
+        canonical_space.start()..canonical_space.end(),
+    );
     let mut plain = Builder::new(ScratchSpaceHeapAllocator::new(Word::words_to_bytes_mut(
-        &mut plain_space[..],
+        &mut plain_space.0[..],
     )));
     {
         let mut root = plain.init_root::<sealed_value::Builder<'_>>();
@@ -33,7 +89,7 @@ pub(crate) fn encode(
         root.set_value(value.expose_secret());
     }
     let mut canonical = Builder::new(ScratchSpaceHeapAllocator::new(Word::words_to_bytes_mut(
-        &mut canonical_space[..],
+        &mut canonical_space.0[..],
     )));
     let root = plain
         .get_root_as_reader::<sealed_value::Reader<'_>>()
@@ -41,7 +97,14 @@ pub(crate) fn encode(
     canonical
         .set_root_canonical(root)
         .map_err(|_| Refusal::Refused)?;
-    let mut out = Zeroizing::new(Vec::new());
+    if !in_scratch(&plain, plain_range.start, plain_range.end)
+        || !in_scratch(&canonical, canonical_range.start, canonical_range.end)
+    {
+        return Err(Refusal::Refused);
+    }
+    // Reserve the exact size: a growing Vec would leave a smaller, unwiped copy behind at every reallocation.
+    let size = serialize::compute_serialized_size_in_words(&canonical) * 8;
+    let mut out = Zeroizing::new(Vec::with_capacity(size));
     serialize::write_message(&mut *out, &canonical).map_err(|_| Refusal::Refused)?;
     Ok(out)
 }
@@ -100,8 +163,22 @@ mod tests {
             let plain: Vec<u8> = (0..len).map(|i| u8::try_from(i % 251).unwrap()).collect();
             let value = Secret::new(plain.clone());
             let bytes = encode(bind(), &value).expect("encode");
+            assert_eq!(bytes.capacity(), bytes.len(), "length {len}: no regrowth");
             let back = decode(bind(), &bytes).expect("decode");
             assert_eq!(back.expose_secret(), &plain, "length {len}");
         }
+    }
+
+    #[test]
+    fn a_builder_that_leaves_its_scratch_space_is_refused() {
+        let value = Secret::new(vec![7u8; 100]);
+        assert_eq!(
+            encode_in(bind(), &value, 4, scratch_words(100)).err(),
+            Some(Refusal::Refused),
+            "scratch too small: the message is not sealed"
+        );
+        let sealed =
+            encode_in(bind(), &value, scratch_words(100), scratch_words(100)).expect("encode");
+        assert_eq!(sealed.capacity(), sealed.len(), "no growth, no stray copy");
     }
 }

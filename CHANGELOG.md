@@ -4,7 +4,7 @@ Version = tag.
 
 ## Unreleased
 
-- Changed (security; AI-written, Claude Sonnet 5.5, c4; card "wipe the Cap'n Proto builder buffers"): the two builders of the sealed value (`header.rs`, `encode`) work in scratch space of our own that holds the whole message, so the value is no longer copied into heap segments that stay behind when freed; capnp writes zeroes over the used words when the builder is dropped. No `unsafe`, no new dependency; the honest limit in the crate docs now names only the age stream buffers.
+- Changed (security; AI-written, Claude Sonnet 5.5, c4; card "wipe the Cap'n Proto builder buffers"): the two builders of the sealed value (`header.rs`, `encode`) work in scratch space of our own that holds the whole message, so the value is no longer copied into heap segments that stay behind when freed; capnp writes zeroes over the used words when the builder is dropped. The builders must stay in their scratch space or the message is refused (never sealed with an unwiped heap segment); the scratch is wiped again with `zeroize`; the output is reserved at its exact size so no smaller copy is left by a regrowth. No `unsafe`, no new dependency; the honest limit in the crate docs now names only the age stream buffers.
 
 - Changed (breaking for an exhaustive `match` on `Step`; AI-written, Claude Sonnet 5.5, c4; card "entry state submit rule"): `Step` gains the variant `Submit` (the rotation's new value handed in; `Rotating` stays `Rotating`, `Active`/`Disabled` give `not-rotating`, `Forgotten` gives `forgotten`). `submit` asks the one transition table instead of its own match; behaviour unchanged cell by cell. A test now ties `tables::STATES` to `EntryState::word`.
 
