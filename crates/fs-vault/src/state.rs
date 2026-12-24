@@ -26,6 +26,8 @@ pub enum Step {
     Enable,
     /// Begin a rotation.
     Rotate,
+    /// Hand in the new value of a rotation (the entry stays `Rotating`).
+    Submit,
     /// Take the submitted new value.
     Confirm,
     /// Drop the rotation (the new value is wiped).
@@ -42,16 +44,17 @@ impl EntryState {
     /// The [`Refusal`] of the cell.
     pub const fn after(self, step: Step) -> Result<Self, Refusal> {
         use EntryState::{Active, Disabled, Forgotten, Rotating};
-        use Step::{CancelRotate, Confirm, Disable, Enable, Forget, Rotate};
+        use Step::{CancelRotate, Confirm, Disable, Enable, Forget, Rotate, Submit};
         match (self, step) {
             (Forgotten, Forget) => Ok(Forgotten),
             (Forgotten, _) => Err(Refusal::Forgotten),
             (_, Forget) => Ok(Forgotten),
             (Active | Disabled, Disable) => Ok(Disabled),
             (Active | Disabled, Enable) | (Rotating, Confirm | CancelRotate) => Ok(Active),
+            (Rotating, Submit) => Ok(Rotating),
             (Active, Rotate) => Ok(Rotating),
             (Disabled, Rotate) => Err(Refusal::Disabled),
-            (Active | Disabled, Confirm | CancelRotate) => Err(Refusal::NotRotating),
+            (Active | Disabled, Confirm | CancelRotate | Submit) => Err(Refusal::NotRotating),
             (Rotating, Disable | Enable | Rotate) => Err(Refusal::Rotating),
         }
     }

@@ -187,11 +187,11 @@ impl VaultCore {
         value: Value,
     ) -> Result<(), VaultError> {
         let _turn = self.turn().await?;
-        let rule = |m: &EntryMeta| match m.state {
-            _ if NotByInput.check(m, Action::Submit).is_err() => Err(Refusal::NotAllowed),
-            EntryState::Rotating => Ok(()),
-            EntryState::Forgotten => Err(Refusal::Forgotten),
-            _ => Err(Refusal::NotRotating),
+        let rule = |m: &EntryMeta| {
+            if NotByInput.check(m, Action::Submit).is_err() {
+                return Err(Refusal::NotAllowed);
+            }
+            m.state.after(Step::Submit).map(|_| ())
         };
         self.guarded(Action::Submit, door, id, None, rule).await?;
         Ok(self.repo.put_pending(id, value).await?)

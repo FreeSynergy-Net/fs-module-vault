@@ -37,6 +37,10 @@ cell!(forgotten_rotate, Forgotten, Rotate, Err(RFor));
 cell!(forgotten_confirm, Forgotten, Confirm, Err(RFor));
 cell!(forgotten_cancel, Forgotten, CancelRotate, Err(RFor));
 cell!(forgotten_forget, Forgotten, Forget, Ok(Forgotten));
+cell!(active_submit, Active, Submit, Err(RNot));
+cell!(disabled_submit, Disabled, Submit, Err(RNot));
+cell!(rotating_submit, Rotating, Submit, Ok(Rotating));
+cell!(forgotten_submit, Forgotten, Submit, Err(RFor));
 
 #[test]
 fn confirm_needs_a_submitted_value() {
