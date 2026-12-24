@@ -1,7 +1,7 @@
 //! `RuledAsk`: the person's `Ask` held to the new-password rule when the FIRST vault password is made (review M3.1).
 //!
 //! Pattern: Decorator – every `Seal` answer shorter than the rule is `None` (no password), so nothing is sealed and no
-//! identity row is written; `Unseal` (the person types the existing password) passes through unchanged. `change_way`
+//! `vault.key` is written; `Unseal` (the person types the existing password) passes through unchanged. `change_way`
 //! has its own check (`CheckedNew`); this is the same rule at the other place a password is made.
 
 use fs_vault_envelope::{Ask, ConfirmLine, Passphrase, Purpose};
