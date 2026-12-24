@@ -91,7 +91,7 @@ impl LeaseSource for OneUse {
             return Err(VaultDenied::because(VaultReason::LeaseUsed));
         }
         after_the_wait(&*self.guard)?;
-        Ok(bridge::secret_out(&value))
+        Ok(value)
     }
 
     fn release(&mut self) {

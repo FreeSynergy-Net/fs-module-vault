@@ -13,13 +13,8 @@ use fs_kernel_types::{CheckedName, Secret};
 use fs_vault::repository::RepoError;
 use fs_vault::{EntryMeta, EntryState, Kind, Label, NewEntry, Purpose, Refusal, VaultError};
 
-/// A value of the core as the contract carries it (moved, the old copy is wiped when it drops).
-#[must_use]
-pub fn secret_out(value: &Secret<Vec<u8>>) -> Secret<Vec<u8>> {
-    Secret::new(value.expose_secret().clone())
-}
-
-/// A value of the contract as the core takes it.
+/// A value of the contract as the core takes it (a copy: the contract hands the value by reference; the copy is wiped when it drops).
+/// The other way, a value of the core as the contract carries it, needs no function: it is the same type and is MOVED.
 #[must_use]
 pub fn secret_in(value: &Secret<Vec<u8>>) -> Secret<Vec<u8>> {
     Secret::new(value.expose_secret().clone())

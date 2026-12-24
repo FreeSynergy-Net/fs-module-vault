@@ -83,7 +83,7 @@ impl VaultAccess for ServedAccess {
             .show_once(&self.access, *id, proof)
             .await
             .map_err(|e| bridge::denied(&e))?;
-        Ok(bridge::secret_out(&value))
+        Ok(value)
     }
 
     async fn input(&self, entry: &WireNew, _: &Stamped) -> Result<SecretField, VaultDenied> {
