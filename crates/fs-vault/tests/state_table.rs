@@ -71,3 +71,13 @@ fn words_round_trip() {
     assert_eq!(EntryState::from_word("nope"), None);
     let _: Step = Forget;
 }
+
+#[test]
+fn the_tables_file_lists_exactly_the_states_of_the_code() {
+    let all = [Active, Disabled, Rotating, Forgotten];
+    let words: Vec<&str> = all.iter().map(|s| s.word()).collect();
+    assert_eq!(fs_vault::tables::STATES, words.as_slice());
+    for s in all {
+        assert_eq!(EntryState::from_word(s.word()), Some(s));
+    }
+}

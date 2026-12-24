@@ -57,8 +57,8 @@ These are the open items for this repo.
 - [ ] 21.12. Default forgetting periods at first start · Connection data and places 7 days, history 30 days; messages and contents off; contracts, bookings and emergency data never automatic; birthdays and contacts never automatic
 - [ ] 21.12. Doors as objects replace the fixed program list · The fixed list of known programs and person doors goes; the allowed list holds door names; the peer check is renamed hygiene and never grants access
 - [ ] 21.12. Emergency records never deleted automatically · Emergency records have no deadline and no automatic trash; only an explicit deletion removes them (exception for legal reasons)
-- [ ] 21.12. Entry state mirror · entry states active, disabled, rotating, forgotten also listed in the tables file
-- [ ] 21.12. Entry state submit rule sits outside the transition table · small clean-up of the state pattern in vault core_manage.rs:72
+- [x] 24.12.2026 Entry state mirror: `tables::STATES` already lists the four states; a test (`state_table.rs`) now ties the list to `EntryState::word` and `from_word`, so one cannot change without the other.
+- [x] 24.12.2026 Entry state submit rule: now the cell `Step::Submit` of the one transition table (`state.rs`), `submit` asks `after(Step::Submit)`.
 - [ ] 21.12. Enum match candidates to objects · 2 kind-A; audit actions, entry states
 - [ ] 21.12. Every read writes an audit row · the log grows without end and reads cause page writes; decide the retention and whether reads need a row
 - [ ] 21.12. File source of installed catalogs for secret fields · Build the file source that tells which secret fields a package declares
