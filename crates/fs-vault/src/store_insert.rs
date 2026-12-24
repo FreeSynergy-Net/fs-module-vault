@@ -7,6 +7,7 @@ use fs_vault_envelope::{Binding, EntryVersion};
 
 use crate::meta::EntryMeta;
 use crate::repository::{RepoError, Value};
+use crate::row_guard::RowGuard;
 use crate::store_read::COLS;
 use crate::store_v5::{V5Entries, err, int_of, sealed_text, wrapped_text};
 
@@ -16,6 +17,16 @@ impl V5Entries {
         let first = EntryVersion::new(1);
         let (sealed, wrapped) = self.seal.seal_entry(Binding::new(m.id, first), &value)?;
         let c = self.store.begin().await.map_err(|e| err(&e))?;
+        let empty = async {
+            RowGuard::of(&c, &self.seal)
+                .await?
+                .nothing_under(&c, &id)
+                .await
+        }
+        .await;
+        if let Err(e) = empty {
+            return Self::end(c, Err(e)).await;
+        }
         let r = async {
             let [oid, oart, oabz] = person_values(&m.owner)?;
             c.exec(

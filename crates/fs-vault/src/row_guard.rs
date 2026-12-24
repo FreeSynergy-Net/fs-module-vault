@@ -139,6 +139,20 @@ impl<'s> RowGuard<'s> {
         crate::hex::encode(&h.finalize())
     }
 
+    /// Nothing at all stands under `entry` in the four tables: a new entry binds the rows of its id into its MACs, so a row planted under that id
+    /// beforehand must stop the insert (K4 of the H3b rows).
+    ///
+    /// # Errors
+    /// `Store("damaged row")` when any row is there.
+    pub(crate) async fn nothing_under(&self, c: &Conn<'_>, entry: &str) -> Result<(), RepoError> {
+        let l = Self::load(c, entry).await?;
+        if l.entry.is_none() && l.kids.is_empty() {
+            Ok(())
+        } else {
+            Err(damaged())
+        }
+    }
+
     /// Check every row of the entry against its MAC and the entry against the set of its children. An entry with no row and no children passes
     /// (nothing is there); children without an entry do not.
     ///
