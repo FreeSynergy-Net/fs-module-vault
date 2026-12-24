@@ -91,6 +91,11 @@ fn rows(flaw: LedgerFlaw) -> Vec<&'static str> {
         bad.push("a proof for another door does not count");
     }
     let mut other = c.clone();
+    other.asker = door().name().unwrap().clone();
+    if ledger(()).consume(&c, Some(&proved(&other)), now) != Err(ProofRefusal::WrongAsker) {
+        bad.push("a proof for another asking door does not count");
+    }
+    let mut other = c.clone();
     other.connection = ConnectionId::new(8);
     if ledger(()).consume(&c, Some(&proved(&other)), now) != Err(ProofRefusal::WrongConnection) {
         bad.push("a proof from another connection does not count");
@@ -118,6 +123,7 @@ fn every_broken_rule_is_caught_by_its_row() {
         LedgerFlaw::IgnoresEntry,
         LedgerFlaw::IgnoresKind,
         LedgerFlaw::IgnoresDoor,
+        LedgerFlaw::IgnoresAsker,
         LedgerFlaw::IgnoresConnection,
         LedgerFlaw::IgnoresAge,
     ] {

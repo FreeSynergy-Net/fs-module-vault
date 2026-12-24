@@ -25,7 +25,20 @@ pub fn no_door() -> AccessKind {
 /// # Errors
 /// `BadInput`.
 pub fn consent_name(text: &str) -> Result<AccessName, Refusal> {
-    AccessName::parse(text).map_err(|_| Refusal::BadInput)
+    let name = AccessName::parse(text).map_err(|_| Refusal::BadInput)?;
+    if is_canonical(&name) {
+        Ok(name)
+    } else {
+        Err(Refusal::BadInput)
+    }
+}
+
+/// Whether a door name is in the ONE spelling a consent is stored under: lower case. `AccessName` accepts upper case (it is a provider
+/// name), so `runner:FS-X` and `runner:fs-x` would be two doors for one program; the vault refuses the first before any consent is
+/// stored for it (a name nobody can allow is never agreed to).
+#[must_use]
+pub fn is_canonical(name: &AccessName) -> bool {
+    !name.as_str().bytes().any(|b| b.is_ascii_uppercase())
 }
 
 /// The kind of an entry as the contract names it; `None` for a kind the contract cannot name (it then runs with no door).

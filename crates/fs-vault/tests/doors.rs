@@ -259,6 +259,7 @@ fn a_look_alike_door_name_is_refused() {
         "runner:fs\u{2011}module-broadcast",   // non-breaking hyphen
         "runner:fs-module-broadcast\u{202e}",  // right-to-left override
         "field:fs-broadcast/stream-k\u{435}y", // Cyrillic e
+        "runner:FS-MODULE-BROADCAST",          // upper case: a second door for the same program
     ] {
         assert!(
             fs_vault::consent_name(fake).is_err(),

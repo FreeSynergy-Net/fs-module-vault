@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Changed (security; AI-written, Claude Sonnet 5.5, c4; advisor 4 K1 and K2 on the small heads): (K1) the proof ledger binds the ASKING door of a challenge like the door: a proof given for another asker is refused (`proof-wrong-asker`, `ProofRefusal::WrongAsker`), with the mutant `LedgerFlaw::IgnoresAsker` and its row. (K2) a door name with upper case is refused before any consent is stored for it (`consent_name`, `allow`: `bad-input`; `is_canonical`), so `runner:FS-X` cannot become a second door for `runner:fs-x`.
+
 - Changed (breaking for a template set and for `Challenge`; AI-written, Claude Sonnet 5.5, c4; advisors 1 + 2, 21.12.2026): the sentence of an `allow` names the door that ASKS as well as the door that is given consent: `Challenge` has the field `asker`, the placeholder `{asker}` exists, and the `allow` template must contain it (`TemplateWords::new` refuses a set without it). Shipped words: `Allow {door} to use "{entry}" (asked by {asker}).`
 
 - Added (test; AI-written, Claude Sonnet 5.5, c4; card "homoglyph door names"): `a_look_alike_door_name_is_refused` shows that a door name with another script, a full-width letter, an invisible or format character is refused by `consent_name`. It also found that upper case is accepted (a new card names the owner).

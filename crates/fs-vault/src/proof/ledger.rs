@@ -1,6 +1,6 @@
 //! The ledger: does a proof count for this action, now, once?
 //!
-//! Pattern: Specification + Ledger - the proof must name exactly the challenge that was asked (verb, entry, door, connection),
+//! Pattern: Specification + Ledger - the proof must name exactly the challenge that was asked (verb, entry, door, asking door, connection),
 //! must be young enough, and may be used once. The life is data with a floor in code.
 
 use std::collections::HashMap;
@@ -27,6 +27,8 @@ pub enum ProofRefusal {
     WrongKind,
     /// It was given for another door.
     WrongDoor,
+    /// It was given for another asking door (the one named in the sentence of an `allow`).
+    WrongAsker,
     /// It was given on another connection.
     WrongConnection,
     /// It is too old.
@@ -45,6 +47,7 @@ impl ProofRefusal {
             Self::WrongEntry => "proof-wrong-entry",
             Self::WrongKind => "proof-wrong-kind",
             Self::WrongDoor => "proof-wrong-door",
+            Self::WrongAsker => "proof-wrong-asker",
             Self::WrongConnection => "proof-wrong-connection",
             Self::Expired => "proof-expired",
         }
@@ -103,6 +106,8 @@ pub enum LedgerFlaw {
     IgnoresKind,
     /// Another door's proof counts.
     IgnoresDoor,
+    /// A proof given for another asking door counts.
+    IgnoresAsker,
     /// Another connection's proof counts.
     IgnoresConnection,
     /// An old proof counts.
@@ -187,6 +192,9 @@ impl Ledger {
         }
         if given.door != asked.door && !self.flawed(LedgerFlaw::IgnoresDoor) {
             return Err(ProofRefusal::WrongDoor);
+        }
+        if given.asker != asked.asker && !self.flawed(LedgerFlaw::IgnoresAsker) {
+            return Err(ProofRefusal::WrongAsker);
         }
         if given.connection != asked.connection && !self.flawed(LedgerFlaw::IgnoresConnection) {
             return Err(ProofRefusal::WrongConnection);

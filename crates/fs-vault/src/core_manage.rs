@@ -254,6 +254,9 @@ impl VaultCore {
         name: &AccessName,
         proof: Spent,
     ) -> Result<(), VaultError> {
+        if !crate::door::is_canonical(name) {
+            return Err(VaultError::Refused(Refusal::BadInput));
+        }
         let _turn = self.turn().await?;
         // The proof names the door that is GIVEN consent: a yes for door X is no yes for door Y.
         let meta = self
