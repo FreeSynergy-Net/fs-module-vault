@@ -16,6 +16,7 @@ mod ending;
 mod path;
 mod session;
 mod texts;
+mod tty;
 
 pub use ask::{DEFAULT_COURTESY, DEFAULT_GRACE, PinentryAsk};
 pub use path::{DEFAULT_PINENTRY, PinentryPath};

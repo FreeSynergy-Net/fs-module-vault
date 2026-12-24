@@ -18,7 +18,12 @@ fn main() {
         eprintln!("the sentence is empty or holds a control character");
         return;
     };
-    let ask = PinentryAsk::new(PinentryPath::standard(), test_texts());
+    // A third argument names another program (an absolute path), for a run that logs what the prompt is told.
+    let program = args
+        .next()
+        .and_then(PinentryPath::new)
+        .unwrap_or_else(PinentryPath::standard);
+    let ask = PinentryAsk::new(program, test_texts());
     let started = Instant::now();
     let answer = ask.confirm(&line, Duration::from_secs(seconds));
     println!(

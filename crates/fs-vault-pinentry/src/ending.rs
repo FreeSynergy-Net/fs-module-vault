@@ -27,6 +27,8 @@ pub(crate) fn end(child: &mut Child, courtesy: Duration) {
         .and_then(rustix::process::Pid::from_raw)
     {
         let _ = rustix::process::kill_process_group(group, rustix::process::Signal::TERM);
+        // A program that is no group leader (it draws on the service's terminal): the polite signal goes to the program itself.
+        let _ = rustix::process::kill_process(group, rustix::process::Signal::TERM);
         let until = std::time::Instant::now() + courtesy.min(COURTESY_CEILING);
         while std::time::Instant::now() < until && !has_left(group) {
             std::thread::sleep(Duration::from_millis(5));

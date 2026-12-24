@@ -10,6 +10,7 @@ use secrecy::ExposeSecret;
 use crate::path::PinentryPath;
 use crate::session::{Session, SessionError};
 use crate::texts::PromptTexts;
+use crate::tty::OwnTerminal;
 
 /// The default time a prompt gets after its own timeout before it is ended.
 pub const DEFAULT_GRACE: Duration = Duration::from_secs(3);
@@ -28,6 +29,8 @@ pub struct PinentryAsk {
     grace: Duration,
     /// How long a prompt gets to put its terminal right after the polite signal before it is killed (data; default [`DEFAULT_COURTESY`]).
     courtesy: Duration,
+    /// A terminal named by a test (feature `testing`); in the service it is always the process's own, looked at for every prompt.
+    terminal: Option<OwnTerminal>,
 }
 
 impl PinentryAsk {
@@ -40,7 +43,17 @@ impl PinentryAsk {
             wait: None,
             grace: DEFAULT_GRACE,
             courtesy: DEFAULT_COURTESY,
+            terminal: None,
         }
+    }
+
+    /// The same prompt told to draw on `name` of type `kind` (tests only: the service never takes a terminal from anybody). `None` when the name or
+    /// the type is not of the plain shape of `tty.rs`.
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn with_terminal_for_tests(mut self, name: &str, kind: &str) -> Option<Self> {
+        self.terminal = Some(OwnTerminal::checked(name, kind)?);
+        Some(self)
     }
 
     /// The same prompt, but a prompt that is still on the screen `grace` after its own timeout is ended.
@@ -83,15 +96,29 @@ impl PinentryAsk {
         let deadline = dialog
             .timeout
             .map(|seconds| Duration::from_secs(u64::from(seconds)) + self.grace);
-        let mut session = Session::open(self.program.as_path(), deadline, self.courtesy).ok()?;
-        let typed = Self::converse(&mut session, dialog).ok()??;
+        let own = self.terminal.clone().or_else(OwnTerminal::of_this_process);
+        let mut session = Session::open(
+            self.program.as_path(),
+            deadline,
+            self.courtesy,
+            own.is_none(),
+        )
+        .ok()?;
+        let typed = Self::converse(&mut session, dialog, own.as_ref()).ok()??;
         Passphrase::new(typed.expose_secret().to_string())
     }
 
     fn converse(
         session: &mut Session,
         dialog: &Dialog<'_>,
+        terminal: Option<&OwnTerminal>,
     ) -> Result<Option<secrecy::SecretString>, SessionError> {
+        // A curses flavour needs the screen it draws on; a GUI flavour ignores these.
+        if let Some(t) = terminal {
+            for option in t.options() {
+                session.request("OPTION", Some(&option))?;
+            }
+        }
         session.request("SETDESC", Some(dialog.description))?;
         session.request("SETPROMPT", Some(dialog.prompt))?;
         if let Some((repeat, mismatch)) = dialog.repeat {

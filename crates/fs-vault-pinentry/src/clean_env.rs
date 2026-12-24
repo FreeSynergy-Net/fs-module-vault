@@ -13,6 +13,8 @@ const KEPT: &[&str] = &[
     "XDG_RUNTIME_DIR",
     "DBUS_SESSION_BUS_ADDRESS",
     "LANG",
+    // The type of the terminal a curses flavour draws on (the service's own terminal, see `tty.rs`).
+    "TERM",
     // X11 is already named as an open limit (README); without it a pinentry has no window there.
     "DISPLAY",
 ];

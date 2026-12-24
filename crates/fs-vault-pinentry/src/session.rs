@@ -64,14 +64,21 @@ impl Session {
         program: &Path,
         deadline: Option<Duration>,
         courtesy: Duration,
+        own_group: bool,
     ) -> Result<Self, SessionError> {
         let mut command = Command::new(program);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
         // Not the inherited environment: a same-user program can set PINENTRY_BINARY, PATH, LD_PRELOAD (review M4.1).
         clean_env::apply(&mut command, std::env::vars_os());
-        // Its own process group, so the end reaches what the program started too (K1).
+        // Its own process group, so the end reaches what the program started too (K1). Not when it draws on the terminal of the service: a
+        // process group that is not the foreground group of that terminal is stopped by it (job control) and the prompt would hang; the end
+        // then reaches the program itself (a curses prompt starts no helper).
         #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        if own_group {
+            std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        }
+        #[cfg(not(unix))]
+        let _ = own_group;
         let mut child = command.spawn()?;
         let output = child.stdin.take().ok_or(SessionError::Broken)?;
         let input = BufReader::new(child.stdout.take().ok_or(SessionError::Broken)?);
