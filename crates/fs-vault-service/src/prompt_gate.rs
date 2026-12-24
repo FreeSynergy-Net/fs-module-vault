@@ -134,6 +134,15 @@ impl fs_vault::WayChanger for GatedChange {
         self.ask.free();
         done
     }
+
+    async fn ask_new(
+        &self,
+    ) -> Result<Option<Box<dyn fs_vault::AskedWay + '_>>, fs_vault::ChangeRefusal> {
+        // The prompt place is freed as soon as the question ended, so the next prompt (a consent) can stand after it.
+        let done = self.inner.ask_new().await;
+        self.ask.free();
+        done
+    }
 }
 
 #[cfg(test)]

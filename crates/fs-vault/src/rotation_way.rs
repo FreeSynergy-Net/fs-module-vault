@@ -24,9 +24,9 @@ use crate::compaction::change_marker;
 use crate::db_binding;
 use crate::key_file::{KeyFileError, KeyFolder};
 use crate::key_swap::{finish, install_db, write_next};
-use crate::rotation::{Prepared, RotationSource, prepare_floors};
+use crate::rotation::{AskedNew, Prepared, RotationSource, ask_new_password, build_asked};
 use crate::store_v5::V5Entries;
-use crate::way_change::{ChangeRefusal, NewPasswordRule, WayChanger};
+use crate::way_change::{AskedWay, ChangeRefusal, NewPasswordRule, WayChanger};
 
 /// The core is locked out for good in this process: no verb and no sweep writes any more. Only the core makes one.
 pub struct LockOutProof(());
@@ -139,17 +139,37 @@ impl WayChanger for RotationWay {
     }
 
     async fn change_locking(&self, core: &dyn CoreSwitch) -> Result<(), ChangeRefusal> {
-        let now = fs_objects::v5::Clock::system().now();
-        let prepared = prepare_floors(
+        let asked = self.ask_password().await?;
+        self.swap(asked, core).await
+    }
+
+    /// The prompt, outside the core's turn (K1): nothing is read from the file but the record, nothing is written.
+    async fn ask_new(&self) -> Result<Option<Box<dyn AskedWay + '_>>, ChangeRefusal> {
+        let asked = self.ask_password().await?;
+        Ok(Some(Box::new(Asked { way: self, asked })))
+    }
+}
+
+impl RotationWay {
+    async fn ask_password(&self) -> Result<AskedNew, ChangeRefusal> {
+        ask_new_password(
             &self.src,
-            &self.path,
             (Arc::clone(&self.ways.0), Arc::clone(&self.ways.1)),
             Arc::clone(&self.ask),
             self.rule,
             self.limit,
-            now,
         )
-        .await?;
+        .await
+    }
+
+    /// The copy, the lock-out and the swap, inside the turn.
+    async fn swap(&self, asked: AskedNew, core: &dyn CoreSwitch) -> Result<(), ChangeRefusal> {
+        let now = fs_objects::v5::Clock::system().now();
+        // The core may have been locked while the person typed: nothing is built then.
+        if !core.is_open() {
+            return Err(ChangeRefusal::Locked);
+        }
+        let prepared = build_asked(&self.src, &self.path, asked, now).await?;
         if !core.is_open() {
             let _ = std::fs::remove_file(prepared.new_db());
             return Err(ChangeRefusal::Locked);
@@ -161,5 +181,19 @@ impl WayChanger for RotationWay {
                 SwapStop::NotChanged => ChangeRefusal::NotChanged,
                 SwapStop::Interrupted => ChangeRefusal::Interrupted,
             })
+    }
+}
+
+/// The person has typed the new password; the rest of the change runs inside the turn.
+struct Asked<'a> {
+    way: &'a RotationWay,
+    asked: AskedNew,
+}
+
+#[async_trait(?Send)]
+impl AskedWay for Asked<'_> {
+    async fn change_locking(self: Box<Self>, core: &dyn CoreSwitch) -> Result<(), ChangeRefusal> {
+        let Self { way, asked } = *self;
+        way.swap(asked, core).await
     }
 }

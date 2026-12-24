@@ -125,3 +125,84 @@ async fn a_refused_new_password_is_bad_input_and_the_changer_said_why() {
         );
     }
 }
+
+/// A changer whose prompt stays open until the test lets it go; then the second part locks the core out.
+struct Waiting {
+    open: Arc<tokio::sync::Notify>,
+    second_ran: Arc<AtomicU32>,
+}
+
+struct Second(Arc<AtomicU32>);
+
+#[async_trait(?Send)]
+impl fs_vault::AskedWay for Second {
+    async fn change_locking(
+        self: Box<Self>,
+        core: &dyn fs_vault::CoreSwitch,
+    ) -> Result<(), ChangeRefusal> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        let _locked = core.lock_out();
+        Ok(())
+    }
+}
+
+#[async_trait(?Send)]
+impl WayChanger for Waiting {
+    async fn change(&self, _: &dyn Fn() -> bool) -> Result<(), ChangeRefusal> {
+        Err(ChangeRefusal::NotChangeable)
+    }
+
+    async fn ask_new(&self) -> Result<Option<Box<dyn fs_vault::AskedWay + '_>>, ChangeRefusal> {
+        self.open.notified().await;
+        Ok(Some(Box::new(Second(Arc::clone(&self.second_ran)))))
+    }
+}
+
+#[tokio::test]
+async fn a_prompt_that_is_open_holds_no_verb_of_the_core() {
+    let e = env().await;
+    let id = e
+        .core
+        .input(&door(), new_entry(), secret(b"v"))
+        .await
+        .unwrap();
+    let (open, second_ran) = (
+        Arc::new(tokio::sync::Notify::new()),
+        Arc::new(AtomicU32::new(0)),
+    );
+    let core = e.core.with_way_changer(Arc::new(Waiting {
+        open: Arc::clone(&open),
+        second_ran: Arc::clone(&second_ran),
+    }));
+    let local = tokio::task::LocalSet::new();
+    local
+        .run_until(async {
+            let at = door();
+            let change = core.change_way(&at, proof());
+            let others = async {
+                // The prompt is open: every other verb still answers, and quickly.
+                for _ in 0..3 {
+                    let r = tokio::time::timeout(
+                        std::time::Duration::from_secs(5),
+                        core.meta(&door(), id),
+                    )
+                    .await;
+                    assert!(
+                        matches!(r, Ok(Ok(_))),
+                        "a verb waited for the prompt: {r:?}"
+                    );
+                }
+                assert_eq!(
+                    second_ran.load(Ordering::SeqCst),
+                    0,
+                    "not before the answer"
+                );
+                open.notify_one();
+            };
+            let (changed, ()) = tokio::join!(change, others);
+            changed.unwrap();
+        })
+        .await;
+    assert_eq!(second_ran.load(Ordering::SeqCst), 1);
+    assert!(core.is_locked_out());
+}

@@ -51,38 +51,47 @@ impl VaultCore {
     /// [`VaultError`]: `not-allowed` (the door has no such power), `unsupported` (no changer, or this way has no password), `not-yet` (no
     /// fresh proof for this act), `bad-input` (the new password was refused: too short, the old one, or not given), `locked`.
     pub async fn change_way(&self, door: &AccessKind, proof: Spent) -> Result<(), VaultError> {
-        let _turn = self.turn().await?;
-        let decision = if !door.may(fs_kernel_interfaces::vault::VaultAction::ChangeWay) {
-            Err(Refusal::NotAllowed)
-        } else if self.way.is_none() {
-            Err(Refusal::Unsupported)
-        } else {
-            proof.check(Verb::ChangeWay, None, door.name())
+        // First turn: the door, the proof and the audit line. It is let go before the prompt (K1): a person who is slow to type holds no verb.
+        let way = {
+            let _turn = self.turn().await?;
+            let decision = if !door.may(fs_kernel_interfaces::vault::VaultAction::ChangeWay) {
+                Err(Refusal::NotAllowed)
+            } else if self.way.is_none() {
+                Err(Refusal::Unsupported)
+            } else {
+                proof.check(Verb::ChangeWay, None, door.name())
+            };
+            self.gate(Action::ChangeWay, door, None, None, decision)
+                .await?;
+            self.way
+                .as_ref()
+                .cloned()
+                .ok_or(VaultError::Refused(Refusal::Unsupported))?
         };
-        self.gate(Action::ChangeWay, door, None, None, decision)
-            .await?;
-        let way = self
-            .way
-            .as_ref()
-            .ok_or(VaultError::Refused(Refusal::Unsupported))?;
-        way.change_locking(&crate::core_held::InTurn(self))
-            .await
-            .map_err(|why| match why {
-                ChangeRefusal::NoNewPassword
-                | ChangeRefusal::TooShort
-                | ChangeRefusal::SameAsOld => VaultError::Refused(Refusal::BadInput),
-                ChangeRefusal::NotChangeable | ChangeRefusal::Unreachable => {
-                    VaultError::Refused(Refusal::Unsupported)
-                }
-                ChangeRefusal::Locked | ChangeRefusal::NotChanged => {
-                    VaultError::Refused(Refusal::Locked)
-                }
-                ChangeRefusal::TimedOut | ChangeRefusal::NoProof => {
-                    VaultError::Refused(Refusal::NotYet)
-                }
-                ChangeRefusal::Store | ChangeRefusal::Interrupted => {
-                    VaultError::Repo(crate::repository::RepoError::Store(why.code().to_owned()))
-                }
-            })
+        let asked = way.ask_new().await.map_err(refusal_of)?;
+        // Second turn: whatever changed meanwhile is in the vault now, and the copy, the lock-out and the swap run without a gap.
+        let _turn = self.turn().await?;
+        let door_core = crate::core_held::InTurn(self);
+        match asked {
+            Some(asked) => asked.change_locking(&door_core).await,
+            None => way.change_locking(&door_core).await,
+        }
+        .map_err(refusal_of)
+    }
+}
+
+fn refusal_of(why: ChangeRefusal) -> VaultError {
+    match why {
+        ChangeRefusal::NoNewPassword | ChangeRefusal::TooShort | ChangeRefusal::SameAsOld => {
+            VaultError::Refused(Refusal::BadInput)
+        }
+        ChangeRefusal::NotChangeable | ChangeRefusal::Unreachable => {
+            VaultError::Refused(Refusal::Unsupported)
+        }
+        ChangeRefusal::Locked | ChangeRefusal::NotChanged => VaultError::Refused(Refusal::Locked),
+        ChangeRefusal::TimedOut | ChangeRefusal::NoProof => VaultError::Refused(Refusal::NotYet),
+        ChangeRefusal::Store | ChangeRefusal::Interrupted => {
+            VaultError::Repo(crate::repository::RepoError::Store(why.code().to_owned()))
+        }
     }
 }

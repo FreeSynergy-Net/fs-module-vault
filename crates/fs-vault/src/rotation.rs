@@ -9,23 +9,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use fs_kernel_types::Secret;
-use fs_objects::v5::Store;
-use fs_vault_envelope::{Ask, KeyFileText, KeyRecord, Proof, UnsealRefusal, Unsealer};
+use fs_vault_envelope::{Ask, KeyFileText, Proof, UnsealRefusal, Unsealer};
 
-use crate::compaction::{ChangeMarker, change_marker, copy_into};
+use crate::compaction::{ChangeMarker, change_marker};
 use crate::db_binding::{self, StoredBinding};
 use crate::door::AccessName;
-use crate::key_file::{KeyFolder, create_private};
-use crate::key_swap::{NEW_DB_FILE, finish, install_db, write_next};
-use crate::open::{OpenError, Opened, open_failed};
+use crate::key_file::KeyFolder;
+use crate::key_swap::{finish, install_db, write_next};
+use crate::open::{OpenError, Opened};
 use crate::proof::{Spent, Verb};
-use crate::root_key::{RootKey, VaultFileKey};
 pub use crate::rotation_source::RotationSource;
 use crate::seal::SealStop;
 use crate::seal::ValueSeal;
 use crate::store_v5::V5Entries;
-use crate::tables::DOMAIN;
 use crate::way_change::{ChangeRefusal, NewPasswordRule};
 use crate::way_check::CheckedNew;
 
@@ -45,6 +41,21 @@ pub struct Prepared {
 }
 
 impl Prepared {
+    /// Only the builder makes one.
+    pub(super) fn made(
+        next: KeyFileText,
+        new_db: PathBuf,
+        marker: ChangeMarker,
+        from: StoredBinding,
+    ) -> Self {
+        Self {
+            next,
+            new_db,
+            marker,
+            from,
+        }
+    }
+
     pub(crate) fn marker(&self) -> &ChangeMarker {
         &self.marker
     }
@@ -108,6 +119,29 @@ pub(crate) async fn prepare_floors(
     limit: Duration,
     now: i64,
 ) -> Result<Prepared, ChangeRefusal> {
+    let asked = ask_new_password(src, ways, ask, rule, limit).await?;
+    build_asked(src, path, asked, now).await
+}
+
+/// The new identity, sealed by the new way under the password the person typed: the part of a change that waits for the person. It reads the old
+/// record only for the floors and writes nothing, so it can run while the vault serves (K1).
+pub(crate) struct AskedNew {
+    new_seal: Arc<ValueSeal>,
+    sealed: fs_vault_envelope::SealedIdentity,
+    way: String,
+}
+
+/// The floors and the prompt (see [`prepare_floors`]); nothing is written.
+///
+/// # Errors
+/// [`ChangeRefusal`].
+pub(crate) async fn ask_new_password(
+    src: &RotationSource,
+    ways: (Arc<dyn Unsealer>, Arc<dyn Unsealer>),
+    ask: Arc<dyn Ask>,
+    rule: NewPasswordRule,
+    limit: Duration,
+) -> Result<AskedNew, ChangeRefusal> {
     let (old_way, new_way) = ways;
     if old_way.proves() < Proof::Knowledge || new_way.proves() < Proof::Knowledge {
         return Err(ChangeRefusal::NotChangeable);
@@ -143,7 +177,25 @@ pub(crate) async fn prepare_floors(
                 .unwrap_or(ChangeRefusal::Store));
         }
     };
-    build(src, path, &new_seal, sealed, new_way.key(), now)
+    Ok(AskedNew {
+        new_seal,
+        sealed,
+        way: new_way.key().to_owned(),
+    })
+}
+
+/// The second part: the new pair from the vault as it is now (copy of every row). Run it INSIDE the core's turn, so no write comes between the
+/// copy and the swap.
+///
+/// # Errors
+/// [`ChangeRefusal::Store`].
+pub(crate) async fn build_asked(
+    src: &RotationSource,
+    path: &Path,
+    asked: AskedNew,
+    now: i64,
+) -> Result<Prepared, ChangeRefusal> {
+    crate::rotation_build::build(src, path, &asked.new_seal, asked.sealed, &asked.way, now)
         .await
         .map_err(|_| ChangeRefusal::Store)
 }
@@ -164,82 +216,7 @@ pub async fn prepare_unchecked(
     let new_seal = ValueSeal::generate();
     let sealed = new_seal.seal_identity(new_way, ask)?;
     let src = opened.rotation_source();
-    build(&src, path, &new_seal, sealed, new_way.key(), now).await
-}
-
-/// Make the new pair from an open record vault whose db is `path` (the new identity already sealed by the new way). The old store stays open.
-async fn build(
-    src: &RotationSource,
-    path: &Path,
-    new_seal: &ValueSeal,
-    sealed: fs_vault_envelope::SealedIdentity,
-    way: &str,
-    now: i64,
-) -> Result<Prepared, OpenError> {
-    let refused = || OpenError::Unseal(UnsealRefusal::Refused);
-    let text = &src.record;
-    let old = src.seal.open_record(text).map_err(|_| refused())?;
-    let next_binding = old.binding().rotated().map_err(|_| refused())?;
-    let file_key = RootKey::random().map_err(OpenError::Source)?;
-    let record = KeyRecord::new(next_binding, way, Secret::new(file_key.expose().to_vec()))
-        .map_err(|_| refused())?;
-    let next = KeyFileText {
-        way: way.to_owned(),
-        identity: sealed,
-        payload: new_seal.seal_record(&record).map_err(|_| refused())?,
-    };
-    let dir = path
-        .parent()
-        .ok_or_else(|| OpenError::Io("no folder".into()))?;
-    let new_db = dir.join(NEW_DB_FILE);
-    create_private(&new_db).map_err(|e| OpenError::Io(e.to_string()))?;
-    let from = db_binding::read(&src.store)
-        .await
-        .ok()
-        .flatten()
-        .ok_or(OpenError::KeyFile(crate::key_file::KeyFileError::Binding))?;
-    let made = fill(&new_db, file_key, src, new_seal, next_binding, now).await;
-    if made.is_err() {
-        let _ = std::fs::remove_file(&new_db);
-    }
-    let marker = made?;
-    Ok(Prepared {
-        next,
-        new_db,
-        marker,
-        from,
-    })
-}
-
-async fn fill(
-    new_db: &Path,
-    file_key: RootKey,
-    old: &RotationSource,
-    new_seal: &ValueSeal,
-    binding: fs_vault_envelope::DbBinding,
-    now: i64,
-) -> Result<ChangeMarker, OpenError> {
-    let name = new_db
-        .to_str()
-        .ok_or_else(|| OpenError::Store("path is not text".into()))?;
-    let store = Store::open_encrypted(name, now, &VaultFileKey::new(file_key), "vault")
-        .await
-        .map_err(|e| open_failed(&e))?;
-    store
-        .register_domain(&DOMAIN, now)
-        .await
-        .map_err(|e| OpenError::Store(e.to_string()))?;
-    let (_, marker) = copy_into(&old.store, &old.seal, &store, new_seal, binding)
-        .await
-        .map_err(|e| OpenError::Store(e.to_string()))?;
-    // Truncate the log of the new file: `install_db` refuses a sidecar that holds frames (W6-M1).
-    if !V5Entries::new(Arc::new(store), Arc::new(ValueSeal::generate()))
-        .settle_log()
-        .await
-    {
-        return Err(OpenError::Store("log not truncated".into()));
-    }
-    Ok(marker)
+    crate::rotation_build::build(&src, path, &new_seal, sealed, new_way.key(), now).await
 }
 
 /// The second half of a password change: the swap, under the lock-out (A of JOINT 5). It CONSUMES the [`Opened`]: no core runs on it any more.

@@ -105,6 +105,28 @@ pub trait WayChanger {
     ) -> Result<(), ChangeRefusal> {
         self.change(&|| core.is_open()).await
     }
+
+    /// The part of the act that waits for the PERSON (the new password at the prompt), done OUTSIDE the core's turn: the core serves every other
+    /// verb while the prompt is open. `None` (the default) means the changer has no such part and the core runs `change_locking` alone.
+    ///
+    /// # Errors
+    /// [`ChangeRefusal`]; every refusal leaves every file as it was.
+    async fn ask_new(&self) -> Result<Option<Box<dyn AskedWay + '_>>, ChangeRefusal> {
+        Ok(None)
+    }
+}
+
+/// The act after the person answered: what is left runs INSIDE the core's turn (the copy, the lock-out, the swap).
+#[async_trait(?Send)]
+pub trait AskedWay {
+    /// Make the new pair from the vault as it is NOW, lock the core out and swap.
+    ///
+    /// # Errors
+    /// [`ChangeRefusal`].
+    async fn change_locking(
+        self: Box<Self>,
+        core: &dyn crate::rotation_way::CoreSwitch,
+    ) -> Result<(), ChangeRefusal>;
 }
 
 impl crate::Opened {
