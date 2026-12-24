@@ -65,6 +65,8 @@ fn in_scratch<A: capnp::message::Allocator>(
 /// `encode` with the size of the scratch space of each builder given (the canonical builder panics inside capnp when its single segment
 /// does not fit, so only the plain one can be made too small here). The message is refused (never sealed) when a builder had to leave
 /// its scratch space, because only the words the builder used INSIDE the scratch space are wiped when it is dropped.
+/// Limit: when a builder is too small, capnp has already written the value into a heap segment before this refusal, so the refusal
+/// prevents SEALING, not that copy. The sizes used in production (`scratch_words`) never reach that case.
 fn encode_in(
     bind: Binding,
     value: &Secret<Vec<u8>>,
