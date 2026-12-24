@@ -96,30 +96,37 @@ pub async fn copy_into(
             return Err(RepoError::Store("new file is not empty".into()));
         }
     }
-    // ONE read of the old file does both: every entry id seen in ANY table is checked against its MACs (an orphan child fails), and the rows that are
-    // copied are the rows that were checked. The copy never launders a tampered row (H3b).
-    let mut copied = Vec::new();
+    // The rows are read once, with the key of the old identity; the MACs are checked on THESE rows (not on a second read of the file), so a row that
+    // another process changes between the check and the read is still the row that was checked; an orphan child fails too (H3b).
+    let mut raw = Vec::new();
     {
         let oc = old.read().await;
-        let guard = RowGuard::of(&oc, old_seal).await?;
-        for id in entry_ids(&oc).await? {
-            guard.verify(&oc, &id).await?;
-        }
         for t in COPIED {
             let cols: Vec<&str> = t.cols.iter().map(|c| c.name).collect();
             let sql = format!("SELECT {} FROM {}", cols.join(", "), t.name);
             let rows = oc.query(&sql, Vec::new()).await.map_err(|e| err(&e))?;
-            let mut out = Vec::with_capacity(rows.len());
-            for r in &rows {
-                let mut values: Vec<Cell> = (0..cols.len())
-                    .map(|i| r.get(i).cloned().unwrap_or(Cell::Null))
-                    .collect();
-                if t.name == VALUE.name {
-                    rewrap_value_row(old_seal, new_seal, &mut values)?;
-                }
-                out.push(values);
+            raw.push((
+                *t,
+                rows.iter()
+                    .map(|r| {
+                        (0..cols.len())
+                            .map(|i| r.get(i).cloned().unwrap_or(Cell::Null))
+                            .collect::<Vec<Cell>>()
+                    })
+                    .collect::<Vec<_>>(),
+            ));
+        }
+        let guard = RowGuard::of(&oc, old_seal).await?;
+        let named: Vec<(&str, &[Vec<Cell>])> =
+            raw.iter().map(|(t, r)| (t.name, r.as_slice())).collect();
+        guard.verify_rows(&named)?;
+    }
+    let mut copied = raw;
+    for (t, rows) in &mut copied {
+        if t.name == VALUE.name {
+            for values in rows {
+                rewrap_value_row(old_seal, new_seal, values)?;
             }
-            copied.push((*t, out));
         }
     }
     let c = new.begin().await.map_err(|e| err(&e))?;
@@ -173,24 +180,6 @@ async fn reseal_entries(
         }
     }
     Ok(())
-}
-
-/// Every entry id that any table names (an orphan child has an id here and no entry row, so its check fails).
-async fn entry_ids(c: &fs_objects::v5::Conn<'_>) -> Result<Vec<String>, RepoError> {
-    let rows = c
-        .query(
-            "SELECT id FROM vault_entry UNION SELECT entry FROM vault_allowed UNION SELECT entry FROM vault_entry_props UNION SELECT entry FROM vault_value",
-            Vec::new(),
-        )
-        .await
-        .map_err(|e| err(&e))?;
-    Ok(rows
-        .iter()
-        .filter_map(|r| match r.first() {
-            Some(Cell::Text(t)) => Some(t.clone()),
-            _ => None,
-        })
-        .collect())
 }
 
 async fn write_all(

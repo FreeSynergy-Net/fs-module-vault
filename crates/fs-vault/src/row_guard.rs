@@ -145,17 +145,62 @@ impl<'s> RowGuard<'s> {
     /// # Errors
     /// `Store("damaged row")`, one answer for every failure.
     pub(crate) async fn verify(&self, c: &Conn<'_>, entry: &str) -> Result<(), RepoError> {
-        let l = Self::load(c, entry).await?;
+        self.check_loaded(&Self::load(c, entry).await?)
+    }
+
+    fn check_loaded(&self, l: &Loaded) -> Result<(), RepoError> {
         let mut macs = Vec::new();
         for (i, r) in &l.kids {
             self.check(&KIDS[*i], r, None)?;
             macs.push((*i, KIDS[*i].row_id(r), Shape::stored_mac(r)?));
         }
-        match l.entry {
+        match &l.entry {
             None if l.kids.is_empty() => Ok(()),
             None => Err(damaged()),
-            Some(row) => self.check(&ENTRY_SHAPE, &row, Some(&Self::digest(&macs))),
+            Some(row) => self.check(&ENTRY_SHAPE, row, Some(&Self::digest(&macs))),
         }
+    }
+
+    /// Check rows that were READ already (the copy of a rotation): the rows that are checked are the rows that are copied, whatever a writer does
+    /// to the file meanwhile. `tables` are `(table name, rows in column order)`; every entry id any of them names is checked, so an orphan child fails.
+    ///
+    /// # Errors
+    /// `Store("damaged row")`.
+    pub(crate) fn verify_rows(&self, tables: &[(&str, &[Vec<Cell>])]) -> Result<(), RepoError> {
+        let mut all: std::collections::BTreeMap<String, Loaded> = std::collections::BTreeMap::new();
+        for (name, rows) in tables {
+            let (shape, kid) = if *name == ENTRY_SHAPE.table.name {
+                (&ENTRY_SHAPE, None)
+            } else if let Some(i) = KIDS.iter().position(|k| k.table.name == *name) {
+                (&KIDS[i], Some(i))
+            } else {
+                continue;
+            };
+            let col = shape
+                .table
+                .cols
+                .iter()
+                .position(|c| c.name == shape.link)
+                .ok_or_else(damaged)?;
+            for r in *rows {
+                let id = match r.get(col) {
+                    Some(Cell::Text(t)) => t.clone(),
+                    _ => return Err(damaged()),
+                };
+                let l = all.entry(id).or_insert(Loaded {
+                    entry: None,
+                    kids: Vec::new(),
+                });
+                match kid {
+                    None => l.entry = Some(r.clone()),
+                    Some(i) => l.kids.push((i, r.clone())),
+                }
+            }
+        }
+        for l in all.values_mut() {
+            l.kids.sort_by_key(|(i, r)| (*i, KIDS[*i].row_id(r)));
+        }
+        all.values().try_for_each(|l| self.check_loaded(l))
     }
 
     /// Write the MACs of every row of the entry as the rows are NOW (call it after a change in the same transaction, and only after `verify`).
