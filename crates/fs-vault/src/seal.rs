@@ -46,6 +46,18 @@ impl ValueSeal {
         Self::new(VaultIdentity::generate())
     }
 
+    /// The MAC key of one table of the vault file (H3b), derived from this identity.
+    ///
+    /// # Errors
+    /// `Store` ("damaged row", no detail) when the derivation cannot run.
+    pub(crate) fn row_key(
+        &self,
+        table: &str,
+    ) -> Result<fs_vault_envelope::RowMacKey, crate::repository::RepoError> {
+        fs_vault_envelope::RowMacKey::derive(&self.identity, table)
+            .map_err(|_| crate::repository::RepoError::Store("damaged row".into()))
+    }
+
     /// This identity sealed by `unsealer` (one prompt; it may block: run it off the runtime for a way that prompts).
     ///
     /// # Errors

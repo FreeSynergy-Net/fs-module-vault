@@ -143,3 +143,27 @@ async fn only_the_next_generation_of_the_same_db_is_accepted() {
         assert!(db_binding::read(&w.new).await.unwrap().is_none());
     }
 }
+
+#[tokio::test]
+async fn a_row_that_does_not_verify_is_never_copied_and_the_old_file_stays() {
+    use fs_objects::v5::codec::id_value;
+    let w = world().await;
+    let c = w.old.begin().await.unwrap();
+    let r = c
+        .exec(
+            "UPDATE vault_entry SET label = 'tampered' WHERE id = ?",
+            vec![id_value(w.ids.0.object_id())],
+        )
+        .await
+        .map(|_| ());
+    c.finish(r).await.unwrap();
+    let (new_seal, _) = new_seal(&TestUnsealer, &NoPerson).unwrap();
+    let r = copy_into(&w.old, &w.old_seal, &w.new, &new_seal, w.next).await;
+    assert!(r.is_err(), "a tampered row must stop the rotation");
+    assert!(
+        db_binding::read(&w.new).await.unwrap().is_none(),
+        "nothing was written to the new file"
+    );
+    let old = db_binding::read(&w.old).await.unwrap().unwrap();
+    assert_eq!(old.generation, 0, "the old pair stays as it was");
+}

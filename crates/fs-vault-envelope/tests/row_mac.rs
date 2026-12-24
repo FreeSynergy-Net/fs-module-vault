@@ -1,10 +1,11 @@
 //! W7: the row MAC. Every change of the row's place or content, the key, or the encoding splits is a different MAC.
-use fs_kernel_types::ObjectId;
 use fs_vault_envelope::{Field, MAC_LEN, Refusal, RowMacKey, RowRef, VaultIdentity};
+
+const DBS: [&[u8]; 3] = [b"db0", b"db1", b"db2"];
 
 fn row<'a>(db: u8, schema: u32, table: &'a str, id: &'a str) -> RowRef<'a> {
     RowRef {
-        db: ObjectId([db; 16]),
+        db: DBS[usize::from(db)],
         schema,
         table,
         id,

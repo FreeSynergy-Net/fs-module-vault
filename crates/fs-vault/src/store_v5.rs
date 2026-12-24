@@ -11,18 +11,16 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use fs_kernel_types::{SecretId, Utc};
 use fs_objects::v5::Store;
-use fs_objects::v5::codec::{
-    boolean, id_text, id_value, int, opt_int, opt_text, person_values, text,
-};
+use fs_objects::v5::codec::{boolean, id_text, id_value, int, text};
 use fs_vault_envelope::{Binding, EntryVersion, Sealed, WrappedKey};
 use turso::Value as Cell;
 
 use crate::door::AccessName;
 use crate::meta::EntryMeta;
 use crate::repository::{EntryRepository, RepoError, Value};
+use crate::row_guard::RowGuard;
 use crate::seal::ValueSeal;
 use crate::state::EntryState;
-use crate::store_read::COLS;
 
 /// The entries of one vault file.
 pub struct V5Entries {
@@ -102,61 +100,7 @@ impl V5Entries {
 #[async_trait(?Send)]
 impl EntryRepository for V5Entries {
     async fn insert(&self, m: &EntryMeta, value: Value) -> Result<(), RepoError> {
-        let id = id_text(m.id.object_id());
-        let first = EntryVersion::new(1);
-        let (sealed, wrapped) = self.seal.seal_entry(Binding::new(m.id, first), &value)?;
-        let c = self.store.begin().await.map_err(|e| err(&e))?;
-        let r = async {
-            let [oid, oart, oabz] = person_values(&m.owner)?;
-            c.exec(
-                &format!("INSERT INTO vault_entry ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?)"),
-                vec![
-                    text(&id),
-                    text(m.kind.as_str()),
-                    text(m.label.as_str()),
-                    oid,
-                    oart,
-                    oabz,
-                    text(m.state.word()),
-                    int(m.created.millis()),
-                    opt_int(m.rotated.map(|t| t.millis())),
-                    boolean(m.shown),
-                ],
-            )
-            .await?;
-            for p in &m.allowed {
-                c.exec(
-                    "INSERT INTO vault_allowed (entry, door) VALUES (?,?)",
-                    vec![text(&id), text(&p.to_string())],
-                )
-                .await?;
-            }
-            if !m.props.is_plain() {
-                c.exec(
-                    "INSERT INTO vault_entry_props (entry, generated_only, bound_door, purpose) VALUES (?,?,?,?)",
-                    vec![
-                        text(&id),
-                        boolean(m.props.generated_only()),
-                        boolean(m.props.bound_door()),
-                        opt_text(m.props.purpose().map(crate::meta::Purpose::as_str)),
-                    ],
-                )
-                .await?;
-            }
-            c.exec(
-                "INSERT INTO vault_value (entry, sealed, version, wrapped) VALUES (?,?,?,?)",
-                vec![
-                    text(&id),
-                    sealed_text(&sealed),
-                    int_of(first),
-                    wrapped_text(&wrapped),
-                ],
-            )
-            .await
-            .map(|_| ())
-        }
-        .await;
-        c.finish(r).await.map_err(|e| err(&e))
+        self.insert_rows(m, value).await
     }
 
     async fn meta(&self, id: SecretId) -> Result<Option<EntryMeta>, RepoError> {
@@ -173,6 +117,10 @@ impl EntryRepository for V5Entries {
     async fn value(&self, id: SecretId) -> Result<Option<Value>, RepoError> {
         let rows = {
             let c = self.store.read().await;
+            RowGuard::of(&c, &self.seal)
+                .await?
+                .verify(&c, &id_text(id.object_id()))
+                .await?;
             c.query(
                 "SELECT sealed, version, wrapped FROM vault_value WHERE entry = ?",
                 vec![id_value(id.object_id())],
@@ -195,8 +143,8 @@ impl EntryRepository for V5Entries {
 
     async fn allow(&self, id: SecretId, name: &AccessName) -> Result<(), RepoError> {
         let (e, n) = (id_text(id.object_id()), name.to_string());
-        self.tx(vec![(
-            "INSERT INTO vault_allowed (entry, door) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM vault_allowed WHERE entry = ? AND door = ?)",
+        self.tx(&e, vec![(
+            "INSERT INTO vault_allowed (entry, door, mac) SELECT ?, ?, '' WHERE NOT EXISTS (SELECT 1 FROM vault_allowed WHERE entry = ? AND door = ?)",
             vec![text(&e), text(&n), text(&e), text(&n)],
         )])
         .await
@@ -204,19 +152,25 @@ impl EntryRepository for V5Entries {
 
     async fn set_state(&self, id: SecretId, state: EntryState) -> Result<(), RepoError> {
         let i = id_value(id.object_id());
-        self.tx(vec![(
-            "UPDATE vault_entry SET state = ? WHERE id = ?",
-            vec![text(state.word()), i],
-        )])
+        self.tx(
+            &id_text(id.object_id()),
+            vec![(
+                "UPDATE vault_entry SET state = ? WHERE id = ?",
+                vec![text(state.word()), i],
+            )],
+        )
         .await
     }
 
     async fn mark_shown(&self, id: SecretId) -> Result<(), RepoError> {
         let i = id_value(id.object_id());
-        self.tx(vec![(
-            "UPDATE vault_entry SET shown = ? WHERE id = ?",
-            vec![boolean(true), i],
-        )])
+        self.tx(
+            &id_text(id.object_id()),
+            vec![(
+                "UPDATE vault_entry SET shown = ? WHERE id = ?",
+                vec![boolean(true), i],
+            )],
+        )
         .await
     }
 
@@ -226,7 +180,7 @@ impl EntryRepository for V5Entries {
         let next = now.next().ok_or(RepoError::VersionEnd)?;
         let (sealed, wrapped) = self.seal.seal_entry(Binding::new(id, next), &value)?;
         let i = id_value(id.object_id());
-        self.tx(vec![(
+        self.tx(&id_text(id.object_id()), vec![(
             "UPDATE vault_value SET pending = ?, pending_wrapped = ? WHERE entry = ? AND version = ?",
             vec![sealed_text(&sealed), wrapped_text(&wrapped), i, int_of(now)],
         )])
@@ -235,6 +189,10 @@ impl EntryRepository for V5Entries {
 
     async fn has_pending(&self, id: SecretId) -> Result<bool, RepoError> {
         let c = self.store.read().await;
+        RowGuard::of(&c, &self.seal)
+            .await?
+            .verify(&c, &id_text(id.object_id()))
+            .await?;
         let rows = c
             .query(
                 "SELECT pending FROM vault_value WHERE entry = ?",
@@ -249,7 +207,7 @@ impl EntryRepository for V5Entries {
 
     async fn promote_pending(&self, id: SecretId, at: Utc) -> Result<(), RepoError> {
         let i = id_value(id.object_id());
-        self.tx(vec![
+        self.tx(&id_text(id.object_id()), vec![
             (
                 "UPDATE vault_value SET sealed = pending, wrapped = pending_wrapped, pending = NULL, pending_wrapped = NULL, version = version + 1 WHERE entry = ? AND pending IS NOT NULL",
                 vec![i.clone()],
@@ -264,16 +222,19 @@ impl EntryRepository for V5Entries {
 
     async fn drop_pending(&self, id: SecretId) -> Result<(), RepoError> {
         let i = id_value(id.object_id());
-        self.tx(vec![
-            (
-                "UPDATE vault_value SET pending = NULL, pending_wrapped = NULL WHERE entry = ?",
-                vec![i.clone()],
-            ),
-            (
-                "UPDATE vault_entry SET state = 'active' WHERE id = ?",
-                vec![i],
-            ),
-        ])
+        self.tx(
+            &id_text(id.object_id()),
+            vec![
+                (
+                    "UPDATE vault_value SET pending = NULL, pending_wrapped = NULL WHERE entry = ?",
+                    vec![i.clone()],
+                ),
+                (
+                    "UPDATE vault_entry SET state = 'active' WHERE id = ?",
+                    vec![i],
+                ),
+            ],
+        )
         .await
     }
 

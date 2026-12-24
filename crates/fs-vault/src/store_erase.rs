@@ -24,7 +24,11 @@ impl V5Entries {
     /// The rows of a Forget in ONE transaction (K-19): the tombstone is the id and the state; no value, no door, no property stamp, no label, no kind
     /// word and no rotation mark are left.
     pub(crate) async fn erase_rows(&self, i: &Cell) -> Result<(), RepoError> {
-        self.tx(vec![
+        let entry = match i {
+            Cell::Text(t) => t.clone(),
+            _ => return Err(RepoError::Store("damaged row".into())),
+        };
+        self.tx(&entry, vec![
             ("DELETE FROM vault_value WHERE entry = ?", vec![i.clone()]),
             ("DELETE FROM vault_allowed WHERE entry = ?", vec![i.clone()]),
             ("DELETE FROM vault_entry_props WHERE entry = ?", vec![i.clone()]),

@@ -34,6 +34,7 @@ async fn the_old_value_and_the_old_wrapped_key_are_gone_from_every_file_after_a_
         .register_domain(&fs_vault::tables::DOMAIN, 1)
         .await
         .unwrap();
+    fs_vault::testing::bind_for_tests(&store).await;
     let seal = Arc::new(
         fs_vault::testing::new_seal(&TestUnsealer, &NoPerson)
             .unwrap()

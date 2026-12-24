@@ -5,11 +5,12 @@
 //! one label per table), over the db id, the schema version, the table, the row id and EVERY field, each with a type tag and a length. A swapped,
 //! forged, foreign or old-schema row does not verify and is a "damaged row" (the caller fails closed). No own primitive: HKDF and HMAC with SHA-256.
 //!
-//! Honest limit (DESIGN D8): a CONSISTENT rollback of the whole file (db and `vault.key` together) is not caught without a trusted counter.
+//! Honest limit (DESIGN D8, THREATS): a row MAC binds a row to its place and its fields, NOT to a point in time. Putting back an OLDER but valid
+//! row or page of the same generation verifies (the vault binds the children of an entry into the entry's MAC, so one replayed child is caught, but a
+//! consistent older copy of a whole entry is not), and a consistent rollback of db and `vault.key` together is not caught without a trusted counter.
 
 use std::fmt;
 
-use fs_kernel_types::ObjectId;
 use hkdf::Hkdf;
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
@@ -38,8 +39,8 @@ pub enum Field<'a> {
 /// Which row: the db, the schema version of the file, the table and the row id (the primary key, as text).
 #[derive(Clone, Copy, Debug)]
 pub struct RowRef<'a> {
-    /// The db id of the file (the one of `vault.key`).
-    pub db: ObjectId,
+    /// What names the db of the file: the bytes of the id hash the db carries in its binding row (stable over a rotation of the file key).
+    pub db: &'a [u8],
     /// The schema version the row was written under.
     pub schema: u32,
     /// The table name.
@@ -97,7 +98,7 @@ impl RowMacKey {
     fn keyed(&self, row: &RowRef<'_>, fields: &[Field<'_>]) -> HmacSha256 {
         let mut m = <HmacSha256 as KeyInit>::new_from_slice(self.0.as_ref())
             .expect("an HMAC takes a key of any length");
-        m.update(&row.db.0);
+        part(&mut m, row.db);
         m.update(&row.schema.to_be_bytes());
         part(&mut m, row.table.as_bytes());
         part(&mut m, row.id.as_bytes());

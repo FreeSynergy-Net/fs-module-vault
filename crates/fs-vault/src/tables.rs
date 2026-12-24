@@ -31,6 +31,7 @@ pub const ENTRY: Table = Table {
         Col::req("created", Utc),
         Col::opt("rotated", Utc),
         Col::req("shown", Bool),
+        Col::req("mac", Text),
     ],
     constraints: &["PRIMARY KEY (id)"],
     indexes: &[],
@@ -46,6 +47,7 @@ pub const ENTRY_PROPS: Table = Table {
         Col::req("generated_only", Bool),
         Col::req("bound_door", Bool),
         Col::opt("purpose", Text),
+        Col::req("mac", Text),
     ],
     constraints: &[
         "PRIMARY KEY (entry)",
@@ -57,7 +59,11 @@ pub const ENTRY_PROPS: Table = Table {
 /// The doors the person agreed to for an entry (`runner:<module>`, `field:<package>/<field>`).
 pub const ALLOWED: Table = Table {
     name: "vault_allowed",
-    cols: &[Col::req("entry", Ref), Col::req("door", Text)],
+    cols: &[
+        Col::req("entry", Ref),
+        Col::req("door", Text),
+        Col::req("mac", Text),
+    ],
     constraints: &[
         "PRIMARY KEY (entry, door)",
         "FOREIGN KEY (entry) REFERENCES vault_entry(id) ON DELETE CASCADE",
@@ -76,6 +82,7 @@ pub const VALUE: Table = Table {
         // The entry's own key, wrapped to the vault identity (K-09).
         Col::opt("wrapped", Text),
         Col::opt("pending_wrapped", Text),
+        Col::req("mac", Text),
     ],
     constraints: &[
         "PRIMARY KEY (entry)",

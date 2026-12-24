@@ -104,3 +104,41 @@ pub fn new_seal(
     let sealed = seal.seal_identity(unsealer, ask)?;
     Ok((seal, sealed))
 }
+
+/// Give a store that a test made by hand the binding row of a new db (the row MACs are bound to it).
+///
+/// # Panics
+/// When the OS gives no randomness or the row cannot be written.
+pub async fn bind_for_tests(store: &fs_objects::v5::Store) {
+    let binding = fs_vault_envelope::DbBinding::fresh().expect("randomness");
+    crate::db_binding::write(store, binding)
+        .await
+        .expect("binding row");
+}
+
+/// Write the row MACs of ONE entry as its rows are now: a test that changes a row on purpose (to prove a lower layer) calls this, so the MAC layer
+/// does not answer first. Never in the service binary.
+///
+/// # Panics
+/// When the rows cannot be sealed.
+pub async fn reseal_for_tests(
+    store: &fs_objects::v5::Store,
+    seal: &crate::seal::ValueSeal,
+    entry: &str,
+) {
+    let c = store.begin().await.expect("begin");
+    let r = crate::row_guard::RowGuard::of(&c, seal).await;
+    let r = match r {
+        Ok(g) => g.seal(&c, entry).await,
+        Err(e) => Err(e),
+    };
+    let ok = r.is_ok();
+    let _ = c
+        .finish(if ok {
+            Ok(())
+        } else {
+            Err(fs_objects::v5::Error::Unavailable(String::new()))
+        })
+        .await;
+    assert!(ok, "reseal");
+}

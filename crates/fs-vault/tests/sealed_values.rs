@@ -12,17 +12,18 @@ use std::sync::Arc;
 use common::*;
 use fs_kernel_types::SecretId;
 use fs_objects::v5::Store;
-use fs_objects::v5::codec::{get_int, get_text, id_value, text};
+use fs_objects::v5::codec::{get_int, get_text, id_text, id_value, text};
 use fs_vault::open_record::open_record;
 use fs_vault::repository::RepoError;
 use fs_vault::store_v5::V5Entries;
 use fs_vault::testing::RecordingAudit;
 use fs_vault::{Create, Purpose, VaultCore, VaultError};
-
-async fn exec(e: &Env, sql: &str, params: Vec<turso::Value>) {
+/// Change a row on purpose; the row MACs of `entry` are written again, so the layer under test (the binding inside the sealed bytes) answers.
+async fn exec(e: &Env, entry: SecretId, sql: &str, params: Vec<turso::Value>) {
     let c = e.store.begin().await.unwrap();
     let r = c.exec(sql, params).await.map(|_| ());
     c.finish(r).await.unwrap();
+    fs_vault::testing::reseal_for_tests(&e.store, &e.seal, &id_text(entry.object_id())).await;
 }
 
 async fn sealed_of(e: &Env, id: SecretId) -> String {
@@ -94,6 +95,7 @@ async fn the_value_of_entry_a_in_the_row_of_entry_b_is_a_mismatch() {
     // The value ALONE in the row of B: B's own key does not open it (one refusal, no detail).
     exec(
         &e,
+        b,
         "UPDATE vault_value SET sealed = ? WHERE entry = ?",
         vec![text(&a_sealed), id_value(b.object_id())],
     )
@@ -105,6 +107,7 @@ async fn the_value_of_entry_a_in_the_row_of_entry_b_is_a_mismatch() {
     // The value AND its wrapped key of A in the row of B (the whole transplant): only the id inside the bytes tells.
     exec(
         &e,
+        b,
         "UPDATE vault_value SET wrapped = ? WHERE entry = ?",
         vec![text(&a_wrapped), id_value(b.object_id())],
     )
@@ -150,6 +153,7 @@ async fn an_old_version_under_a_newer_row_is_a_mismatch() {
     // The old value ALONE: the current key does not open it (one refusal).
     exec(
         &e,
+        id,
         "UPDATE vault_value SET sealed = ? WHERE entry = ?",
         vec![text(&old), id_value(id.object_id())],
     )
@@ -161,6 +165,7 @@ async fn an_old_version_under_a_newer_row_is_a_mismatch() {
     // The old value WITH its own old wrapped key (a rolled-back write): the version inside tells.
     exec(
         &e,
+        id,
         "UPDATE vault_value SET wrapped = ? WHERE entry = ?",
         vec![text(&old_wrapped), id_value(id.object_id())],
     )
@@ -216,6 +221,7 @@ async fn the_canary_is_not_in_the_file_bytes_with_the_outer_encryption_off() {
         .register_domain(&fs_vault::tables::DOMAIN, 1)
         .await
         .unwrap();
+    fs_vault::testing::bind_for_tests(&store).await;
     let seal = Arc::new(
         fs_vault::testing::new_seal(&TestUnsealer, &NoPerson)
             .unwrap()

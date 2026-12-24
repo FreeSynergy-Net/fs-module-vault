@@ -13,6 +13,7 @@ use crate::door::{AccessName, consent_name};
 use crate::kind_rules::KindProps;
 use crate::meta::{EntryMeta, Kind, Label, Purpose};
 use crate::repository::RepoError;
+use crate::row_guard::RowGuard;
 use crate::state::EntryState;
 use crate::store_v5::{V5Entries, err};
 
@@ -89,8 +90,11 @@ impl V5Entries {
         let sql = format!("SELECT {COLS} FROM vault_entry {where_} ORDER BY created, id");
         let rows = c.query(&sql, params).await.map_err(|e| err(&e))?;
         let mut out = Vec::new();
+        let guard = RowGuard::of(&c, &self.seal).await?;
         for row in &rows {
             let id = id_text(get_id(row, 0).map_err(|e| err(&e))?);
+            // Every entry the answer touches is checked, children included; one damaged row fails the whole answer (H3b).
+            guard.verify(&c, &id).await?;
             out.push(meta_of(
                 row,
                 Self::allowed(&c, &id).await?,

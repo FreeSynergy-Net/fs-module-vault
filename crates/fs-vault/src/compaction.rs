@@ -18,6 +18,7 @@ use turso::Value as Cell;
 
 use crate::db_binding;
 use crate::repository::RepoError;
+use crate::row_guard::RowGuard;
 use crate::seal::ValueSeal;
 use crate::store_v5::{err, version_of};
 use crate::tables::{ALLOWED, AUDIT, ENTRY, ENTRY_PROPS, VALUE};
@@ -89,6 +90,11 @@ pub async fn copy_into(
         return Err(RepoError::Store("new file is not empty".into()));
     }
     let binding_row = db_binding::insert_row(next)?;
+    // The copy never launders a tampered row: every entry of the old file is checked against its MACs first (H3b).
+    let old_guard = RowGuard::of(&old.read().await, old_seal).await?;
+    for id in entry_ids(old).await? {
+        old_guard.verify(&old.read().await, &id).await?;
+    }
     let marker = change_marker(old).await?;
     for t in COPIED {
         if count(new, t.name).await? != 0 {
@@ -118,8 +124,23 @@ pub async fn copy_into(
         copied.push((*t, out));
     }
     let c = new.begin().await.map_err(|e| err(&e))?;
+    let new_guard = RowGuard::with_hash(new_seal, &db_binding::hash_of(next));
     let done = write_all(&c, &copied, binding_row).await;
-    c.finish(done).await.map_err(|e| err(&e))?;
+    let done = match done {
+        Ok(()) => reseal_entries(&c, &new_guard, &copied).await,
+        Err(e) => Err(err(&e)),
+    };
+    match done {
+        Ok(()) => c.finish(Ok(())).await.map_err(|e| err(&e))?,
+        Err(e) => {
+            let _ = c
+                .finish(Err::<(), _>(fs_objects::v5::Error::Unavailable(
+                    String::new(),
+                )))
+                .await;
+            return Err(e);
+        }
+    }
     let mut counts = Vec::new();
     for (t, rows) in &copied {
         let (before, after) = (rows.len(), count(new, t.name).await?);
@@ -133,6 +154,42 @@ pub async fn copy_into(
         return Err(RepoError::Store("old file changed during the copy".into()));
     }
     Ok((CopyCounts(counts), marker))
+}
+
+/// The MACs of the new file: every entry's rows are sealed under the new identity, after the value rows are re-wrapped.
+async fn reseal_entries(
+    c: &fs_objects::v5::Conn<'_>,
+    guard: &RowGuard<'_>,
+    copied: &[(Table, Vec<Vec<Cell>>)],
+) -> Result<(), RepoError> {
+    for (t, rows) in copied {
+        if t.name == ENTRY.name {
+            for r in rows {
+                let id = match r.first() {
+                    Some(Cell::Text(t)) => t.clone(),
+                    _ => return Err(RepoError::Store("damaged row".into())),
+                };
+                guard.seal(c, &id).await?;
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn entry_ids(store: &Store) -> Result<Vec<String>, RepoError> {
+    let rows = store
+        .read()
+        .await
+        .query("SELECT id FROM vault_entry", Vec::new())
+        .await
+        .map_err(|e| err(&e))?;
+    Ok(rows
+        .iter()
+        .filter_map(|r| match r.first() {
+            Some(Cell::Text(t)) => Some(t.clone()),
+            _ => None,
+        })
+        .collect())
 }
 
 async fn write_all(
