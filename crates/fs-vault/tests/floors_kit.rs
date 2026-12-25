@@ -115,7 +115,7 @@ async fn a_disabled_entry_hands_out_nothing_until_the_person_switches_it_on_agai
         .disable(&door(), id, spent(Verb::Disable, id, &door(), None))
         .await
         .unwrap();
-    // The runner is told nothing about the state: the same refusal as for a door that was never agreed to.
+    // An agreed runner hears `NotAllowed` and is not told why (it learns nothing about the state).
     assert_eq!(
         refusal(e.core.lease(&runner(), id, p.clone()).await),
         Refusal::NotAllowed
