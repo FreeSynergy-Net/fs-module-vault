@@ -8,7 +8,7 @@ use fs_kernel_interfaces::vault::VaultAction::ShowOnce;
 use fs_kernel_interfaces::vault::{EntryFacts, EntryKind, VaultAsk};
 use fs_kernel_interfaces::vault_capnp::EntryState as Wire;
 use fs_kernel_types::CheckedName;
-use fs_vault::policy::{All, EntryLive, KindMay, ShowScope, Spec};
+use fs_vault::policy::{All, EntryLive, KindMay, PersonAgreed, ShowScope, Spec, creator_mark};
 use fs_vault::{AccessKind, DoorRules, Refusal};
 
 fn facts(allowed: &[&AccessKind]) -> EntryFacts {
@@ -84,37 +84,34 @@ async fn an_entry_a_field_made_names_that_field_but_a_manager_entry_names_nobody
     assert_eq!(meta.allowed, Vec::new());
 }
 
+/// A door that may show once AND lease (no standard kind is one: a later package version could make one). Without the lease line in
+/// `creator_mark` this row goes RED: the entry it made would carry the door's name and the lease below would pass without the person's yes.
 #[tokio::test]
-async fn a_door_that_may_lease_gets_no_creator_mark_and_so_no_lease_right_it_was_never_given() {
+async fn a_door_that_may_show_once_and_lease_gets_no_creator_mark_and_its_lease_waits_for_the_person()
+ {
+    use fs_kernel_interfaces::vault::VaultAction::{Lease, ShowOnce};
     let e = env().await;
-    // The runner may lease and not show: whatever it makes carries no mark of its name (its lease still waits for the person).
-    let made = e.core.input(&runner(), new_entry(), secret(b"v")).await;
-    if let Ok(id) = made {
-        let meta = e.core.meta(&door(), id).await.unwrap();
-        assert_eq!(meta.allowed, Vec::new());
-    }
-    // A plain field has no lease power, so its mark cannot be read as a lease: the rule that decides leases refuses it by power.
-    let none = facts(&[&plain_field()]);
-    assert_eq!(
-        KindMay.check(&VaultAsk::new(
-            fs_kernel_interfaces::vault::VaultAction::Lease,
-            &none,
-            &plain_field()
-        )),
-        Err(Refusal::NotAllowed)
-    );
-    let mut meta = e
-        .core
-        .meta(
-            &door(),
-            e.core.generate(&door(), new_entry()).await.unwrap(),
-        )
-        .await
-        .unwrap();
-    fs_vault::policy::creator_consent(&runner(), &mut meta);
+    let id = e.core.generate(&door(), new_entry()).await.unwrap();
+    let mut meta = e.core.meta(&door(), id).await.unwrap();
+    let stand_in = runner(); // the name of the door; its powers are asked below as a door with both
+    let both = |action| action == ShowOnce || action == Lease;
+    creator_mark(stand_in.name(), both, &mut meta);
     assert_eq!(
         meta.allowed,
         Vec::new(),
-        "a door that may lease is never marked"
+        "(a) no creator mark for a door that may lease"
     );
+    let f = EntryFacts::new(
+        EntryKind::parse("api-key").unwrap(),
+        Wire::Active,
+        meta.allowed.clone(),
+    );
+    assert_eq!(
+        PersonAgreed.check(&VaultAsk::new(Lease, &f, &stand_in)),
+        Err(Refusal::NotYet),
+        "(b) the lease waits until the person agrees"
+    );
+    // A door that only shows once is marked, as before.
+    creator_mark(plain_field().name(), |a| a == ShowOnce, &mut meta);
+    assert_eq!(meta.allowed.len(), 1);
 }

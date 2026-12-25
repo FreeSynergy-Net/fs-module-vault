@@ -89,10 +89,20 @@ impl Spec<VaultAsk<'_>> for ShowScope {
 /// Never for a door that may LEASE: `allowed` is also what a lease reads (`PersonAgreed`), so the mark would be a lease right the person never
 /// gave (review V-M1b). Not for a key bound to one door either: that one takes exactly the door the person binds ([`OneBoundDoor`]).
 pub fn creator_consent(door: &AccessKind, meta: &mut EntryMeta) {
-    if let Some(name) = door.name()
-        && door.may(VaultAction::ShowOnce)
-        && !door.may(VaultAction::Allow)
-        && !door.may(VaultAction::Lease)
+    creator_mark(door.name(), |action| door.may(action), meta);
+}
+
+/// The rule of [`creator_consent`] over the powers of a door given as a question (so a row can ask it for a door that may BOTH show once and
+/// lease, which no standard kind is).
+pub fn creator_mark(
+    name: Option<&AccessName>,
+    may: impl Fn(VaultAction) -> bool,
+    meta: &mut EntryMeta,
+) {
+    if let Some(name) = name
+        && may(VaultAction::ShowOnce)
+        && !may(VaultAction::Allow)
+        && !may(VaultAction::Lease)
         && !meta.props.bound_door()
     {
         meta.allowed.push(name.clone());
