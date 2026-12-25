@@ -1,7 +1,9 @@
 //! Process hardening: nobody of the same user may read the memory of the vault process.
 //!
 //! Pattern: Template step (one call at the start of `serve`, before any key is fetched) with a per-system variant: Linux sets
-//! `PR_SET_DUMPABLE = 0` (no core dump; `ptrace` and `/proc/<pid>/mem` of a process of the same uid are refused); other systems
+//! `PR_SET_DUMPABLE = 0` (`ptrace` and `/proc/<pid>/mem` of a process of the same uid are refused) AND the core file size limit 0 (soft and
+//! hard, review V-M4: with `suid_dumpable = 2` and a core handler such as systemd-coredump a crash would otherwise write the opened
+//! identity and the engine's key text to disk); other systems
 //! do nothing and say so (`Ok(false)`): Windows has no equivalent here yet (WIN-HOST), macOS is not in stage 1.
 //!
 //! Honest limit: this protects the vault process only, not the keyring, and not against root.
@@ -35,7 +37,13 @@ impl std::error::Error for HardenError {}
 /// The system refused (`prctl` failed): the service must not go on without it.
 #[cfg(target_os = "linux")]
 pub fn harden_process() -> Result<bool, HardenError> {
-    use rustix::process::{DumpableBehavior, set_dumpable_behavior};
+    use rustix::process::{DumpableBehavior, Resource, Rlimit, set_dumpable_behavior, setrlimit};
+    // Soft and hard: the process cannot take the limit back. First, so that nothing is dumpable at any moment without it.
+    let none = Rlimit {
+        current: Some(0),
+        maximum: Some(0),
+    };
+    setrlimit(Resource::Core, none).map_err(|e| HardenError(format!("core limit: {e}")))?;
     set_dumpable_behavior(DumpableBehavior::NotDumpable).map_err(|e| HardenError(e.to_string()))?;
     Ok(true)
 }
@@ -56,7 +64,22 @@ pub fn is_hardened() -> bool {
     #[cfg(target_os = "linux")]
     {
         use rustix::process::{DumpableBehavior, dumpable_behavior};
-        matches!(dumpable_behavior(), Ok(DumpableBehavior::NotDumpable))
+        matches!(dumpable_behavior(), Ok(DumpableBehavior::NotDumpable)) && core_limit_is_zero()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
+}
+
+/// Is the core file size limit 0 (soft and hard) right now? Linux reads it from the kernel; elsewhere it is always `false`.
+#[must_use]
+pub fn core_limit_is_zero() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        use rustix::process::{Resource, getrlimit};
+        let limit = getrlimit(Resource::Core);
+        limit.current == Some(0) && limit.maximum == Some(0)
     }
     #[cfg(not(target_os = "linux"))]
     {
