@@ -73,7 +73,7 @@ impl NotStarted {
 }
 
 /// The person the starter named.
-fn person(iri: &str) -> Option<PersonRef> {
+pub(crate) fn person(iri: &str) -> Option<PersonRef> {
     Some(PersonRef {
         id: Reference::parse(iri).ok()?,
         art: PersonArt::Person,
@@ -83,7 +83,7 @@ fn person(iri: &str) -> Option<PersonRef> {
 
 /// The prompt program: a fixed absolute path (data), only where one exists.
 #[allow(clippy::unnecessary_wraps)] // `None` on a system without a prompt program (not unix)
-fn prompt_path() -> Option<PinentryPath> {
+pub(crate) fn prompt_path() -> Option<PinentryPath> {
     // The program that sees the passphrase must be one nobody but the system can replace (never found through a search path).
     #[cfg(unix)]
     return PinentryPath::standard().trusted();
@@ -211,10 +211,39 @@ fn known_code(message: &str) -> &'static str {
         .unwrap_or("failed")
 }
 
-/// The exit code of the program: 0 after a clean stop, 2 with the reason code on stderr otherwise.
+/// The exit code of the program: 0 after a clean stop, 2 with the reason code on stderr otherwise. With no argument the program serves; with the one
+/// word `repair-audit` it runs the person's repair of a broken audit chain by hand ([`crate::repair_mode`]); any other argument is refused.
 #[must_use]
 pub fn run() -> i32 {
-    match serve() {
+    run_with(std::env::args().skip(1))
+}
+
+/// [`run`] with the arguments handed in (so a test does not need a process).
+#[must_use]
+pub fn run_with(mut args: impl Iterator<Item = String>) -> i32 {
+    match (args.next().as_deref(), args.next()) {
+        (None, _) => report(serve()),
+        (Some(crate::repair_mode::REPAIR_WORD), None) => {
+            match crate::repair_mode::repair_by_hand() {
+                Ok(done) => {
+                    println!(
+                        "fs-vault-service: audit chain mended: {} lines kept, {} lines moved aside as evidence",
+                        done.kept, done.moved
+                    );
+                    0
+                }
+                Err(why) => report(Err(why)),
+            }
+        }
+        _ => {
+            eprintln!("fs-vault-service: unknown-argument");
+            2
+        }
+    }
+}
+
+fn report(result: Result<(), NotStarted>) -> i32 {
+    match result {
         Ok(()) => 0,
         Err(why) => {
             eprintln!("fs-vault-service: {}", why.code());

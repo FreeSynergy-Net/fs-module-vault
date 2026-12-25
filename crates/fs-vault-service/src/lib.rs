@@ -35,6 +35,7 @@ pub mod program;
 pub mod program_file;
 mod prompt_gate;
 pub mod prompt_texts;
+pub mod repair_mode;
 pub mod root;
 pub mod served;
 mod served_base;

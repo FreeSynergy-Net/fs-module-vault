@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- (25.12., AI-written, Claude Sonnet 5.5; Added) `fs-vault-service repair-audit`: the person's own way back into a vault whose audit chain is broken. It takes the same password prompt as the start, hardens the process, calls the repair of the library (lines kept, lines moved aside as evidence) and prints both numbers; it opens no socket. Any other argument is refused with `unknown-argument`.
+
 - (25.12., AI-written, Claude Sonnet 5.5; Added, breaking for old files) The audit log is a chain: columns `seq`, `prev`, `mac` on `vault_audit`, the line chained in the same transaction as its insert, the chain verified at every open (a broken chain refuses the open with the one damaged answer) and before the copy of a rotation, which makes it again under the new identity; the person's repair `repair_audit` moves the lines after the last good one into the new table `vault_audit_evidence` and adds an `audit-broken` line. `StoreAudit::new` takes the seal. A file of an earlier shape is not migrated (no migration now). Cutting the last lines is a named limit.
 
 - Changed (security, small; AI-written, Claude Sonnet 5.5, c4; advisor 3 card, row 7110): the repository write path refuses what its own read path refuses: `insert` with an upper-case door in `allowed` and `allow` of an upper-case door answer the new `RepoError::BadDoor` and write nothing, so no path stores a consent that reads back as a damaged row. The pinning row now plants its damaged row by raw SQL.
