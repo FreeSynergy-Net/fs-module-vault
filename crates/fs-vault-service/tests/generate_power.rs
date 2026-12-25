@@ -18,7 +18,10 @@ use fs_vault_service::fakes::ScriptedProof;
 use fs_vault_service::{ConsentLimits, FreshProof, Hardened, ServeFlaw, ServedRoot, WireSpec};
 
 fn stamp() -> Stamped {
-    sender_stamp(Sender::Person, fs_kernel_types::Utc::from_millis(common::START))
+    sender_stamp(
+        Sender::Person,
+        fs_kernel_types::Utc::from_millis(common::START),
+    )
 }
 
 fn new_key() -> NewEntry {
