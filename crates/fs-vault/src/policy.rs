@@ -86,11 +86,13 @@ impl Spec<VaultAsk<'_>> for ShowScope {
 }
 
 /// A field (a door that shows once but does not manage) that made an entry may show it once: its name is the entry's first consent.
-/// Not for a key bound to one door: that one takes exactly the door the person binds ([`OneBoundDoor`]).
+/// Never for a door that may LEASE: `allowed` is also what a lease reads (`PersonAgreed`), so the mark would be a lease right the person never
+/// gave (review V-M1b). Not for a key bound to one door either: that one takes exactly the door the person binds ([`OneBoundDoor`]).
 pub fn creator_consent(door: &AccessKind, meta: &mut EntryMeta) {
     if let Some(name) = door.name()
         && door.may(VaultAction::ShowOnce)
         && !door.may(VaultAction::Allow)
+        && !door.may(VaultAction::Lease)
         && !meta.props.bound_door()
     {
         meta.allowed.push(name.clone());

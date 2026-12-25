@@ -83,3 +83,38 @@ async fn an_entry_a_field_made_names_that_field_but_a_manager_entry_names_nobody
     let meta = e.core.meta(&door(), by_manager).await.unwrap();
     assert_eq!(meta.allowed, Vec::new());
 }
+
+#[tokio::test]
+async fn a_door_that_may_lease_gets_no_creator_mark_and_so_no_lease_right_it_was_never_given() {
+    let e = env().await;
+    // The runner may lease and not show: whatever it makes carries no mark of its name (its lease still waits for the person).
+    let made = e.core.input(&runner(), new_entry(), secret(b"v")).await;
+    if let Ok(id) = made {
+        let meta = e.core.meta(&door(), id).await.unwrap();
+        assert_eq!(meta.allowed, Vec::new());
+    }
+    // A plain field has no lease power, so its mark cannot be read as a lease: the rule that decides leases refuses it by power.
+    let none = facts(&[&plain_field()]);
+    assert_eq!(
+        KindMay.check(&VaultAsk::new(
+            fs_kernel_interfaces::vault::VaultAction::Lease,
+            &none,
+            &plain_field()
+        )),
+        Err(Refusal::NotAllowed)
+    );
+    let mut meta = e
+        .core
+        .meta(
+            &door(),
+            e.core.generate(&door(), new_entry()).await.unwrap(),
+        )
+        .await
+        .unwrap();
+    fs_vault::policy::creator_consent(&runner(), &mut meta);
+    assert_eq!(
+        meta.allowed,
+        Vec::new(),
+        "a door that may lease is never marked"
+    );
+}
