@@ -178,6 +178,8 @@ pub(crate) async fn mend_log(
     let c = store.begin().await.map_err(|_| damaged())?;
     // The repair is a counted write like any other: the counter row follows the new end of the log in the same transaction.
     let r = async {
+        // The entries must still be what the counter row says (V-M5); the log's own end is what this repair cuts.
+        RowGuard::of(&c, seal).await?.counter_check_entries(&c).await?;
         let done = mend_in(&c, seal, now).await?;
         let writes = RowGuard::of(&c, seal).await?.counter_bump(&c).await?;
         Ok::<_, RepoError>((done, writes))

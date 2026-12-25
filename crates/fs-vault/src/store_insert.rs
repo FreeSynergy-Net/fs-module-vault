@@ -25,10 +25,9 @@ impl V5Entries {
         let (sealed, wrapped) = self.seal.seal_entry(Binding::new(m.id, first), &value)?;
         let c = self.store.begin().await.map_err(|e| err(&e))?;
         let empty = async {
-            RowGuard::of(&c, &self.seal)
-                .await?
-                .nothing_under(&c, &id)
-                .await
+            let guard = RowGuard::of(&c, &self.seal).await?;
+            guard.counter_check_now(&c).await?;
+            guard.nothing_under(&c, &id).await
         }
         .await;
         if let Err(e) = empty {

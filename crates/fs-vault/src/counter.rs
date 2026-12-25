@@ -216,6 +216,32 @@ impl RowGuard<'_> {
         Ok(writes)
     }
 
+    /// At the START of a counted transaction (review V-M5): the counter row's MAC holds, its digest is the digest of the entry MACs as they stand NOW and
+    /// its audit end is the end of the log as it stands NOW. Without this a page rolled back while the file is open would be blessed by the next write
+    /// (`counter_bump` recomputes both from what is there).
+    ///
+    /// # Errors
+    /// `Store("damaged row")`.
+    pub(crate) async fn counter_check_now(&self, c: &Conn<'_>) -> Result<(), RepoError> {
+        let state = self.counter_read(c).await?;
+        if state.digest != entry_digest(c).await? || state.audit != audit_tail(c).await? {
+            return Err(damaged());
+        }
+        Ok(())
+    }
+
+    /// The same for the repair of the log (`mend_log`), which cuts the broken end of the log itself: only the counter row's MAC and the entry digest.
+    ///
+    /// # Errors
+    /// `Store("damaged row")`.
+    pub(crate) async fn counter_check_entries(&self, c: &Conn<'_>) -> Result<(), RepoError> {
+        let state = self.counter_read(c).await?;
+        if state.digest != entry_digest(c).await? {
+            return Err(damaged());
+        }
+        Ok(())
+    }
+
     /// Put the count at `writes` with the digest and the audit end as they are now (tests of the end of the range).
     ///
     /// # Errors

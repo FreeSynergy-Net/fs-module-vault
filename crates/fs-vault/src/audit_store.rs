@@ -80,6 +80,10 @@ impl AuditLog for StoreAudit {
             let guard = RowGuard::of(&c, &self.seal)
                 .await
                 .map_err(|x| fail(x.to_string()))?;
+            guard
+                .counter_check_now(&c)
+                .await
+                .map_err(|x| fail(x.to_string()))?;
             let entry = e.entry.map(|s| id_text(s.object_id()));
             let mut row = vec![
                 Cell::Text(id),

@@ -21,6 +21,7 @@ impl V5Entries {
         let c = self.store.begin().await.map_err(|e| err(&e))?;
         let r: Result<bool, RepoError> = async {
             let guard = RowGuard::of(&c, &self.seal).await?;
+            guard.counter_check_now(&c).await?;
             guard.verify(&c, entry).await?;
             let mut first = true;
             for (s, p) in sql {
