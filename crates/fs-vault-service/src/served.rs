@@ -75,6 +75,15 @@ impl VaultAccess for ServedAccess {
         _stamped: &Stamped,
     ) -> Result<Secret<Vec<u8>>, VaultDenied> {
         self.looked(VaultAction::ShowOnce)?;
+        // A pace per door name (V-M1): every call counts, a refused one too, so no door can probe entries without end; before anything is asked.
+        crate::lease_rate::within_pace(
+            &*self.shared.life,
+            self.access
+                .name()
+                .map(|n| format!("show-once:{n}"))
+                .as_ref(),
+            self.shared.clock.now().millis(),
+        )?;
         // A fresh proof first (the person sees WHAT is shown and to whom), then the core marks the entry shown and reads the value.
         let proof = self.confirmed(Verb::ShowOnce, id, None).await?;
         let value = self

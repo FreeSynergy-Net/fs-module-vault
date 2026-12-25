@@ -15,7 +15,7 @@ use crate::core_shut::{ShutAudit, ShutRepo};
 use crate::door::AccessKind;
 use crate::meta::{EntryMeta, Purpose};
 use crate::open::Opened;
-use crate::policy::{EntryCase, NotByInput, rule_on};
+use crate::policy::{EntryCase, NotByInput, creator_consent, rule_on};
 use crate::refusal::Refusal;
 use crate::repository::{EntryRepository, Value};
 use crate::start_lock::StartLock;
@@ -231,8 +231,9 @@ impl VaultCore {
         new: NewEntry,
         value: Value,
     ) -> Result<SecretId, VaultError> {
-        let meta = self.fresh_meta(new)?;
+        let mut meta = self.fresh_meta(new)?;
         let id = meta.id;
+        creator_consent(door, &mut meta);
         let decision = action.power().map_or(Err(Refusal::NotAllowed), |p| {
             rule_on(
                 p,

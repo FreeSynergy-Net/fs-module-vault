@@ -42,6 +42,9 @@ pub struct RunsWithKind;
 pub struct PersonAgreed;
 /// The entry is `Active` (hidden and absent are the same answer to a door).
 pub struct EntryLive;
+/// Show-once is narrowed (card S1, review V-M1): the management field may show any live entry of the owner; every other door only an
+/// entry it made itself or the person agreed it for (its name is in `allowed`). Any other entry answers like an absent one, before any prompt.
+pub struct ShowScope;
 
 impl Spec<VaultAsk<'_>> for KindMay {
     fn check(&self, c: &VaultAsk<'_>) -> Result<(), Refusal> {
@@ -72,6 +75,28 @@ impl Spec<VaultAsk<'_>> for PersonAgreed {
     }
 }
 
+impl Spec<VaultAsk<'_>> for ShowScope {
+    fn check(&self, c: &VaultAsk<'_>) -> Result<(), Refusal> {
+        let manager = c.access.may(VaultAction::Allow);
+        match c.access.name() {
+            Some(n) if manager || c.entry.allowed.contains(n) => Ok(()),
+            _ => Err(Refusal::NotAllowed),
+        }
+    }
+}
+
+/// A field (a door that shows once but does not manage) that made an entry may show it once: its name is the entry's first consent.
+/// Not for a key bound to one door: that one takes exactly the door the person binds ([`OneBoundDoor`]).
+pub fn creator_consent(door: &AccessKind, meta: &mut EntryMeta) {
+    if let Some(name) = door.name()
+        && door.may(VaultAction::ShowOnce)
+        && !door.may(VaultAction::Allow)
+        && !meta.props.bound_door()
+    {
+        meta.allowed.push(name.clone());
+    }
+}
+
 impl Spec<VaultAsk<'_>> for EntryLive {
     fn check(&self, c: &VaultAsk<'_>) -> Result<(), Refusal> {
         if c.entry.state == WireState::Active {
@@ -97,7 +122,7 @@ impl DoorRules {
             VaultAction::Lease => {
                 All(vec![&KindMay, &RunsWithKind, &PersonAgreed, &EntryLive]).check(ask)
             }
-            VaultAction::ShowOnce => All(vec![&KindMay, &EntryLive]).check(ask),
+            VaultAction::ShowOnce => All(vec![&KindMay, &ShowScope, &EntryLive]).check(ask),
             _ => KindMay.check(ask),
         }
     }
