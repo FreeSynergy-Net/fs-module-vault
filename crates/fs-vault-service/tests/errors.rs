@@ -3,7 +3,7 @@
 //! Pattern: Value object test – the words are fixed and unique, and the text of an error never leaks.
 use std::collections::HashSet;
 
-use fs_kernel_way::Caller;
+use fs_kernel_os::link::Caller;
 use fs_vault::audit::AuditError;
 use fs_vault::repository::RepoError;
 use fs_vault::{Refusal, VaultError};

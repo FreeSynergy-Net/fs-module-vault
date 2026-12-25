@@ -1,7 +1,7 @@
 //! Hygiene screens a door's decision: it may refuse earlier, and it can never turn a no into a yes (CUT-vault-door-V0 D1, T8).
 //!
 //! Pattern: Mutation test – the rows run against the real `screen` and against a flawed copy that grants on a clean file alone.
-use fs_kernel_way::Caller;
+use fs_kernel_os::link::Caller;
 use fs_vault::Refusal;
 use fs_vault_service::{HygieneSource, ProgramFile, ScriptedHygiene, screen};
 

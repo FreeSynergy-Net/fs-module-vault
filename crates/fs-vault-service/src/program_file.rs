@@ -2,7 +2,7 @@
 //!
 //! Pattern: Specification (a pure test over a path; no file is read here) – the shape of the path only. It is HYGIENE, not a door:
 //! it can say "this is a stranger" (refuse early), never "this may use a secret". Whether the file is the system's (owner, rights,
-//! no link) is the second test, [`crate::SystemHygiene`] asks it of `fs-trusted-path`.
+//! no link) is the second test, [`crate::SystemHygiene`] asks it of `fs-kernel-trusted-path`.
 //!
 //! The shape is ONE object, [`ProgramLayout`], for every system: where the module folder and the program folder are, and how a
 //! program file is called there (`service` / `<stem>` on Unix, `service.exe` / `<stem>.exe` on Windows). How the program file of

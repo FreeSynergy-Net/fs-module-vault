@@ -11,7 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use async_trait::async_trait;
-use fs_kernel_interfaces::vault::{StampClock, VaultDenied};
+use fs_kernel_interfaces::vault::VaultDenied;
+use fs_kernel_types::Clock;
 use fs_vault::{AccessName, At, Challenge, Ledger, PresenceProof, Proved, Spent, VaultCore, ask};
 
 use crate::consent::{Consent, Issuer, ManagementAbsent, Wanted};
@@ -46,7 +47,7 @@ pub struct FreshProof {
     proof: Arc<dyn PresenceProof>,
     ledger: Ledger,
     issuer: Issuer,
-    clock: Rc<dyn StampClock>,
+    clock: Rc<dyn Clock>,
     limits: ConsentLimits,
     open: Arc<OpenPrompt>,
     declines: RefCell<HashMap<Who, Declines>>,
@@ -60,7 +61,7 @@ impl FreshProof {
         core: Rc<VaultCore>,
         proof: Arc<dyn PresenceProof>,
         limits: ConsentLimits,
-        clock: Rc<dyn StampClock>,
+        clock: Rc<dyn Clock>,
         _hardened: Hardened,
     ) -> Self {
         Self {
@@ -90,7 +91,7 @@ impl FreshProof {
         core: Rc<VaultCore>,
         proof: Arc<dyn PresenceProof>,
         limits: ConsentLimits,
-        clock: Rc<dyn StampClock>,
+        clock: Rc<dyn Clock>,
     ) -> Result<Self, ManagementAbsent> {
         let hardened = Hardened::observe().ok_or(ManagementAbsent::NotHardened)?;
         Ok(Self::new(core, proof, limits, clock, hardened))

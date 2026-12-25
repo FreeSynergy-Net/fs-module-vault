@@ -4,9 +4,9 @@
 #[cfg(unix)]
 use std::path::Path;
 
+use fs_kernel_os::link::Caller;
 #[cfg(unix)]
 use fs_kernel_trusted_path::SystemPlaces;
-use fs_kernel_way::Caller;
 #[cfg(target_os = "linux")]
 use fs_vault_service::program_file::runs_from;
 #[cfg(unix)]

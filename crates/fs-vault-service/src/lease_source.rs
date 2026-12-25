@@ -8,7 +8,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use async_trait::async_trait;
-use fs_kernel_interfaces::vault::{LeaseSource, StampClock, VaultDenied, VaultReason};
+use fs_kernel_interfaces::vault::{LeaseSource, VaultDenied, VaultReason};
+use fs_kernel_types::Clock;
 use fs_kernel_types::Secret;
 use fs_vault::{Lease, VaultCore};
 
@@ -33,7 +34,7 @@ pub struct OneUse {
     core: Rc<VaultCore>,
     lease: Lease,
     ends: EndsAt,
-    clock: Rc<dyn StampClock>,
+    clock: Rc<dyn Clock>,
     /// Set when the access that made this lease is dropped: its leases end with it.
     access_closed: Rc<Cell<bool>>,
     flaws: Flaws,
@@ -48,7 +49,7 @@ impl OneUse {
         core: Rc<VaultCore>,
         lease: Lease,
         ends: EndsAt,
-        clock: Rc<dyn StampClock>,
+        clock: Rc<dyn Clock>,
         access_closed: Rc<Cell<bool>>,
         flaws: Flaws,
         guard: Rc<dyn PeerGuard>,

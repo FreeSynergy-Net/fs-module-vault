@@ -3,12 +3,12 @@
 //! Pattern: Test double (Fake) - a catalog that knows what a world says, a life that is fixed, a clock that is moved by hand, and
 //! a repository in memory (no engine, no runtime: the conformance kit runs it on a plain executor).
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use async_trait::async_trait;
-use fs_kernel_interfaces::vault::{AccessKind, EntryKind, FieldName, StampClock};
+use fs_kernel_interfaces::vault::{AccessKind, EntryKind, FieldName};
+use fs_kernel_types::Clock;
 use fs_kernel_types::{CheckedName, ProviderName as CheckedProvider};
 use fs_kernel_types::{SecretId, Utc};
 use fs_vault::repository::{RepoError, Value};
@@ -96,20 +96,21 @@ impl PermitLife for FixedLife {
     }
 }
 
-/// Pattern: Fake - a clock moved by hand (milliseconds), shared by every holder of the `Rc`.
+/// Pattern: Fake - a clock moved by hand (milliseconds), shared by every holder of the `Arc` (`Clock` is `Send + Sync`).
 #[derive(Clone, Debug, Default)]
-pub struct HandClock(pub Rc<Cell<i64>>);
+pub struct HandClock(pub std::sync::Arc<std::sync::atomic::AtomicI64>);
 
 impl HandClock {
     /// Move the clock forward.
     pub fn advance(&self, millis: i64) {
-        self.0.set(self.0.get() + millis);
+        self.0
+            .fetch_add(millis, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
-impl StampClock for HandClock {
+impl Clock for HandClock {
     fn now(&self) -> fs_kernel_types::Utc {
-        fs_kernel_types::Utc::from_millis(self.0.get())
+        fs_kernel_types::Utc::from_millis(self.0.load(std::sync::atomic::Ordering::SeqCst))
     }
 }
 

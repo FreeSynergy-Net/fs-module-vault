@@ -147,7 +147,7 @@ struct Recorder {
 }
 
 impl PerConnection for Recorder {
-    fn bootstrap(&mut self, caller: &fs_kernel_way::Caller) -> Client {
+    fn bootstrap(&mut self, caller: &fs_kernel_os::link::Caller) -> Client {
         let by_layout = caller
             .peer_image()
             .and_then(|i| self.layout.identify(i))

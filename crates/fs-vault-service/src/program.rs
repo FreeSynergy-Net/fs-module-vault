@@ -5,7 +5,7 @@
 //! stderr, never a value or an engine text (B9).
 //!
 //! Sources, first slice (CHECKLIST P5b2): the place from the way (`Reach::default_of`); the data folder from
-//! `fs_rpc::default_data_dir("vault")` (the default vault place `vault.db` in it; a CHOSEN place waits for the human-only location
+//! `default_data_dir("vault")` (the default vault place `vault.db` in it; a CHOSEN place waits for the human-only location
 //! setting with a B1 proof, so none is accepted here); the person from the environment variable the starter sets (`FS_PERSON_IRI`;
 //! interim until the card `ModuleStart` gives the starter's start data). The service refuses every introduction until the catalog
 //! source `vault-facts` exists (`NoCatalogs`).
@@ -15,7 +15,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use fs_kernel_types::{BasicValue, CheckedName, PersonArt, PersonRef, ProviderName, Reference};
-use fs_rpc::{PrivateDataDir, Reach, ServerIdentity};
+use fs_kernel_service_shell::default_data_dir;
+use fs_kernel_trusted_path::PrivateDataDir;
+use fs_rpc::{Reach, ServerIdentity};
 use fs_vault::{KeyAccount, OpenError, RuledAsk};
 use fs_vault_envelope::Unsealer;
 use fs_vault_keyring::{OsKeyring, PassphraseUnsealer, RawProfile, UnsealProfile, Unsealers};
@@ -100,9 +102,9 @@ pub fn serve() -> Result<(), NotStarted> {
     let me = person(&iri).ok_or(NotStarted::NoPerson)?;
     let way = fs_kernel_service_shell::edge_way();
     let reach = reach_of(&way, "vault").ok_or(NotStarted::NoPlace)?;
-    let data: PathBuf = fs_rpc::default_data_dir("vault").ok_or(NotStarted::NoPlace)?;
+    let data: PathBuf = default_data_dir("vault").ok_or(NotStarted::NoPlace)?;
     // The folder is made private (this user only) before anything is put into it.
-    let data = PrivateDataDir::prepare(&data).map_err(|_| NotStarted::NoPlace)?;
+    let data = PrivateDataDir::prepare(&data, &fs_rpc::host_folder_check()).map_err(|_| NotStarted::NoPlace)?;
     let file = VaultFile::standard(data.path().join("vault.db"));
     let texts = prompt_texts::parse(prompt_texts::SHIPPED).ok_or(NotStarted::NoTexts)?;
     // The prompt of the unseal at start ends like every other: it closes itself after the wait and is ended after the grace (K2).

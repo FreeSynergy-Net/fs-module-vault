@@ -8,10 +8,11 @@ use std::rc::Rc;
 
 use capnp::capability::Client;
 use capnp_rpc::new_client;
-use fs_kernel_interfaces::vault::{StampClock, VaultSettings};
+use fs_kernel_interfaces::vault::VaultSettings;
 use fs_kernel_interfaces::vault_capnp::vault;
+use fs_kernel_os::link::Caller;
+use fs_kernel_types::Clock;
 use fs_kernel_types::PersonRef;
-use fs_kernel_way::Caller;
 use fs_rpc::PerConnection;
 use fs_vault::{ConnectionId, VaultCore};
 
@@ -35,7 +36,7 @@ pub struct Wiring {
     /// The life of a lease.
     pub life: Rc<dyn PermitLife>,
     /// The clock of the service.
-    pub clock: Rc<dyn StampClock>,
+    pub clock: Rc<dyn Clock>,
     /// The person the stamp of a connection names (the vault's own person, as the contract knows it).
     pub person: PersonRef,
     /// How the program file behind a connection is looked at (once per connection, K2).

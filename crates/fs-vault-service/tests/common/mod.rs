@@ -123,7 +123,7 @@ pub fn serve(world: &VaultWorld, flaw: ServeFlaw) -> Served {
         .map(|(p, f)| (p.as_str().to_owned(), f.clone()))
         .collect();
     let clock = HandClock::default();
-    clock.0.set(START);
+    clock.0.store(START, std::sync::atomic::Ordering::SeqCst);
     Served {
         core,
         audit,

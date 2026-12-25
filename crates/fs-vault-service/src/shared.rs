@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use fs_kernel_interfaces::vault::StampClock;
+use fs_kernel_types::Clock;
 use fs_vault::{ConnectionId, VaultCore};
 
 use crate::catalog::CatalogLook;
@@ -23,7 +23,7 @@ pub struct Shared {
     /// The active permit profile's life of a lease.
     pub life: Rc<dyn PermitLife>,
     /// The service's own clock.
-    pub clock: Rc<dyn StampClock>,
+    pub clock: Rc<dyn Clock>,
     /// The switch of the flaws (empty in a service build).
     pub flaws: Flaws,
     /// What confirms a consent or a change with a fresh proof of presence (`NoManagement` when there is none: those verbs are absent).

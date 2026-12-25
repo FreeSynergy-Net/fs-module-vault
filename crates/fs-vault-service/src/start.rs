@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use fs_kernel_interfaces::vault::SystemClock;
 use fs_kernel_types::PersonRef;
+use fs_kernel_types::SystemClock;
 use fs_objects::v5::Clock;
 use fs_vault::open_record::open_record;
 use fs_vault::start_lock::DEFAULT_WAIT;

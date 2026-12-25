@@ -13,8 +13,9 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use fs_kernel_interfaces::vault::{
-    AccessKind, AccessKinds, StampClock, VaultAccess, VaultDenied, VaultRoot, VaultSettings,
+    AccessKind, AccessKinds, VaultAccess, VaultDenied, VaultRoot, VaultSettings,
 };
+use fs_kernel_types::Clock;
 use fs_vault::{ConnectionId, Refusal, VaultCore};
 
 use crate::catalog::CatalogLook;
@@ -79,7 +80,7 @@ impl ServedRoot {
         core: Rc<VaultCore>,
         catalog: Rc<dyn CatalogLook>,
         life: Rc<dyn PermitLife>,
-        clock: Rc<dyn StampClock>,
+        clock: Rc<dyn Clock>,
         settings: &VaultSettings,
         seen: Option<ProgramFile>,
     ) -> Self {
@@ -92,7 +93,7 @@ impl ServedRoot {
         core: Rc<VaultCore>,
         catalog: Rc<dyn CatalogLook>,
         life: Rc<dyn PermitLife>,
-        clock: Rc<dyn StampClock>,
+        clock: Rc<dyn Clock>,
         settings: &VaultSettings,
         seen: Option<ProgramFile>,
         flaws: Flaws,
