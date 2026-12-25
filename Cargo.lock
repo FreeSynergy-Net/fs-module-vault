@@ -1326,7 +1326,7 @@ dependencies = [
 
 [[package]]
 name = "fs-module-vault-read"
-version = "0.0.2"
+version = "0.1.0"
 dependencies = [
  "fs-kernel-decision",
  "fs-kernel-interfaces",
@@ -1424,7 +1424,7 @@ dependencies = [
 
 [[package]]
 name = "fs-vault"
-version = "0.0.2"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "fs-kernel-decision",
@@ -1446,7 +1446,7 @@ dependencies = [
 
 [[package]]
 name = "fs-vault-envelope"
-version = "0.0.2"
+version = "0.1.0"
 dependencies = [
  "age",
  "capnp",
@@ -1461,7 +1461,7 @@ dependencies = [
 
 [[package]]
 name = "fs-vault-keyring"
-version = "0.0.2"
+version = "0.1.0"
 dependencies = [
  "age",
  "fs-kernel-registry",
@@ -1479,7 +1479,7 @@ dependencies = [
 
 [[package]]
 name = "fs-vault-pinentry"
-version = "0.0.2"
+version = "0.1.0"
 dependencies = [
  "fs-kernel-trusted-path",
  "fs-vault-envelope",
@@ -1492,7 +1492,7 @@ dependencies = [
 
 [[package]]
 name = "fs-vault-service"
-version = "0.0.2"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "capnp",
@@ -1520,7 +1520,7 @@ dependencies = [
 
 [[package]]
 name = "fs-vault-store-key"
-version = "0.0.2"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "fs-kernel-interfaces",

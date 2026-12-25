@@ -11,6 +11,6 @@
     <value key="fs:provides">vault@0.1.0</value>
   </custom>
   <releases>
-    <release version="0.0.2"/>
+    <release version="0.1.0"/>
   </releases>
 </component>

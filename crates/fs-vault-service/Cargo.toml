@@ -21,7 +21,7 @@ path = "src/main.rs"
 testing = []
 
 [dependencies]
-fs-vault = { path = "../fs-vault", version = "0.0.2" }
+fs-vault = { path = "../fs-vault", version = "0.1.0" }
 # `Caller` (with the pid the system measured) and the one source of the places of the trusted path; same repo, same rev.
 fs-rpc = { version = "0.17.0", registry = "freesynergy" }
 fs-kernel-way = { version = "0.15.1", registry = "freesynergy" }
