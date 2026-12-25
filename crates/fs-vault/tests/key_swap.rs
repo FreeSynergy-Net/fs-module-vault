@@ -13,18 +13,26 @@ fn b(id: u8, generation: u64) -> DbBinding {
     }
 }
 
-fn text(generation: u8) -> KeyFileText {
-    KeyFileText {
-        way: "passphrase".to_owned(),
-        identity: SealedIdentity::from_bytes(vec![generation; 8]),
-        payload: Sealed::from_bytes(vec![generation; 16]),
-        counter: fs_vault_envelope::RecordCounter::make(
+/// The same counter line every time (a text compares equal to itself): made once under a throw-away identity.
+fn counter() -> fs_vault_envelope::RecordCounter {
+    static LINE: std::sync::OnceLock<fs_vault_envelope::RecordCounter> = std::sync::OnceLock::new();
+    *LINE.get_or_init(|| {
+        fs_vault_envelope::RecordCounter::make(
             &fs_vault_envelope::VaultIdentity::generate(),
             b"db",
             0,
             0,
         )
-        .unwrap(),
+        .unwrap()
+    })
+}
+
+fn text(generation: u8) -> KeyFileText {
+    KeyFileText {
+        way: "passphrase".to_owned(),
+        identity: SealedIdentity::from_bytes(vec![generation; 8]),
+        payload: Sealed::from_bytes(vec![generation; 16]),
+        counter: counter(),
     }
 }
 
