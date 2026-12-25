@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use capnp::capability::Rc as CapRc;
 use capnp_rpc::new_client;
-use fs_kernel_interfaces::vault::{VaultDenied, VaultRoot};
+use fs_kernel_interfaces::vault::VaultDenied;
 use fs_kernel_interfaces::vault_capnp::vault as wire;
 
 use super::access::WireAccess;
@@ -83,13 +83,13 @@ impl wire::Server for WireRoot {
         Ok(())
     }
 
-    fn lock(
+    async fn lock(
         self: CapRc<Self>,
         _: wire::LockParams,
         _: wire::LockResults,
-    ) -> impl core::future::Future<Output = Result<(), capnp::Error>> + 'static {
-        self.root.lock();
-        std::future::ready(Ok(()))
+    ) -> Result<(), capnp::Error> {
+        // Audited, peer-checked and the process ends after the answer (V-M2); never the bare quick lock.
+        self.root.lock_audited().await.map_err(refused)
     }
 
     async fn lease(

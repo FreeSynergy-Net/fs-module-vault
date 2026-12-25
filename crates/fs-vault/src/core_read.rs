@@ -132,8 +132,9 @@ impl VaultCore {
         self.locked.set(true);
     }
 
-    /// The quick lock: audit, then every later call is refused `locked` until the service is started again. The process is NOT ended
-    /// and the opened identity stays in its memory (review M4.3: said as it is).
+    /// The quick lock: audit, then every later call is refused `locked` until the service is started again. This core does not end the
+    /// process; the service that serves the wire does (`ServedRoot::lock_audited`), as the contract says: the exit is the only wipe of the
+    /// opened identity, the waiting typed secrets and the engine's key text.
     ///
     /// # Errors
     /// `Audit` when the line cannot be written (the lock still does not run).

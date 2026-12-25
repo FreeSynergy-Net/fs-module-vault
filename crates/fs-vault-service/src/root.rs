@@ -195,3 +195,22 @@ impl VaultRoot for ServedRoot {
         self.shared.core.lock_now();
     }
 }
+
+impl ServedRoot {
+    /// The lock of the wire (review V-M2): only the process and program that connected may ask (a stranger's lock is refused, like every
+    /// call), the line is written (door-name column empty: the lock is asked before any introduction), the vault is closed whatever the
+    /// line did, and the process ends a moment after the answer left (the contract: lock ends it; that is also the only real wipe of the
+    /// key, of the secrets still waiting for a typed value and of the engine's key text).
+    ///
+    /// # Errors
+    /// `no-access` for a stranger; the word of the audit failure (the vault is closed and the process ends all the same).
+    pub async fn lock_audited(&self) -> Result<(), VaultDenied> {
+        if !self.shared.peer_guard.unchanged() {
+            return Err(VaultDenied::no_access());
+        }
+        let audited = self.shared.core.lock(&AccessKind::none()).await;
+        self.shared.core.lock_now();
+        crate::end::soon();
+        audited.map_err(|e| crate::bridge::denied(&e))
+    }
+}
