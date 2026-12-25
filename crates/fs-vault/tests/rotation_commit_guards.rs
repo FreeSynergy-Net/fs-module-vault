@@ -123,7 +123,10 @@ async fn an_update_only_verb_between_prepare_and_commit_is_refused_on_the_real_a
     let core_over = |o: &Opened| {
         VaultCore::new(
             Box::new(V5Entries::new(o.store().clone(), o.seal().clone())),
-            Box::new(fs_vault::audit_store::StoreAudit::new(o.store().clone())),
+            Box::new(fs_vault::audit_store::StoreAudit::new(
+                o.store().clone(),
+                o.seal().clone(),
+            )),
             common::me(),
             common::clock(),
         )

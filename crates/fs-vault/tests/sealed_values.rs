@@ -257,7 +257,7 @@ async fn the_canary_is_not_in_the_file_bytes_with_the_outer_encryption_off() {
     let c = store.begin().await.unwrap();
     let r = c
         .exec(
-            "INSERT INTO vault_audit (id, at, action) VALUES (?, 1, ?)",
+            "INSERT INTO vault_audit (id, at, action, seq, prev, mac) VALUES (?, 1, ?, 1, 'genesis', 'x')",
             vec![
                 text("0190aaaa-0000-7000-8000-0000000000aa"),
                 text(std::str::from_utf8(CANARY).unwrap()),

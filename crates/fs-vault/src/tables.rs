@@ -102,12 +102,44 @@ pub const AUDIT: Table = Table {
         Col::opt("door", Text),
         Col::opt("purpose", Text),
         Col::opt("outcome", Text),
+        // The place in the chain: 1, 2, 3 ... without a gap (the MAC binds it).
+        Col::req("seq", Int),
+        // The MAC of the line before (the word `genesis` for the first): every line commits to the whole history before it.
+        Col::req("prev", Text),
+        Col::req("mac", Text),
     ],
-    constraints: &["PRIMARY KEY (id)"],
+    constraints: &["PRIMARY KEY (id)", "UNIQUE (seq)"],
     indexes: &[],
 };
 
-static TABLES: [Table; 6] = [ENTRY, ALLOWED, VALUE, AUDIT, ENTRY_PROPS, BINDING];
+/// The lines of a broken audit log that the person moved aside (evidence): same columns as [`AUDIT`], no key, no MAC check, never read by the vault itself.
+pub const AUDIT_EVIDENCE: Table = Table {
+    name: "vault_audit_evidence",
+    cols: &[
+        Col::opt("id", Text),
+        Col::opt("at", Int),
+        Col::opt("action", Text),
+        Col::opt("entry", Text),
+        Col::opt("door", Text),
+        Col::opt("purpose", Text),
+        Col::opt("outcome", Text),
+        Col::opt("seq", Int),
+        Col::opt("prev", Text),
+        Col::opt("mac", Text),
+    ],
+    constraints: &[],
+    indexes: &[],
+};
+
+static TABLES: [Table; 7] = [
+    ENTRY,
+    ALLOWED,
+    VALUE,
+    AUDIT,
+    ENTRY_PROPS,
+    BINDING,
+    AUDIT_EVIDENCE,
+];
 
 /// ONE step: the tables as they are. A file made by an earlier shape of the vault is not migrated (user rule 24.12.2026: no migration now); it is set
 /// aside and the person starts a new vault.

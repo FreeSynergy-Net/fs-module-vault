@@ -4,6 +4,8 @@
 //! service (a later crate) only adds the wire and the peer identity.
 
 pub mod audit;
+pub mod audit_chain;
+pub mod audit_repair;
 pub mod audit_store;
 pub mod compaction;
 pub mod core;

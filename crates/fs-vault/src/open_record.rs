@@ -113,6 +113,10 @@ pub(crate) struct Parts {
 
 impl Parts {
     pub(crate) async fn finish(self, lock: StartLock) -> Result<Opened, OpenError> {
+        // A broken audit chain refuses the open (one answer, no detail); the person mends it with `repair_audit`.
+        crate::audit_chain::verify_log(&self.store, &self.seal)
+            .await
+            .map_err(|_| OpenError::Store("damaged row".into()))?;
         let log_truncated = V5Entries::new(self.store.clone(), self.seal.clone())
             .settle_log()
             .await;

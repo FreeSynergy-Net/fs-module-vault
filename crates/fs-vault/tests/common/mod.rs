@@ -167,7 +167,7 @@ pub async fn env_store_audit() -> Env {
         .unwrap();
     e.core = VaultCore::new_holding(
         Box::new(V5Entries::new(e.store.clone(), e.seal.clone())),
-        Box::new(StoreAudit::new(e.store.clone())),
+        Box::new(StoreAudit::new(e.store.clone(), e.seal.clone())),
         me(),
         clock(),
         lock,

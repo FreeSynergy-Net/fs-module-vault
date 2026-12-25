@@ -62,8 +62,8 @@ impl VaultCore {
     pub fn open(opened: Opened, me: PersonRef, clock: Clock) -> Self {
         let (store, seal, lock) = opened.into_parts();
         Self::assemble(
-            Box::new(V5Entries::new(store.clone(), seal)),
-            Box::new(StoreAudit::new(store)),
+            Box::new(V5Entries::new(store.clone(), seal.clone())),
+            Box::new(StoreAudit::new(store, seal)),
             me,
             clock,
             Some(lock),

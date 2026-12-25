@@ -57,7 +57,7 @@ impl<'s> RowGuard<'s> {
         }
     }
 
-    fn mac(
+    pub(crate) fn mac(
         &self,
         shape: &Shape,
         row: &[Cell],
@@ -77,7 +77,12 @@ impl<'s> RowGuard<'s> {
         Ok(self.seal.row_key(shape.table.name)?.mac(&at, &fields))
     }
 
-    fn check(&self, shape: &Shape, row: &[Cell], digest: Option<&str>) -> Result<(), RepoError> {
+    pub(crate) fn check(
+        &self,
+        shape: &Shape,
+        row: &[Cell],
+        digest: Option<&str>,
+    ) -> Result<(), RepoError> {
         let id = shape.row_id(row);
         let at = RowRef {
             db: &self.db,

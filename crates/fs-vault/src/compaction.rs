@@ -21,10 +21,17 @@ use crate::repository::RepoError;
 use crate::row_guard::RowGuard;
 use crate::seal::ValueSeal;
 use crate::store_v5::{err, version_of};
-use crate::tables::{ALLOWED, AUDIT, ENTRY, ENTRY_PROPS, VALUE};
+use crate::tables::{ALLOWED, AUDIT, AUDIT_EVIDENCE, ENTRY, ENTRY_PROPS, VALUE};
 
 /// The tables copied, parents before children.
-const COPIED: [&Table; 5] = [&ENTRY, &ENTRY_PROPS, &ALLOWED, &VALUE, &AUDIT];
+const COPIED: [&Table; 6] = [
+    &ENTRY,
+    &ENTRY_PROPS,
+    &ALLOWED,
+    &VALUE,
+    &AUDIT,
+    &AUDIT_EVIDENCE,
+];
 
 /// How many rows each table has, in the old file and in the new one (they are equal when the copy is done).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,6 +127,14 @@ pub async fn copy_into(
         let named: Vec<(&str, &[Vec<Cell>])> =
             raw.iter().map(|(t, r)| (t.name, r.as_slice())).collect();
         guard.verify_rows(&named)?;
+        // The audit chain is verified in full BEFORE it is re-made: a broken chain stops the rotation.
+        let log = raw
+            .iter_mut()
+            .find(|(t, _)| t.name == AUDIT.name)
+            .map(|(_, rows)| rows)
+            .ok_or_else(|| RepoError::Store("damaged row".into()))?;
+        crate::audit_chain::sort_by_seq(log);
+        guard.verify_chain(log)?;
     }
     let mut copied = raw;
     for (t, rows) in &mut copied {
@@ -129,8 +144,14 @@ pub async fn copy_into(
             }
         }
     }
-    let c = new.begin().await.map_err(|e| err(&e))?;
     let new_guard = RowGuard::with_hash(new_seal, &db_binding::hash_of(next));
+    for (t, rows) in &mut copied {
+        if t.name == AUDIT.name {
+            // The old MACs are not kept, only the verified order: the log starts again at 1 / `genesis` under the new identity and db.
+            new_guard.rechain(rows)?;
+        }
+    }
+    let c = new.begin().await.map_err(|e| err(&e))?;
     let done = write_all(&c, &copied, binding_row).await;
     let done = match done {
         Ok(()) => reseal_entries(&c, &new_guard, &copied).await,

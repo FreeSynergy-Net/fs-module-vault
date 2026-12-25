@@ -7,7 +7,7 @@ use fs_vault_envelope::Field;
 use turso::Value as Cell;
 
 use crate::repository::RepoError;
-use crate::tables::{ALLOWED, ENTRY, ENTRY_PROPS, VALUE};
+use crate::tables::{ALLOWED, AUDIT, ENTRY, ENTRY_PROPS, VALUE};
 
 /// A table with a MAC, the columns of its row id and the column that names its entry.
 pub(crate) struct Shape {
@@ -18,6 +18,12 @@ pub(crate) struct Shape {
 
 pub(crate) const ENTRY_SHAPE: Shape = Shape {
     table: &ENTRY,
+    key: &[0],
+    link: "id",
+};
+/// An audit line: its own row id; no entry owns it (the chain, not the entry, ties it to the rest).
+pub(crate) const AUDIT_SHAPE: Shape = Shape {
+    table: &AUDIT,
     key: &[0],
     link: "id",
 };

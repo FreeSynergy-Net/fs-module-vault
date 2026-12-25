@@ -137,7 +137,7 @@ async fn the_scan_can_see_a_canary_in_a_plain_file() {
     let conn = store.begin().await.unwrap();
     let r = conn
         .exec(
-            "INSERT INTO vault_audit (id, at, action) VALUES (?, 1, ?)",
+            "INSERT INTO vault_audit (id, at, action, seq, prev, mac) VALUES (?, 1, ?, 1, 'genesis', 'x')",
             vec![
                 fs_objects::v5::codec::text("0190aaaa-0000-7000-8000-0000000000aa"),
                 fs_objects::v5::codec::text(std::str::from_utf8(CANARY).unwrap()),
