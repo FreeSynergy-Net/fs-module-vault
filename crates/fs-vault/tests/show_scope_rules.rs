@@ -81,5 +81,5 @@ async fn an_entry_a_field_made_names_that_field_but_a_manager_entry_names_nobody
         .await
         .unwrap();
     let meta = e.core.meta(&door(), by_manager).await.unwrap();
-    assert!(meta.allowed.is_empty());
+    assert_eq!(meta.allowed, Vec::new());
 }
