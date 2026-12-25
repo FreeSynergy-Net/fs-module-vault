@@ -109,7 +109,8 @@ impl VaultAccess for ServedAccess {
         bytes: u16,
         _: &Stamped,
     ) -> Result<SecretId, VaultDenied> {
-        self.looked(VaultAction::Generate)?;
+        // The power first (V-M3): a door that may not generate is refused before any prompt is shown to the person.
+        self.power(VaultAction::Generate)?;
         let new = bridge::new_entry_in(entry)?;
         let core = &self.shared.core;
         let made = if core.is_bound_kind(&new.kind) {

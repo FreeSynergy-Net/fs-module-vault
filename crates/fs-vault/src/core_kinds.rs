@@ -70,9 +70,13 @@ impl VaultCore {
         proof: Spent,
     ) -> Result<SecretId, VaultError> {
         let _turn = self.turn().await?;
-        let decision = proof
-            .check(Verb::Generate, None, door.name())
-            .and_then(|()| proof.check_kind(&new.kind));
+        // The door's power first (V-M3): a door that may not generate is refused whatever the proof says.
+        let decision = match Action::Generate.power() {
+            Some(p) if !door.may(p) => Err(Refusal::NotAllowed),
+            _ => proof
+                .check(Verb::Generate, None, door.name())
+                .and_then(|()| proof.check_kind(&new.kind)),
+        };
         self.gate(Action::Generate, door, None, None, decision)
             .await?;
         self.make(door, new, bytes).await
