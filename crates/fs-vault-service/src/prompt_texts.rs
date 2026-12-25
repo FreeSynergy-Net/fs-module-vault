@@ -25,6 +25,19 @@ pub fn parse(data: &str) -> Option<PromptTexts> {
     })
 }
 
+/// The texts of the person's repair of the audit log: the full set of [`parse`] with the unseal lines replaced by the repair's own two lines
+/// (`repair_prompt`, `repair_description`), so the person sees what the password authorizes. `None` when one line is missing or invalid.
+#[must_use]
+pub fn parse_repair(data: &str) -> Option<PromptTexts> {
+    let table: toml::Table = data.parse().ok()?;
+    let line = |key: &str| PromptLine::new(table.get(key)?.as_str()?);
+    Some(PromptTexts {
+        unseal_prompt: line("repair_prompt")?,
+        unseal_description: line("repair_description")?,
+        ..parse(data)?
+    })
+}
+
 /// The sentences of a consent or a change (one template per verb, key `confirm_<verb>`), or `None` when one is missing or hides the
 /// entry or the door.
 #[must_use]
@@ -69,6 +82,15 @@ mod tests {
     fn the_vault_has_a_label_in_the_shipped_words() {
         assert!(vault_label(SHIPPED).is_some());
         assert!(vault_label("x = 1").is_none());
+    }
+
+    #[test]
+    fn the_repair_has_its_own_lines_and_names_what_it_does() {
+        let texts = parse_repair(SHIPPED).unwrap();
+        let normal = parse(SHIPPED).unwrap();
+        assert_ne!(texts.unseal_description, normal.unseal_description);
+        assert!(SHIPPED.contains("repair the audit log"));
+        assert!(parse_repair(&SHIPPED.replace("repair_description", "x")).is_none());
     }
 
     #[test]

@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- (25.12., AI-written, Claude Sonnet 5.5; Changed) The prompt of `fs-vault-service repair-audit` has its own two lines (`repair_prompt`, `repair_description` in the shipped prompt texts) that say what the password authorizes: the lines after the break move aside as evidence and nothing is deleted. A missing or invalid repair line makes no texts and the mode does not start (`no-prompt-texts`).
+
 - (25.12., AI-written, Claude Sonnet 5.5; Added) `fs-vault-service repair-audit`: the person's own way back into a vault whose audit chain is broken. It takes the same password prompt as the start, hardens the process, calls the repair of the library (lines kept, lines moved aside as evidence) and prints both numbers; it opens no socket. Any other argument is refused with `unknown-argument`.
 
 - (25.12., AI-written, Claude Sonnet 5.5; Added, breaking for old files) The audit log is a chain: columns `seq`, `prev`, `mac` on `vault_audit`, the line chained in the same transaction as its insert, the chain verified at every open (a broken chain refuses the open with the one damaged answer) and before the copy of a rotation, which makes it again under the new identity; the person's repair `repair_audit` moves the lines after the last good one into the new table `vault_audit_evidence` and adds an `audit-broken` line. `StoreAudit::new` takes the seal. A file of an earlier shape is not migrated (no migration now). Cutting the last lines is a named limit.

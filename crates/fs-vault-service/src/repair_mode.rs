@@ -34,7 +34,8 @@ pub fn repair_by_hand() -> Result<Repaired, NotStarted> {
     let data = fs_rpc::default_data_dir("vault").ok_or(NotStarted::NoPlace)?;
     let data = PrivateDataDir::prepare(&data).map_err(|_| NotStarted::NoPlace)?;
     let path = data.path().join("vault.db");
-    let texts = prompt_texts::parse(prompt_texts::SHIPPED).ok_or(NotStarted::NoTexts)?;
+    // The prompt says what this password authorizes (the repair), not "open the vault".
+    let texts = prompt_texts::parse_repair(prompt_texts::SHIPPED).ok_or(NotStarted::NoTexts)?;
     let limits = ConsentLimits::standard();
     let ask = PinentryAsk::new(prompt_path().ok_or(NotStarted::NoPrompt)?, texts)
         .with_wait(limits.wait())

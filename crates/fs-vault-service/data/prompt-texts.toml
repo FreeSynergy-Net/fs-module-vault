@@ -2,6 +2,8 @@
 # its texts; until then this file is the one place the words live (CLAUDE.md 7a.8: data, not code).
 unseal_prompt = "Vault password"
 unseal_description = "Type your vault password to open the vault."
+repair_prompt = "Vault password to repair the audit log"
+repair_description = "Type your vault password to repair the audit log of the vault: the lines after the break move aside as evidence, nothing is deleted."
 seal_prompt = "New vault password"
 seal_description = "Choose the password that protects your vault."
 seal_repeat = "Repeat the password"
