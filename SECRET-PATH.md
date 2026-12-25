@@ -17,13 +17,13 @@ Where a secret value is, in order, with the function that holds it. A value is a
 ## Lease (no value moves)
 7. `VaultCore::lease` (`core_read.rs`): the door's power, consent (`vault_allowed`), state, purpose coupling, the pace of the door (service `lease_rate.rs`); the audit line first. It returns `Lease {id, door, purpose}`: no value.
 
-## Material (the one place a value leaves)
-8. `VaultCore::material(&Lease)` (`core_read.rs`): ONE core turn; `guarded` checks everything AGAIN (a `disable` or `forget` in between gives nothing); `V5Entries::value` (`store_v5.rs`): `RowGuard::verify` of the entry's rows (a damaged row refuses), read of the row, `ValueSeal::open_entry`: entry key unwrapped with the identity (`EntryKey::unwrap`, binding compared), value opened (`AgeEnvelope::open`, `header::decode` compares the binding with the row's id and version).
+## Material (a value leaves here and by show-once, 11)
+8. `VaultCore::material(&Lease)` (`core_read.rs`): ONE core turn; `guarded` looks at the state of the entry and the entry rows AGAIN (a `disable` or `forget` in between gives nothing); the catalog grant of a bound-door entry is NOT looked at again here (it is at the lease: `served.rs` `still_granted`); `V5Entries::value` (`store_v5.rs`): `RowGuard::verify` of the entry's rows (a damaged row refuses), read of the row, `ValueSeal::open_entry`: entry key unwrapped with the identity (`EntryKey::unwrap`, binding compared), value opened (`AgeEnvelope::open`, `header::decode` compares the binding with the row's id and version).
 9. The service hands it to the caller in `wire/lease.rs` (`material`, around line 48): one call, then the lease releases itself.
 
 ## Out and wiped
 10. The caller's connection receives the bytes; in the vault the `Value` is dropped (zeroized) when the answer is built. The Cap'n Proto scratch, the passphrase and the age identity are wiped on drop (the age identity by the age crate; `ValueSeal::wipe` is deliberately not built: the locked-out core forgets its seal until the process ends).
-11. **Show once** (`core_manage.rs::show_once`) is not served over the wire yet (the service answers no-access); the typed secret never goes through a generic write word.
+11. **Show once** (`core_manage.rs::show_once`, served in `served.rs` `show_once`): refused before any prompt unless the door is the management field or its name is on the entry (it made it, or the person agreed it: `policy.rs` `ShowScope`); a paced call; a fresh proof of the person that names what is shown; the entry is marked shown FIRST, then the value is read and handed to the caller once. This is the second place a value leaves the vault. The typed secret never goes through a generic write word.
 
 ## Where the value is NOT
 Not in a log line, an error text, a page of the change log (the vault has none), a feed, a revision, the audit table (no value, no label), the metadata reads (`meta`, `list`), or the settings. Tests: `canary_trace.rs`, `no_value_out.rs`, `errors.rs`, `audit_first.rs`.

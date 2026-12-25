@@ -13,8 +13,8 @@
 //!
 //! Honest limits: an answer already on its way when the exec happens, and a child that inherited the descriptor while the original process lives on unchanged,
 //! are not covered. An allowed program that is itself an interpreter and runs another script keeps the same device and inode: the program identity names ANY
-//! file of the program folder (`ProgramLayout`), so what keeps an interpreter out is the catalog (a door exists only for a program a package declares), not this
-//! look. No catalog declares an interpreter, and a FreeSynergy program must never offer to run arbitrary code.
+//! file of the program folder (`ProgramLayout`), and NOTHING binds a door to the program file of the peer: a door exists for the name a catalog declares, but any
+//! program of the same user may introduce itself under that name. That is a named limit; the fix is a per-door-kind allow-list of program files (card V-K1).
 
 #[cfg(target_os = "linux")]
 use std::cell::Cell;
