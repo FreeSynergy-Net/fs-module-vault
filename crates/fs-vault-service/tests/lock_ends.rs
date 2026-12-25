@@ -21,7 +21,7 @@ fn root(vault: &common::Served, guard: Rc<dyn PeerGuard>) -> ServedRoot {
         vault.catalog.clone(),
         Rc::new(fs_vault_service::fakes::FixedLife(30)),
         Rc::new(vault.clock.clone()),
-        &fs_kernel_interfaces::vault::VaultSettings::standard(),
+        fs_kernel_interfaces::vault::VaultSettings::standard(),
         Some(fs_vault_service::ProgramFile::new("module:test").unwrap()),
         vault.flaws,
     )
@@ -31,7 +31,7 @@ fn root(vault: &common::Served, guard: Rc<dyn PeerGuard>) -> ServedRoot {
 /// Whether the core answers `locked` to the management field.
 async fn is_closed(vault: &common::Served) -> bool {
     let settings = fs_kernel_interfaces::vault::VaultSettings::standard();
-    let manager = fs_kernel_interfaces::vault::AccessKinds::standard(&settings)
+    let manager = fs_kernel_interfaces::vault::AccessKinds::standard(settings)
         .parse_spec("person-field", "fs-vaults", "vault-list")
         .unwrap();
     let id = fs_kernel_types::SecretId::new(fs_kernel_types::ObjectId([1; 16]));
