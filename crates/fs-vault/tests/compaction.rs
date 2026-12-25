@@ -39,6 +39,7 @@ async fn world() -> World {
     let old_seal = Arc::new(new_seal(&TestUnsealer, &NoPerson).unwrap().0);
     let first = DbBinding::fresh().unwrap();
     db_binding::write(&old, first).await.unwrap();
+    fs_vault::testing::counter_row(&old, &old_seal).await;
     let old = Arc::new(old);
     let core = VaultCore::new(
         Box::new(V5Entries::new(old.clone(), old_seal.clone())),

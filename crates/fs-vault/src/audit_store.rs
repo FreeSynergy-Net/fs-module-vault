@@ -25,13 +25,25 @@ pub(crate) const COLUMNS: &str = "id, at, action, entry, door, purpose, outcome,
 pub struct StoreAudit {
     store: Arc<Store>,
     seal: Arc<ValueSeal>,
+    mirror: Option<Arc<crate::record_mirror::RecordMirror>>,
 }
 
 impl StoreAudit {
     /// Over an open and registered store; `seal` makes the chain MACs (the same identity as the entry rows).
     #[must_use]
     pub fn new(store: Arc<Store>, seal: Arc<ValueSeal>) -> Self {
-        Self { store, seal }
+        Self {
+            store,
+            seal,
+            mirror: None,
+        }
+    }
+
+    /// The same sink that also writes the write counter into `vault.key` after every audit line (an audit append is a counted write).
+    #[must_use]
+    pub fn with_mirror(mut self, mirror: Arc<crate::record_mirror::RecordMirror>) -> Self {
+        self.mirror = Some(mirror);
+        self
     }
 }
 
@@ -61,6 +73,9 @@ impl AuditLog for StoreAudit {
         let id = id_text(new_id(e.at.millis()).map_err(|x| fail(x.to_string()))?);
         let c = self.store.begin().await.map_err(|x| fail(x.to_string()))?;
         let r = async {
+            if let Some(m) = &self.mirror {
+                m.ready().map_err(|x| fail(x.to_string()))?;
+            }
             let tail = tail_of(&c).await?;
             let guard = RowGuard::of(&c, &self.seal)
                 .await
@@ -106,13 +121,31 @@ impl AuditLog for StoreAudit {
                 params,
             )
             .await
-            .map(|_| ())
-            .map_err(|x| fail(x.to_string()))
+            .map_err(|x| fail(x.to_string()))?;
+            // The line is a counted write: the counter row says what the log looks like now, in the same transaction.
+            guard
+                .counter_bump(&c)
+                .await
+                .map_err(|x| fail(x.to_string()))
         }
         .await;
-        c.finish(r.map_err(|e| fs_objects::v5::Error::Unavailable(e.0)))
-            .await
-            .map_err(|x| fail(x.to_string()))
+        match r {
+            Ok(writes) => {
+                c.finish(Ok(())).await.map_err(|x| fail(x.to_string()))?;
+                match &self.mirror {
+                    Some(m) => m.record(writes).map_err(|x| fail(x.to_string())),
+                    None => Ok(()),
+                }
+            }
+            Err(e) => {
+                let _ = c
+                    .finish(Err::<(), _>(fs_objects::v5::Error::Unavailable(
+                        e.0.clone(),
+                    )))
+                    .await;
+                Err(e)
+            }
+        }
     }
 }
 

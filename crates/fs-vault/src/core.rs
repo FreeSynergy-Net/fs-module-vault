@@ -60,10 +60,10 @@ impl VaultCore {
     /// one in the vault file ([`StoreAudit`]); `me` is the owner of every entry.
     #[must_use]
     pub fn open(opened: Opened, me: PersonRef, clock: Clock) -> Self {
-        let (store, seal, lock) = opened.into_parts();
+        let (store, seal, lock, mirror) = opened.into_parts();
         Self::assemble(
-            Box::new(V5Entries::new(store.clone(), seal.clone())),
-            Box::new(StoreAudit::new(store, seal)),
+            Box::new(V5Entries::new(store.clone(), seal.clone()).with_mirror(mirror.clone())),
+            Box::new(StoreAudit::new(store, seal).with_mirror(mirror)),
             me,
             clock,
             Some(lock),

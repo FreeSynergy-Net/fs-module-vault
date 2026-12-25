@@ -195,11 +195,14 @@ async fn a_write_before_the_lock_out_aborts_the_swap_and_the_old_pair_stays() {
     let made = prepared(&opened, dir.path()).await;
     let src = opened.rotation_source();
     let writer = VaultCore::new(
-        Box::new(V5Entries::new(src.store().clone(), src.seal().clone())),
-        Box::new(fs_vault::audit_store::StoreAudit::new(
-            src.store().clone(),
-            src.seal().clone(),
-        )),
+        Box::new(
+            V5Entries::new(src.store().clone(), src.seal().clone())
+                .with_mirror(opened.mirror().clone()),
+        ),
+        Box::new(
+            fs_vault::audit_store::StoreAudit::new(src.store().clone(), src.seal().clone())
+                .with_mirror(opened.mirror().clone()),
+        ),
         common::me(),
         common::clock(),
     );

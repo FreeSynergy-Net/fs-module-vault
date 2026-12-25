@@ -1,4 +1,4 @@
-//! W1 of the vault wave (a)+(b): the record of `vault.key` and its four-line text (musts M3 ii and iii, X2, X3).
+//! W1 of the vault wave (a)+(b): the record of `vault.key` and its five-line text (musts M3 ii and iii, X2, X3).
 
 use fs_kernel_types::{ObjectId, Secret};
 use fs_vault_envelope::{
@@ -21,6 +21,7 @@ fn text_of(rec: &KeyRecord, identity: &VaultIdentity) -> KeyFileText {
         way: rec.way().to_owned(),
         identity: SealedIdentity::from_bytes(vec![1, 2, 3, 4]),
         payload: rec.seal(&AgeEnvelope, identity).expect("seal"),
+        counter: fs_vault_envelope::RecordCounter::unchecked(0),
     }
 }
 
@@ -88,7 +89,7 @@ fn the_text_round_trips_and_shows_no_secret() {
     let text = text_of(&rec, &identity);
     let written = text.render();
     assert_eq!(KeyFileText::parse(&written).unwrap(), text);
-    assert_eq!(written.lines().count(), 4);
+    assert_eq!(written.lines().count(), 5);
     assert!(!written.contains("AGE-SECRET-KEY"));
     assert!(format!("{rec:?}").contains("hidden"));
 }
@@ -102,7 +103,7 @@ fn the_text_reader_refuses_every_other_shape_with_one_answer() {
         String::new(),
         good.trim_end().to_owned(),
         format!("{good}extra\n"),
-        good.replace("fs-vault-key 1", "fs-vault-key 2"),
+        good.replace("fs-vault-key 2", "fs-vault-key 1"),
         format!("{}\n{}\n{}\n", lines[0], lines[1], lines[2]),
         format!("{}\n{}\n{}\n{}\n", lines[0], lines[1], lines[2], "zz"),
         format!("{}\n{}\n{}\n{}\n", lines[0], "Bad Way", lines[2], lines[3]),

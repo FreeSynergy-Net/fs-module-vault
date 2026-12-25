@@ -1,13 +1,14 @@
-//! `KeyFileText`: the four lines of `vault.key`, as text. No secret is readable in it: the way word is public, the two blobs are sealed.
+//! `KeyFileText`: the five lines of `vault.key`, as text. No secret is readable in it: the way word is public, the two blobs are sealed.
 //!
-//! Pattern: Value Object + Parser – one strict reader: exactly four lines, a fixed first line, lower-case hex, nothing after the last line. Every
+//! Pattern: Value Object + Parser – one strict reader: exactly five lines, a fixed first line, lower-case hex, nothing after the last line. Every
 //! other shape is refused with ONE answer (a refusal that tells which line was wrong would be an oracle for a file writer).
 //!
-//! Lines: `fs-vault-key 1` · way word · hex of the identity sealed by the way · hex of the payload sealed to the identity ([`crate::KeyRecord`]).
+//! Lines: `fs-vault-key 2` · way word · hex of the identity sealed by the way · hex of the payload sealed to the identity ([`crate::KeyRecord`]) ·
+//! the counter of security-relevant writes with its MAC ([`crate::RecordCounter`]). A file of the first shape (four lines) is refused, never migrated.
 
-use crate::{Refusal, Sealed, SealedIdentity};
+use crate::{RecordCounter, Refusal, Sealed, SealedIdentity};
 
-const MAGIC: &str = "fs-vault-key 1";
+const MAGIC: &str = "fs-vault-key 2";
 /// The largest file this reader looks at: a bigger file is refused before it is parsed.
 pub const FILE_MAX: usize = 16 * 1024;
 /// The longest line (hex of a sealed blob) that is read: the identity and the payload are a few hundred bytes; the reader allows a wide margin, not a file.
@@ -22,6 +23,8 @@ pub struct KeyFileText {
     pub identity: SealedIdentity,
     /// The record payload, sealed to the identity.
     pub payload: Sealed,
+    /// The counter of security-relevant writes, beside the payload, under its own MAC.
+    pub counter: RecordCounter,
 }
 
 impl KeyFileText {
@@ -29,10 +32,11 @@ impl KeyFileText {
     #[must_use]
     pub fn render(&self) -> String {
         format!(
-            "{MAGIC}\n{}\n{}\n{}\n",
+            "{MAGIC}\n{}\n{}\n{}\n{}\n",
             self.way,
             hex(self.identity.as_bytes()),
-            hex(self.payload.as_bytes())
+            hex(self.payload.as_bytes()),
+            self.counter.render()
         )
     }
 
@@ -46,7 +50,8 @@ impl KeyFileText {
         }
         let body = text.strip_suffix('\n').ok_or(Refusal::Refused)?;
         let mut lines = body.split('\n');
-        let (Some(magic), Some(way), Some(identity), Some(payload), None) = (
+        let (Some(magic), Some(way), Some(identity), Some(payload), Some(counter), None) = (
+            lines.next(),
             lines.next(),
             lines.next(),
             lines.next(),
@@ -67,6 +72,7 @@ impl KeyFileText {
             way: way.to_owned(),
             identity: SealedIdentity::from_bytes(unhex(identity)?),
             payload: Sealed::from_bytes(unhex(payload)?),
+            counter: RecordCounter::parse(counter)?,
         })
     }
 }

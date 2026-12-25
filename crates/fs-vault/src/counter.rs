@@ -1,0 +1,234 @@
+//! The counter of security-relevant writes (K-25): one MAC'd row in the db, mirrored in `vault.key`.
+//!
+//! Pattern: Version counter with a state digest – EVERY committed write transaction that changes a MAC'd row bumps `writes` in the same transaction (one
+//! choke point: [`crate::store_tx`] `end` for the repository, [`crate::audit_store`] for the audit line, the repair of the audit chain, and the copy of a
+//! rotation). The row also says what the file looked like at that count: a digest of every entry MAC (an entry's MAC already commits to its children, so
+//! the digest commits to every door, state, property and value row) and the audit line the chain ended with. The row has its own MAC, so a single older row
+//! spliced into the current file, an older entry set, or an older counter row is found at the open.
+//!
+//! What it does NOT do: a consistent older PAIR (the db and `vault.key` together) still opens; a trusted counter outside both files is a card.
+
+use fs_objects::v5::Conn;
+use fs_objects::v5::codec::text;
+use turso::Value as Cell;
+
+use crate::audit_chain::Tail;
+use crate::repository::RepoError;
+use crate::row_guard::RowGuard;
+use crate::row_shape::{COUNTER_SHAPE, damaged};
+
+const SLOT: &str = "state";
+const COLUMNS: &str = "slot, writes, audit_seq, audit_mac, digest, mac";
+
+/// The count of an open file (the counter row's MAC checked).
+///
+/// # Errors
+/// `Store("damaged row")`.
+pub(crate) async fn current(
+    store: &fs_objects::v5::Store,
+    seal: &crate::seal::ValueSeal,
+) -> Result<u64, RepoError> {
+    let c = store.read().await;
+    Ok(RowGuard::of(&c, seal).await?.counter_read(&c).await?.writes)
+}
+
+/// What the counter row says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct State {
+    pub(crate) writes: u64,
+    pub(crate) audit: Tail,
+    digest: [u8; 32],
+}
+
+fn hex(bytes: &[u8]) -> String {
+    crate::hex::encode(bytes)
+}
+
+/// The sum of all entry MACs modulo 2^256 (each element is a keyed MAC, so nobody can balance the sum).
+async fn entry_digest(c: &Conn<'_>) -> Result<[u8; 32], RepoError> {
+    let rows = c
+        .query("SELECT mac FROM vault_entry", Vec::new())
+        .await
+        .map_err(|_| damaged())?;
+    let mut sum = [0u8; 32];
+    for r in rows {
+        let Some(Cell::Text(t)) = r.first() else {
+            return Err(damaged());
+        };
+        let mac = crate::hex::decode(t).ok_or_else(damaged)?;
+        let mac: [u8; 32] = mac.try_into().map_err(|_| damaged())?;
+        let mut carry = 0u16;
+        for i in (0..32).rev() {
+            let s = u16::from(sum[i]) + u16::from(mac[i]) + carry;
+            sum[i] = s.to_be_bytes()[1];
+            carry = s >> 8;
+        }
+    }
+    Ok(sum)
+}
+
+async fn audit_tail(c: &Conn<'_>) -> Result<Tail, RepoError> {
+    let rows = c
+        .query(
+            "SELECT seq, mac FROM vault_audit ORDER BY seq DESC LIMIT 1",
+            Vec::new(),
+        )
+        .await
+        .map_err(|_| damaged())?;
+    match rows.first().map(|r| (r.first(), r.get(1))) {
+        None => Ok(Tail::empty()),
+        Some((Some(Cell::Integer(seq)), Some(Cell::Text(mac)))) => Ok(Tail {
+            seq: *seq,
+            mac: mac.clone(),
+        }),
+        Some(_) => Err(damaged()),
+    }
+}
+
+impl RowGuard<'_> {
+    fn counter_cells(state: &State) -> Result<Vec<Cell>, RepoError> {
+        Ok(vec![
+            Cell::Text(SLOT.to_owned()),
+            Cell::Integer(i64::try_from(state.writes).map_err(|_| damaged())?),
+            Cell::Integer(state.audit.seq),
+            Cell::Text(state.audit.mac.clone()),
+            Cell::Text(hex(&state.digest)),
+            Cell::Text(String::new()),
+        ])
+    }
+
+    /// The counter row as it stands, its MAC checked.
+    ///
+    /// # Errors
+    /// `Store("damaged row")`.
+    pub(crate) async fn counter_read(&self, c: &Conn<'_>) -> Result<State, RepoError> {
+        let rows = c
+            .query(
+                &format!("SELECT {COLUMNS} FROM vault_counter WHERE slot = ?"),
+                vec![text(SLOT)],
+            )
+            .await
+            .map_err(|_| damaged())?;
+        let row: Vec<Cell> = rows
+            .first()
+            .map(|r| {
+                (0..6)
+                    .map(|i| r.get(i).cloned().unwrap_or(Cell::Null))
+                    .collect()
+            })
+            .ok_or_else(damaged)?;
+        self.check(&COUNTER_SHAPE, &row, None)?;
+        let (
+            Some(Cell::Integer(w)),
+            Some(Cell::Integer(seq)),
+            Some(Cell::Text(am)),
+            Some(Cell::Text(d)),
+        ) = (row.get(1), row.get(2), row.get(3), row.get(4))
+        else {
+            return Err(damaged());
+        };
+        Ok(State {
+            writes: u64::try_from(*w).map_err(|_| damaged())?,
+            audit: Tail {
+                seq: *seq,
+                mac: am.clone(),
+            },
+            digest: crate::hex::decode(d)
+                .and_then(|b| b.try_into().ok())
+                .ok_or_else(damaged)?,
+        })
+    }
+
+    async fn counter_put(
+        &self,
+        c: &Conn<'_>,
+        state: &State,
+        insert: bool,
+    ) -> Result<(), RepoError> {
+        let mut row = Self::counter_cells(state)?;
+        let mac = hex(&self.mac(&COUNTER_SHAPE, &row, None)?);
+        if let Some(last) = row.last_mut() {
+            *last = Cell::Text(mac);
+        }
+        if insert {
+            c.exec(
+                &format!("INSERT INTO vault_counter ({COLUMNS}) VALUES (?,?,?,?,?,?)"),
+                row,
+            )
+            .await
+        } else {
+            c.exec(
+                "UPDATE vault_counter SET writes = ?, audit_seq = ?, audit_mac = ?, digest = ?, mac = ? WHERE slot = ?",
+                vec![
+                    row[1].clone(),
+                    row[2].clone(),
+                    row[3].clone(),
+                    row[4].clone(),
+                    row[5].clone(),
+                    row[0].clone(),
+                ],
+            )
+            .await
+        }
+        .map(|_| ())
+        .map_err(|_| damaged())
+    }
+
+    /// Write the counter row of a file that has none (create, or the new file of a rotation) with `writes` and what the file looks like NOW.
+    ///
+    /// # Errors
+    /// `Store("damaged row")`.
+    pub(crate) async fn counter_init(&self, c: &Conn<'_>, writes: u64) -> Result<(), RepoError> {
+        let state = State {
+            writes,
+            audit: audit_tail(c).await?,
+            digest: entry_digest(c).await?,
+        };
+        self.counter_put(c, &state, true).await
+    }
+
+    /// Count this transaction: `writes + 1`, the digest and the audit end as they are NOW. Called last, inside the transaction, after every MAC is sealed.
+    ///
+    /// # Errors
+    /// `Store("damaged row")`; a counter at its largest value is refused, never wrapped.
+    pub(crate) async fn counter_bump(&self, c: &Conn<'_>) -> Result<u64, RepoError> {
+        let old = self.counter_read(c).await?;
+        let writes = old
+            .writes
+            .checked_add(1)
+            .filter(|w| i64::try_from(*w).is_ok())
+            .ok_or_else(damaged)?;
+        let state = State {
+            writes,
+            audit: audit_tail(c).await?,
+            digest: entry_digest(c).await?,
+        };
+        self.counter_put(c, &state, false).await?;
+        Ok(writes)
+    }
+
+    /// Put the count at `writes` with the digest and the audit end as they are now (tests of the end of the range).
+    ///
+    /// # Errors
+    /// `Store("damaged row")`.
+    pub(crate) async fn counter_set(&self, c: &Conn<'_>, writes: u64) -> Result<(), RepoError> {
+        let state = State {
+            writes,
+            audit: audit_tail(c).await?,
+            digest: entry_digest(c).await?,
+        };
+        self.counter_put(c, &state, false).await
+    }
+
+    /// At the open: the counter row's MAC holds, its digest is the digest of the entry MACs as they stand, and its audit end is the end of the verified chain.
+    ///
+    /// # Errors
+    /// `Store("damaged row")`.
+    pub(crate) async fn counter_check(&self, c: &Conn<'_>, chain: &Tail) -> Result<u64, RepoError> {
+        let state = self.counter_read(c).await?;
+        if state.digest != entry_digest(c).await? || state.audit != *chain {
+            return Err(damaged());
+        }
+        Ok(state.writes)
+    }
+}

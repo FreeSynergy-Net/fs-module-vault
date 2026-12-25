@@ -142,3 +142,35 @@ pub async fn reseal_for_tests(
         .await;
     assert!(ok, "reseal");
 }
+
+/// The counter row (count 0) of a db that a test made by hand (registered store, binding row written): a file made by `open_record` has it already.
+///
+/// # Panics
+/// Never in a test that passes a registered store with a binding row.
+pub async fn counter_row(store: &fs_objects::v5::Store, seal: &crate::ValueSeal) {
+    let c = store.begin().await.expect("begin");
+    let r = async {
+        let guard = crate::row_guard::RowGuard::of(&c, seal).await?;
+        guard.counter_init(&c, 0).await
+    }
+    .await;
+    c.finish(r.map_err(|_| fs_objects::v5::Error::Unavailable(String::new())))
+        .await
+        .expect("counter row");
+}
+
+/// Put the count of an open file at `writes` (a counted write, MAC made again): a test of the end of the range or of a long life.
+///
+/// # Panics
+/// Never in a test that passes an open file made by `open_record`.
+pub async fn counter_set(store: &fs_objects::v5::Store, seal: &crate::ValueSeal, writes: u64) {
+    let c = store.begin().await.expect("begin");
+    let r = async {
+        let guard = crate::row_guard::RowGuard::of(&c, seal).await?;
+        guard.counter_set(&c, writes).await
+    }
+    .await;
+    c.finish(r.map_err(|_| fs_objects::v5::Error::Unavailable(String::new())))
+        .await
+        .expect("counter set");
+}

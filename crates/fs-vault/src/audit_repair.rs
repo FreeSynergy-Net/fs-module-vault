@@ -37,9 +37,13 @@ pub async fn repair_audit(
         .map_err(OpenError::KeyFile)?
         .ok_or(OpenError::KeyFileMissing)?;
     let parts = open_store(path, &text, unsealer, ask, now).await?;
-    let done = mend_log(&parts.store, &parts.seal, now)
-        .await
-        .map_err(|_| OpenError::Store("damaged row".into()));
+    // The count of the db against the count of `vault.key` is judged as at the open (without the chain, which is what is broken).
+    let done = async {
+        let mirror = parts.settle(None).await?;
+        mend_log(&parts.store, &parts.seal, &mirror, now).await
+    }
+    .await
+    .map_err(|_| OpenError::Store("damaged row".into()));
     drop(lock);
     done
 }

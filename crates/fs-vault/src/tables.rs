@@ -112,6 +112,22 @@ pub const AUDIT: Table = Table {
     indexes: &[],
 };
 
+/// The ONE row of the counter of security-relevant writes: every committed write transaction that changes a MAC'd row counts, and the row says what the whole
+/// file looked like at that count (a digest of the entry MACs, the last audit line). `vault.key` carries the same count beside its sealed payload.
+pub const COUNTER: Table = Table {
+    name: "vault_counter",
+    cols: &[
+        Col::req("slot", Text),
+        Col::req("writes", Int),
+        Col::req("audit_seq", Int),
+        Col::req("audit_mac", Text),
+        Col::req("digest", Text),
+        Col::req("mac", Text),
+    ],
+    constraints: &["PRIMARY KEY (slot)"],
+    indexes: &[],
+};
+
 /// The lines of a broken audit log that the person moved aside (evidence): same columns as [`AUDIT`], no key, no MAC check, never read by the vault itself.
 pub const AUDIT_EVIDENCE: Table = Table {
     name: "vault_audit_evidence",
@@ -131,7 +147,7 @@ pub const AUDIT_EVIDENCE: Table = Table {
     indexes: &[],
 };
 
-static TABLES: [Table; 7] = [
+static TABLES: [Table; 8] = [
     ENTRY,
     ALLOWED,
     VALUE,
@@ -139,6 +155,7 @@ static TABLES: [Table; 7] = [
     ENTRY_PROPS,
     BINDING,
     AUDIT_EVIDENCE,
+    COUNTER,
 ];
 
 /// ONE step: the tables as they are. A file made by an earlier shape of the vault is not migrated (user rule 24.12.2026: no migration now); it is set

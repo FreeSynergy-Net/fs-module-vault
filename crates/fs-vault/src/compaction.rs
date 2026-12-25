@@ -103,9 +103,77 @@ pub async fn copy_into(
             return Err(RepoError::Store("new file is not empty".into()));
         }
     }
+    let (raw, old_writes) = read_checked(old, old_seal).await?;
+    let mut copied = raw;
+    for (t, rows) in &mut copied {
+        if t.name == VALUE.name {
+            for values in rows {
+                rewrap_value_row(old_seal, new_seal, values)?;
+            }
+        }
+    }
+    let new_guard = RowGuard::with_hash(new_seal, &db_binding::hash_of(next));
+    for (t, rows) in &mut copied {
+        if t.name == AUDIT.name {
+            // The old MACs are not kept, only the verified order: the log starts again at 1 / `genesis` under the new identity and db.
+            new_guard.rechain(rows)?;
+        }
+    }
+    let c = new.begin().await.map_err(|e| err(&e))?;
+    let done = write_all(&c, &copied, binding_row).await;
+    let done = match done {
+        Ok(()) => match reseal_entries(&c, &new_guard, &copied).await {
+            // The new file's counter row: the old count plus one (the rotation itself), over what the new file holds.
+            Ok(()) => {
+                new_guard
+                    .counter_init(
+                        &c,
+                        old_writes
+                            .checked_add(1)
+                            .ok_or_else(|| RepoError::Store("damaged row".into()))?,
+                    )
+                    .await
+            }
+            Err(e) => Err(e),
+        },
+        Err(e) => Err(err(&e)),
+    };
+    match done {
+        Ok(()) => c.finish(Ok(())).await.map_err(|e| err(&e))?,
+        Err(e) => {
+            let _ = c
+                .finish(Err::<(), _>(fs_objects::v5::Error::Unavailable(
+                    String::new(),
+                )))
+                .await;
+            return Err(e);
+        }
+    }
+    let mut counts = Vec::new();
+    for (t, rows) in &copied {
+        let (before, after) = (rows.len(), count(new, t.name).await?);
+        if before != after || before != count(old, t.name).await? {
+            return Err(RepoError::Store("row counts differ".into()));
+        }
+        counts.push((t.name, after));
+    }
+    // A write that reached the old file while it was copied is not in the new one: refused, never a silent loss.
+    if change_marker(old).await? != marker {
+        return Err(RepoError::Store("old file changed during the copy".into()));
+    }
+    Ok((CopyCounts(counts), marker))
+}
+
+/// Every row of every copied table of the OLD file, read once and checked on the rows that were read: the row MACs, the audit chain and the counter row.
+/// Also the count of the old file (the rotation adds one).
+async fn read_checked(
+    old: &Arc<Store>,
+    old_seal: &ValueSeal,
+) -> Result<(Vec<(Table, Vec<Vec<Cell>>)>, u64), RepoError> {
     // The rows are read once, with the key of the old identity; the MACs are checked on THESE rows (not on a second read of the file), so a row that
     // another process changes between the check and the read is still the row that was checked; an orphan child fails too (H3b).
     let mut raw = Vec::new();
+    let old_writes;
     {
         let oc = old.read().await;
         for t in COPIED {
@@ -134,53 +202,11 @@ pub async fn copy_into(
             .map(|(_, rows)| rows)
             .ok_or_else(|| RepoError::Store("damaged row".into()))?;
         crate::audit_chain::sort_by_seq(log);
-        guard.verify_chain(log)?;
+        let tail = guard.verify_chain(log)?;
+        // The counter row of the old file agrees with what was read (entry MACs, end of the log); the rotation counts one more.
+        old_writes = guard.counter_check(&oc, &tail).await?;
     }
-    let mut copied = raw;
-    for (t, rows) in &mut copied {
-        if t.name == VALUE.name {
-            for values in rows {
-                rewrap_value_row(old_seal, new_seal, values)?;
-            }
-        }
-    }
-    let new_guard = RowGuard::with_hash(new_seal, &db_binding::hash_of(next));
-    for (t, rows) in &mut copied {
-        if t.name == AUDIT.name {
-            // The old MACs are not kept, only the verified order: the log starts again at 1 / `genesis` under the new identity and db.
-            new_guard.rechain(rows)?;
-        }
-    }
-    let c = new.begin().await.map_err(|e| err(&e))?;
-    let done = write_all(&c, &copied, binding_row).await;
-    let done = match done {
-        Ok(()) => reseal_entries(&c, &new_guard, &copied).await,
-        Err(e) => Err(err(&e)),
-    };
-    match done {
-        Ok(()) => c.finish(Ok(())).await.map_err(|e| err(&e))?,
-        Err(e) => {
-            let _ = c
-                .finish(Err::<(), _>(fs_objects::v5::Error::Unavailable(
-                    String::new(),
-                )))
-                .await;
-            return Err(e);
-        }
-    }
-    let mut counts = Vec::new();
-    for (t, rows) in &copied {
-        let (before, after) = (rows.len(), count(new, t.name).await?);
-        if before != after || before != count(old, t.name).await? {
-            return Err(RepoError::Store("row counts differ".into()));
-        }
-        counts.push((t.name, after));
-    }
-    // A write that reached the old file while it was copied is not in the new one: refused, never a silent loss.
-    if change_marker(old).await? != marker {
-        return Err(RepoError::Store("old file changed during the copy".into()));
-    }
-    Ok((CopyCounts(counts), marker))
+    Ok((raw, old_writes))
 }
 
 /// The MACs of the new file: every entry's rows are sealed under the new identity, after the value rows are re-wrapped.

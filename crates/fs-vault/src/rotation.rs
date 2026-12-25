@@ -232,7 +232,9 @@ pub async fn commit(opened: Opened, path: &Path, prepared: Prepared) -> Result<(
     let dir = path
         .parent()
         .ok_or_else(|| OpenError::Io("no folder".into()))?;
-    let (store, seal, lock) = opened.into_parts();
+    let (store, seal, lock, mirror) = opened.into_parts();
+    // The mirror holds a clone of the seal: it goes first, or the count below would never be one.
+    drop(mirror);
     let undo = |e: OpenError| {
         let _ = std::fs::remove_file(&prepared.new_db);
         e

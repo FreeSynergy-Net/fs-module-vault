@@ -8,6 +8,7 @@ fn text(n: u8) -> KeyFileText {
         way: "passphrase".to_owned(),
         identity: SealedIdentity::from_bytes(vec![n; 8]),
         payload: Sealed::from_bytes(vec![n; 16]),
+        counter: fs_vault_envelope::RecordCounter::unchecked(0),
     }
 }
 

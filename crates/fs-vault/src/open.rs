@@ -36,6 +36,8 @@ pub struct Opened {
     log_truncated: bool,
     /// The text of `vault.key` this open used (the sealed identity lives there).
     pub(crate) record: fs_vault_envelope::KeyFileText,
+    /// The mirror of the write counter in `vault.key` (K-25).
+    pub(crate) mirror: Arc<crate::record_mirror::RecordMirror>,
 }
 
 impl Opened {
@@ -45,6 +47,7 @@ impl Opened {
         lock: StartLock,
         log_truncated: bool,
         record: fs_vault_envelope::KeyFileText,
+        mirror: Arc<crate::record_mirror::RecordMirror>,
     ) -> Self {
         Self {
             store,
@@ -52,6 +55,7 @@ impl Opened {
             lock,
             log_truncated,
             record,
+            mirror,
         }
     }
 
@@ -62,8 +66,21 @@ impl Opened {
         self.log_truncated
     }
 
-    pub(crate) fn into_parts(self) -> (Arc<Store>, Arc<ValueSeal>, StartLock) {
-        (self.store, self.seal, self.lock)
+    pub(crate) fn into_parts(
+        self,
+    ) -> (
+        Arc<Store>,
+        Arc<ValueSeal>,
+        StartLock,
+        Arc<crate::record_mirror::RecordMirror>,
+    ) {
+        (self.store, self.seal, self.lock, self.mirror)
+    }
+
+    /// The mirror of the write counter in `vault.key`: a core built by hand over this open (tests, rotation) hands it to its repository and its audit log.
+    #[must_use]
+    pub fn mirror(&self) -> &Arc<crate::record_mirror::RecordMirror> {
+        &self.mirror
     }
 
     /// What a rotation reads from this open record vault (clones of the store and the seal, the `vault.key` text).

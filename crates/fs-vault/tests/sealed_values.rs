@@ -227,6 +227,7 @@ async fn the_canary_is_not_in_the_file_bytes_with_the_outer_encryption_off() {
             .unwrap()
             .0,
     );
+    fs_vault::testing::counter_row(&store, &seal).await;
     let store = Arc::new(store);
     let core = VaultCore::new(
         Box::new(V5Entries::new(store.clone(), seal)),
@@ -282,9 +283,7 @@ async fn the_seal_survives_a_reopen() {
         .await
         .unwrap();
     agree(&e.core, id).await;
-    let Env {
-        core, path, dir, ..
-    } = e;
+    let (core, path, _dir) = (e.core, e.path, e.dir);
     drop(core);
     let wait = std::time::Duration::from_secs(5);
     let opened = open_record(&path, &TestUnsealer, &NoPerson, 5, Create::Never, wait)
@@ -296,5 +295,4 @@ async fn the_seal_survives_a_reopen() {
         .await
         .unwrap();
     assert_eq!(core.material(&l).await.unwrap().expose_secret(), b"kept");
-    drop(dir);
 }

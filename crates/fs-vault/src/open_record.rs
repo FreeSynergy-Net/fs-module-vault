@@ -107,27 +107,12 @@ pub(crate) async fn open_with(
 pub(crate) struct Parts {
     pub(crate) store: Arc<Store>,
     pub(crate) seal: Arc<ValueSeal>,
+    /// The folder of the files, the db id hash and the generation the open judged (for the counter mirror).
+    pub(crate) folder: std::path::PathBuf,
+    pub(crate) db_hash: String,
+    pub(crate) generation: u64,
     /// The text of `vault.key` this open used: the sealed identity the password proof and the rotation read (the db has none).
     pub(crate) text: KeyFileText,
-}
-
-impl Parts {
-    pub(crate) async fn finish(self, lock: StartLock) -> Result<Opened, OpenError> {
-        // A broken audit chain refuses the open (one answer, no detail); the person mends it with `repair_audit`.
-        crate::audit_chain::verify_log(&self.store, &self.seal)
-            .await
-            .map_err(|_| OpenError::Store("damaged row".into()))?;
-        let log_truncated = V5Entries::new(self.store.clone(), self.seal.clone())
-            .settle_log()
-            .await;
-        Ok(Opened::from_parts(
-            self.store,
-            self.seal,
-            lock,
-            log_truncated,
-            self.text,
-        ))
-    }
 }
 
 pub(crate) async fn open_store(
@@ -178,6 +163,12 @@ async fn open_db(
     Ok(Parts {
         store: Arc::new(store),
         seal: Arc::new(seal),
+        folder: path
+            .parent()
+            .ok_or_else(|| OpenError::Io("no folder".into()))?
+            .to_path_buf(),
+        db_hash: stored.id_hash.clone(),
+        generation: stored.generation,
         text,
     })
 }
@@ -211,11 +202,15 @@ async fn make(
         Secret::new(file_key.expose().to_vec()),
     )
     .map_err(|_| OpenError::Store("record".into()))?;
+    let db_hash = db_binding::hash_of(binding);
     let text = KeyFileText {
         way: unsealer.key().to_owned(),
         identity: sealed_identity,
         payload: seal
             .seal_record(&record)
+            .map_err(|_| OpenError::Store("record".into()))?,
+        counter: seal
+            .record_counter(&db_hash, binding.generation, 0)
             .map_err(|_| OpenError::Store("record".into()))?,
     };
     folder.write(NEW_FILE, &text).map_err(key_file)?;
@@ -239,6 +234,17 @@ async fn make(
         db_binding::write(&store, binding)
             .await
             .map_err(|_| OpenError::KeyFile(KeyFileError::Binding))?;
+        // The counter row of the new file: count 0, an empty log, no entries.
+        let counted = async {
+            let c = store.begin().await.map_err(|_| ())?;
+            let guard = crate::row_guard::RowGuard::with_hash(&seal, &db_hash);
+            let r = guard.counter_init(&c, 0).await.map_err(|_| ());
+            c.finish(r.map_err(|()| fs_objects::v5::Error::Unavailable(String::new())))
+                .await
+                .map_err(|_| ())
+        }
+        .await;
+        counted.map_err(|()| OpenError::Store("counter".into()))?;
         let entries = V5Entries::new(Arc::new(store), Arc::new(ValueSeal::generate()));
         if !entries.settle_log().await {
             return Err(OpenError::Store("log not truncated".into()));

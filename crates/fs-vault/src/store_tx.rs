@@ -36,11 +36,11 @@ impl V5Entries {
         .await;
         match r {
             Ok(false) => {
-                Self::end(c, Ok(())).await?;
+                self.end(c, Ok(())).await?;
                 Err(RepoError::NotFound)
             }
-            Ok(true) => Self::end(c, Ok(())).await,
-            Err(e) => Self::end(c, Err(e)).await,
+            Ok(true) => self.end(c, Ok(())).await,
+            Err(e) => self.end(c, Err(e)).await,
         }
     }
 
@@ -53,13 +53,29 @@ impl V5Entries {
         RowGuard::of(c, &self.seal).await?.seal(c, entry).await
     }
 
-    /// Commit on `Ok`, roll back on `Err`; the vault's own error stays the answer.
+    /// Commit on `Ok`, roll back on `Err`; the vault's own error stays the answer. THE choke point of the repository's writes (K-25): on `Ok` the counter
+    /// row is bumped in the same transaction (after every MAC is sealed), and after the commit the count goes into `vault.key`. Nothing commits without it.
     pub(crate) async fn end(
+        &self,
         c: fs_objects::v5::Conn<'_>,
         r: Result<(), RepoError>,
     ) -> Result<(), RepoError> {
-        match r {
-            Ok(()) => c.finish(Ok(())).await.map_err(|e| err(&e)),
+        let counted: Result<u64, RepoError> = async {
+            r?;
+            if let Some(m) = &self.mirror {
+                m.ready()?;
+            }
+            RowGuard::of(&c, &self.seal).await?.counter_bump(&c).await
+        }
+        .await;
+        match counted {
+            Ok(writes) => {
+                c.finish(Ok(())).await.map_err(|e| err(&e))?;
+                match &self.mirror {
+                    Some(m) => m.record(writes),
+                    None => Ok(()),
+                }
+            }
             Err(e) => {
                 let _ = c
                     .finish(Err::<(), _>(StoreError::Unavailable(String::new())))

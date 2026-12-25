@@ -12,6 +12,8 @@ Every key the vault has, where it lives, what protects it, and what it protects.
 | **Entry key** (one age pq identity per entry, `EntryKey::generate`) | the first write of an entry, and again at a rotation | the table `vault_value` columns `wrapped` and `pending_wrapped`, hex text | wrapped = age-sealed to the identity's recipient, bound to `Binding {entry id, write version}` | that entry's value (and its pending value of a rotation) |
 | **Value** | the person types it, or the vault makes it (OS randomness) | `vault_value.sealed`, `.pending`, hex text | age-sealed to the ENTRY's own recipient, plaintext = canonical Cap'n Proto `SealedValue {binding, value}`; the reader compares the binding in the header with the row (id and version) | itself |
 | **Row MAC key** (one per table) | `RowMacKey::derive`: HKDF-SHA256, salt `fs-vault-row-mac/1`, input the identity text, info `table:<name>` | in memory only, wiped on drop | the identity | `vault_entry` (+ digest of its children), `vault_allowed`, `vault_value`, `vault_entry_props`, `vault_audit` (the chain): HMAC-SHA256 over db id hash, `ROW_SCHEMA` (1), table, row id and EVERY other column with a type tag and a length |
+| **Record counter MAC** | `RecordCounter::make`: the same row MAC (HKDF label `record-counter`), over the db id hash, `vault.key` schema 2, the generation and the count | line 5 of `vault.key`, rewritten after every counted db commit | the identity (no KDF run per write) | the count of security-relevant writes against a rolled-back db or an older `vault.key` |
+| **Counter row** (`vault_counter`) | `RowGuard::counter_bump`: the row MAC over the count, the audit end and the digest (sum of all entry MACs mod 2^256) | one row in the db | the table MAC key | an older entry set, a cut audit end |
 | **Audit chain** | `StoreAudit` | `vault_audit` columns `seq`, `prev`, `mac` | the table's MAC key; each line carries the MAC of the line before | the order and content of the log |
 
 ## Generations and what moves when
@@ -25,7 +27,7 @@ Every key the vault has, where it lives, what protects it, and what it protects.
 - MACs: deterministic HMAC, no nonce; the row id and table are part of the input.
 
 ## Files
-`vault.db` (engine-encrypted), `vault.key` (four lines: `fs-vault-key 1`, way word, hex of the sealed identity, hex of the sealed record; max 16 KiB, one answer for any other shape), `vault.key.new` and `vault.db.new` (a create or rotation in progress, settled by the next open), `vault.db.lock` (the start lock). File format words: magic `fs-vault-key 1`, record schema u16, `ROW_SCHEMA` 1, domain `vault` of the engine.
+`vault.db` (engine-encrypted), `vault.key` (five lines: `fs-vault-key 2`, way word, hex of the sealed identity, hex of the sealed record, the write count with its MAC; max 16 KiB, one answer for any other shape; a file of the first shape is refused, never migrated), `vault.key.new` and `vault.db.new` (a create or rotation in progress, settled by the next open), `vault.db.lock` (the start lock). File format words: magic `fs-vault-key 2`, record schema u16, `ROW_SCHEMA` 1, domain `vault` of the engine.
 
 ## Not covered (named limits)
 Cutting the last audit lines and a consistent whole-file rollback (the K-25 counter); the old file after a rotation and a forgotten key's freed cell; the keyring way against a program of the same user; ptrace of a client that holds a lease. See THREATS.md.

@@ -115,3 +115,35 @@ async fn the_change_swaps_the_pair_and_only_the_new_password_opens() {
     .await;
     assert!(new.is_ok());
 }
+
+/// K-25: a `vault.key` from BEFORE the change put back beside the db AFTER it opens nothing (the generation and the binding differ; the old counter line
+/// does not verify for the new db), and the new pair keeps the count: it never starts again.
+#[tokio::test]
+async fn a_record_from_before_the_change_with_the_db_after_it_is_refused_and_the_count_goes_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let opened = vault(dir.path()).await;
+    let path = dir.path().join("vault.db");
+    let old_record = std::fs::read(dir.path().join("vault.key")).unwrap();
+    let made = change(&opened, dir.path(), "a brand new password")
+        .await
+        .unwrap();
+    commit(opened, &path, made).await.unwrap();
+    let after = std::fs::read_to_string(dir.path().join("vault.key")).unwrap();
+    let count = fs_vault_envelope::KeyFileText::parse(&after)
+        .unwrap()
+        .counter
+        .value_unchecked();
+    assert!(count >= 1, "the rotation itself is a counted write");
+    // The old record, the old password.
+    std::fs::write(dir.path().join("vault.key"), old_record).unwrap();
+    let back = open_record(
+        &path,
+        &*way(),
+        &ScriptedAsk::new("old-password-1"),
+        2,
+        Create::Never,
+        WAIT,
+    )
+    .await;
+    assert!(back.is_err(), "the old record opened the new db");
+}

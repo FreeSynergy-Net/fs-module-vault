@@ -112,6 +112,7 @@ pub struct Env {
     pub audit: RecordingAudit,
     pub store: Arc<Store>,
     pub seal: Arc<ValueSeal>,
+    pub mirror: Arc<fs_vault::record_mirror::RecordMirror>,
     pub path: std::path::PathBuf,
     pub dir: tempfile::TempDir,
 }
@@ -132,8 +133,9 @@ pub async fn env() -> Env {
     let store = opened.store().clone();
     let seal = opened.seal().clone();
     let audit = RecordingAudit::default();
+    let mirror = opened.mirror().clone();
     let core = VaultCore::new_holding(
-        Box::new(V5Entries::new(store.clone(), seal.clone())),
+        Box::new(V5Entries::new(store.clone(), seal.clone()).with_mirror(mirror.clone())),
         Box::new(audit.clone()),
         me(),
         clock(),
@@ -144,6 +146,7 @@ pub async fn env() -> Env {
         audit,
         store,
         seal,
+        mirror,
         path,
         dir,
     }
@@ -156,7 +159,7 @@ pub async fn env_store_audit() -> Env {
     drop(std::mem::replace(
         &mut e.core,
         VaultCore::new(
-            Box::new(V5Entries::new(e.store.clone(), e.seal.clone())),
+            Box::new(V5Entries::new(e.store.clone(), e.seal.clone()).with_mirror(e.mirror.clone())),
             Box::new(RecordingAudit::default()),
             me(),
             clock(),
@@ -166,8 +169,8 @@ pub async fn env_store_audit() -> Env {
         .await
         .unwrap();
     e.core = VaultCore::new_holding(
-        Box::new(V5Entries::new(e.store.clone(), e.seal.clone())),
-        Box::new(StoreAudit::new(e.store.clone(), e.seal.clone())),
+        Box::new(V5Entries::new(e.store.clone(), e.seal.clone()).with_mirror(e.mirror.clone())),
+        Box::new(StoreAudit::new(e.store.clone(), e.seal.clone()).with_mirror(e.mirror.clone())),
         me(),
         clock(),
         lock,

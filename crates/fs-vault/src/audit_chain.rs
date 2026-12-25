@@ -171,13 +171,33 @@ pub struct Repaired {
 pub(crate) async fn mend_log(
     store: &fs_objects::v5::Store,
     seal: &crate::seal::ValueSeal,
+    mirror: &crate::record_mirror::RecordMirror,
     now: i64,
 ) -> Result<Repaired, RepoError> {
+    mirror.ready()?;
     let c = store.begin().await.map_err(|_| damaged())?;
-    let r = mend_in(&c, seal, now).await;
-    c.finish(r.map_err(|_| fs_objects::v5::Error::Unavailable(String::new())))
-        .await
-        .map_err(|_| damaged())
+    // The repair is a counted write like any other: the counter row follows the new end of the log in the same transaction.
+    let r = async {
+        let done = mend_in(&c, seal, now).await?;
+        let writes = RowGuard::of(&c, seal).await?.counter_bump(&c).await?;
+        Ok::<_, RepoError>((done, writes))
+    }
+    .await;
+    match r {
+        Ok((done, writes)) => {
+            c.finish(Ok(())).await.map_err(|_| damaged())?;
+            mirror.record(writes)?;
+            Ok(done)
+        }
+        Err(e) => {
+            let _ = c
+                .finish(Err::<(), _>(fs_objects::v5::Error::Unavailable(
+                    String::new(),
+                )))
+                .await;
+            Err(e)
+        }
+    }
 }
 
 async fn mend_in(

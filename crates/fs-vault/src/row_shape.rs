@@ -7,7 +7,7 @@ use fs_vault_envelope::Field;
 use turso::Value as Cell;
 
 use crate::repository::RepoError;
-use crate::tables::{ALLOWED, AUDIT, ENTRY, ENTRY_PROPS, VALUE};
+use crate::tables::{ALLOWED, AUDIT, COUNTER, ENTRY, ENTRY_PROPS, VALUE};
 
 /// A table with a MAC, the columns of its row id and the column that names its entry.
 pub(crate) struct Shape {
@@ -26,6 +26,12 @@ pub(crate) const AUDIT_SHAPE: Shape = Shape {
     table: &AUDIT,
     key: &[0],
     link: "id",
+};
+/// The counter row: one row, its id is its slot.
+pub(crate) const COUNTER_SHAPE: Shape = Shape {
+    table: &COUNTER,
+    key: &[0],
+    link: "slot",
 };
 /// The children, in the fixed order of the digest.
 pub(crate) const KIDS: [Shape; 3] = [

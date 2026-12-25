@@ -40,6 +40,7 @@ async fn the_old_value_and_the_old_wrapped_key_are_gone_from_every_file_after_a_
             .unwrap()
             .0,
     );
+    fs_vault::testing::counter_row(&store, &seal).await;
     let store = Arc::new(store);
     let core = VaultCore::new(
         Box::new(V5Entries::new(store.clone(), seal)),

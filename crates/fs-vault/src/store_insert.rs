@@ -32,7 +32,7 @@ impl V5Entries {
         }
         .await;
         if let Err(e) = empty {
-            return Self::end(c, Err(e)).await;
+            return self.end(c, Err(e)).await;
         }
         let r = async {
             let [oid, oart, oabz] = person_values(&m.owner)?;
@@ -88,6 +88,6 @@ impl V5Entries {
             Ok(()) => self.seal_rows(&c, &id).await,
             Err(e) => Err(err(&e)),
         };
-        Self::end(c, sealed_rows).await
+        self.end(c, sealed_rows).await
     }
 }

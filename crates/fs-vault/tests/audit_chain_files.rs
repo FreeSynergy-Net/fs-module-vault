@@ -32,14 +32,14 @@ async fn on_disk(dir: &std::path::Path, n: usize) {
     .await
     .unwrap();
     let core = fs_vault::VaultCore::new(
-        Box::new(fs_vault::store_v5::V5Entries::new(
-            opened.store().clone(),
-            opened.seal().clone(),
-        )),
-        Box::new(StoreAudit::new(
-            opened.store().clone(),
-            opened.seal().clone(),
-        )),
+        Box::new(
+            fs_vault::store_v5::V5Entries::new(opened.store().clone(), opened.seal().clone())
+                .with_mirror(opened.mirror().clone()),
+        ),
+        Box::new(
+            StoreAudit::new(opened.store().clone(), opened.seal().clone())
+                .with_mirror(opened.mirror().clone()),
+        ),
         me(),
         clock(),
     );
@@ -163,6 +163,7 @@ async fn rotation_world(
     let seal = Arc::new(new_seal(&TestUnsealer, &NoPerson).unwrap().0);
     let first = DbBinding::fresh().unwrap();
     fs_vault::db_binding::write(&old, first).await.unwrap();
+    fs_vault::testing::counter_row(&old, &seal).await;
     let old = Arc::new(old);
     let core = fs_vault::VaultCore::new(
         Box::new(fs_vault::store_v5::V5Entries::new(
@@ -210,4 +211,26 @@ async fn a_broken_chain_stops_the_copy_of_a_rotation() {
             .await
             .is_err()
     );
+}
+
+#[tokio::test]
+async fn the_copy_of_a_rotation_carries_the_count_and_adds_one() {
+    let (old, old_seal, new, next, _dir) = rotation_world(3).await;
+    let count = |store: Arc<Store>| async move {
+        let c = store.read().await;
+        let rows = c
+            .query("SELECT writes FROM vault_counter", Vec::new())
+            .await
+            .unwrap();
+        match rows[0].first() {
+            Some(turso::Value::Integer(n)) => *n,
+            other => panic!("{other:?}"),
+        }
+    };
+    let before = count(old.clone()).await;
+    let (new_seal, _sealed) = new_seal(&TestUnsealer, &NoPerson).unwrap();
+    copy_into(&old, &old_seal, &new, &new_seal, next)
+        .await
+        .unwrap();
+    assert_eq!(count(Arc::new(new)).await, before + 1);
 }

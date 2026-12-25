@@ -3,11 +3,13 @@
 //! Pattern: Adapter – the seal lends its identity and envelope to the record; the record never sees the identity.
 
 use fs_vault_envelope::{
-    Ask, KeyFileText, KeyRecord, Refusal as EnvelopeRefusal, Sealed, SealedIdentity, Unsealer,
+    Ask, KeyFileText, KeyRecord, RecordCounter, Refusal as EnvelopeRefusal, Sealed, SealedIdentity,
+    Unsealer,
 };
 
 use super::{ValueSeal, run_off_runtime};
 use crate::open::OpenError;
+use crate::repository::RepoError;
 
 impl ValueSeal {
     /// Open the identity sealed in `vault.key` with the way: ONE prompt, off the runtime. The db has no identity row.
@@ -36,5 +38,33 @@ impl ValueSeal {
     /// One refusal, no detail.
     pub(crate) fn open_record(&self, text: &KeyFileText) -> Result<KeyRecord, EnvelopeRefusal> {
         KeyRecord::open_file(&self.envelope, &self.identity, text)
+    }
+
+    /// The counter line of `vault.key` for the db named by `db` (its id hash text) at `generation` with count `value`, with a MAC under this identity.
+    ///
+    /// # Errors
+    /// `Store("damaged row")`.
+    pub(crate) fn record_counter(
+        &self,
+        db: &str,
+        generation: u64,
+        value: u64,
+    ) -> Result<RecordCounter, RepoError> {
+        RecordCounter::make(&self.identity, db.as_bytes(), generation, value)
+            .map_err(|_| crate::row_shape::damaged())
+    }
+
+    /// The count a counter line of `vault.key` states, when its MAC belongs to this db, this generation and this identity.
+    ///
+    /// # Errors
+    /// `Store("damaged row")`.
+    pub(crate) fn record_counter_value(
+        &self,
+        line: &RecordCounter,
+        db: &str,
+        generation: u64,
+    ) -> Result<u64, RepoError> {
+        line.verified(&self.identity, db.as_bytes(), generation)
+            .map_err(|_| crate::row_shape::damaged())
     }
 }

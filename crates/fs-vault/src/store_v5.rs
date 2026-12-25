@@ -26,6 +26,8 @@ use crate::state::EntryState;
 pub struct V5Entries {
     pub(crate) store: Arc<Store>,
     pub(crate) seal: Arc<ValueSeal>,
+    /// The mirror of the write counter in `vault.key`; none for a repository made by hand over a file without a record (tests of the db side).
+    pub(crate) mirror: Option<Arc<crate::record_mirror::RecordMirror>>,
 }
 
 /// The version as the integer cell (the edge of the store); a counter beyond `i64` is the end of its range.
@@ -78,7 +80,18 @@ impl V5Entries {
     /// Over an open (and registered) store and the seal of its file.
     #[must_use]
     pub fn new(store: Arc<Store>, seal: Arc<ValueSeal>) -> Self {
-        Self { store, seal }
+        Self {
+            store,
+            seal,
+            mirror: None,
+        }
+    }
+
+    /// The same repository that also writes the write counter into `vault.key` after every counted commit.
+    #[must_use]
+    pub fn with_mirror(mut self, mirror: Arc<crate::record_mirror::RecordMirror>) -> Self {
+        self.mirror = Some(mirror);
+        self
     }
 
     /// The version the row of `id` holds now (`NotFound` without a row).

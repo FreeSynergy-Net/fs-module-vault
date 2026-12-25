@@ -37,10 +37,23 @@ pub(super) async fn build(
     let file_key = RootKey::random().map_err(OpenError::Source)?;
     let record = KeyRecord::new(next_binding, way, Secret::new(file_key.expose().to_vec()))
         .map_err(|_| refused())?;
+    // The rotation is a counted write: the new file and the new record both say the old count plus one (the count never starts again).
+    let writes = crate::counter::current(&src.store, &src.seal)
+        .await
+        .map_err(|_| refused())?
+        .checked_add(1)
+        .ok_or_else(refused)?;
     let next = KeyFileText {
         way: way.to_owned(),
         identity: sealed,
         payload: new_seal.seal_record(&record).map_err(|_| refused())?,
+        counter: new_seal
+            .record_counter(
+                &db_binding::hash_of(next_binding),
+                next_binding.generation,
+                writes,
+            )
+            .map_err(|_| refused())?,
     };
     let dir = path
         .parent()
