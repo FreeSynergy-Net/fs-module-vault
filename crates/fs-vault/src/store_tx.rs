@@ -35,8 +35,11 @@ impl V5Entries {
         }
         .await;
         match r {
+            // The first statement changed no row: nothing was written, so nothing is counted (the transaction ends without a bump).
             Ok(false) => {
-                self.end(c, Ok(())).await?;
+                let _ = c
+                    .finish(Err::<(), _>(StoreError::Unavailable(String::new())))
+                    .await;
                 Err(RepoError::NotFound)
             }
             Ok(true) => self.end(c, Ok(())).await,

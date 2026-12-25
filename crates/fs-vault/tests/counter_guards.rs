@@ -264,3 +264,16 @@ async fn two_entries_that_swap_their_macs_are_refused() {
     }
     refused(open(dir.path(), Create::Never).await);
 }
+
+#[tokio::test]
+async fn a_change_that_finds_no_row_does_not_count() {
+    use fs_vault::EntryRepository as _;
+    let dir = tempfile::tempdir().unwrap();
+    let o = open(dir.path(), Create::May).await.unwrap();
+    let repo = V5Entries::new(o.store().clone(), o.seal().clone()).with_mirror(o.mirror().clone());
+    let before = cell(&o, "SELECT writes FROM vault_counter").await;
+    let nobody = fs_kernel_types::SecretId::new(fs_kernel_types::ObjectId([0xEE; 16]));
+    let r = repo.set_state(nobody, fs_vault::EntryState::Disabled).await;
+    assert!(matches!(r, Err(fs_vault::repository::RepoError::NotFound)));
+    assert_eq!(before, cell(&o, "SELECT writes FROM vault_counter").await);
+}

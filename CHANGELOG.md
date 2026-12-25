@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- (25.12., AI-written, Claude Sonnet 5.5; Changed) A repository transaction whose first statement changed no row (`NotFound`) ends without a count: nothing was written, so the counter does not move.
+
 - (25.12., AI-written, Claude Sonnet 5.5; Added, breaking for old files) The counter of security-relevant writes (K-25): every committed write that changes a MAC'd row bumps `writes` in the new one-row table `vault_counter` in the same transaction (the row also holds a digest of the entry MACs and the end of the audit chain, under its own MAC), and the same count is written into `vault.key` as a fifth line after the db commit; `vault.key` is now `fs-vault-key 2` (a first-shape file is refused, no migration). At the open an older db, an older `vault.key` two or more writes behind, a spliced older entry and a cut audit end are refused; a record one write behind is settled. The rotation adds one and never starts the count again. `V5Entries::with_mirror` and `StoreAudit::with_mirror` take the mirror of an open (`Opened::mirror`). A consistent older pair (db and `vault.key` together) is a named limit.
 
 - (25.12., AI-written, Claude Sonnet 5.5; Changed) The prompt of `fs-vault-service repair-audit` has its own two lines (`repair_prompt`, `repair_description` in the shipped prompt texts) that say what the password authorizes: the lines after the break move aside as evidence and nothing is deleted. A missing or invalid repair line makes no texts and the mode does not start (`no-prompt-texts`).
