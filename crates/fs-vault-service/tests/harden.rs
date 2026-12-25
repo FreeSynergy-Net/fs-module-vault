@@ -1,12 +1,12 @@
 //! `harden_process`: the process is not dumpable afterwards (own test binary: it changes the whole process).
 //!
 //! Pattern: State check – ask the kernel before and after.
-use fs_vault_service::harden::core_limit_is_zero;
 use fs_vault_service::{harden_process, is_hardened};
 
 #[cfg(target_os = "linux")]
 #[test]
 fn after_harden_the_process_is_not_dumpable() {
+    use fs_vault_service::harden::core_limit_is_zero;
     assert!(!is_hardened(), "precondition: a test process is dumpable");
     assert!(harden_process().unwrap(), "linux does the work");
     assert!(is_hardened());
