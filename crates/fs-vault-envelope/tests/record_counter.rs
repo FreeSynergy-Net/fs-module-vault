@@ -27,15 +27,16 @@ fn a_counter_verifies_only_for_its_identity_db_generation_and_value() {
 }
 
 #[test]
-fn two_counts_make_two_lines_and_an_unchecked_line_verifies_nowhere() {
+fn two_counts_make_two_lines_and_the_value_is_part_of_the_mac() {
     let identity = VaultIdentity::generate();
     let line = RecordCounter::make(&identity, DB, 0, 5).unwrap();
     let other = RecordCounter::make(&identity, DB, 0, 6).unwrap();
     assert_ne!(line, other);
-    assert_eq!(
-        RecordCounter::unchecked(5).verified(&identity, DB, 0),
-        Err(Refusal::Refused)
-    );
+    // The MAC of the 5 does not verify as a 6: a changed value is a changed line.
+    let swapped = KeyFileText::parse(&text(line).render().replace("5 ", "6 "))
+        .unwrap()
+        .counter;
+    assert_eq!(swapped.verified(&identity, DB, 0), Err(Refusal::Refused));
 }
 
 fn text(counter: RecordCounter) -> KeyFileText {

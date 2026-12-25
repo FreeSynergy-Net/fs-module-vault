@@ -2,7 +2,7 @@
 //!
 //! Pattern: Version counter with a state digest – EVERY committed write transaction that changes a MAC'd row bumps `writes` in the same transaction (one
 //! choke point: [`crate::store_tx`] `end` for the repository, [`crate::audit_store`] for the audit line, the repair of the audit chain, and the copy of a
-//! rotation). The row also says what the file looked like at that count: a digest of every entry MAC (an entry's MAC already commits to its children, so
+//! rotation). The row also says what the file looked like at that count: a digest (SHA-256) of every entry id and MAC (an entry's MAC already commits to its children, so
 //! the digest commits to every door, state, property and value row) and the audit line the chain ended with. The row has its own MAC, so a single older row
 //! spliced into the current file, an older entry set, or an older counter row is found at the open.
 //!
@@ -10,6 +10,7 @@
 
 use fs_objects::v5::Conn;
 use fs_objects::v5::codec::text;
+use sha2::{Digest, Sha256};
 use turso::Value as Cell;
 
 use crate::audit_chain::Tail;
@@ -44,27 +45,35 @@ fn hex(bytes: &[u8]) -> String {
     crate::hex::encode(bytes)
 }
 
-/// The sum of all entry MACs modulo 2^256 (each element is a keyed MAC, so nobody can balance the sum).
+/// SHA-256 over every entry row in id order, each with its length-prefixed id and MAC (the MAC of an entry already commits to its doors, state, properties and
+/// values, so this commits to all of them). A hash, not a sum: an additive set hash of this width falls to a generalized birthday attack.
 async fn entry_digest(c: &Conn<'_>) -> Result<[u8; 32], RepoError> {
     let rows = c
-        .query("SELECT mac FROM vault_entry", Vec::new())
+        .query("SELECT id, mac FROM vault_entry ORDER BY id", Vec::new())
         .await
         .map_err(|_| damaged())?;
-    let mut sum = [0u8; 32];
+    let mut h = Sha256::new();
+    h.update(b"fs-vault-entry-set/1");
+    h.update(
+        u64::try_from(rows.len())
+            .map_err(|_| damaged())?
+            .to_be_bytes(),
+    );
     for r in rows {
-        let Some(Cell::Text(t)) = r.first() else {
+        let (Some(Cell::Text(id)), Some(Cell::Text(mac))) = (r.first(), r.get(1)) else {
             return Err(damaged());
         };
-        let mac = crate::hex::decode(t).ok_or_else(damaged)?;
-        let mac: [u8; 32] = mac.try_into().map_err(|_| damaged())?;
-        let mut carry = 0u16;
-        for i in (0..32).rev() {
-            let s = u16::from(sum[i]) + u16::from(mac[i]) + carry;
-            sum[i] = s.to_be_bytes()[1];
-            carry = s >> 8;
+        let mac = crate::hex::decode(mac).ok_or_else(damaged)?;
+        for part in [id.as_bytes(), mac.as_slice()] {
+            h.update(
+                u64::try_from(part.len())
+                    .map_err(|_| damaged())?
+                    .to_be_bytes(),
+            );
+            h.update(part);
         }
     }
-    Ok(sum)
+    Ok(h.finalize().into())
 }
 
 async fn audit_tail(c: &Conn<'_>) -> Result<Tail, RepoError> {

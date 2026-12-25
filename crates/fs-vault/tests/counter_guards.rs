@@ -242,3 +242,25 @@ fn no_write_path_of_the_vault_skips_the_counter() {
         assert!(counts, "{name} opens a transaction and never counts");
     }
 }
+
+#[tokio::test]
+async fn two_entries_that_swap_their_macs_are_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let o = open(dir.path(), Create::May).await.unwrap();
+        let core = core_over(&o);
+        let _ = core.generate(&door(), new_entry()).await.unwrap();
+        let _ = core.generate(&door(), new_entry()).await.unwrap();
+        // Each entry takes the MAC of the other (the sum of the two stays the same; the id-ordered hash does not).
+        let c = o.store().begin().await.unwrap();
+        let r = c
+            .exec(
+                "UPDATE vault_entry SET mac = CASE id WHEN (SELECT MIN(id) FROM vault_entry) THEN (SELECT mac FROM vault_entry WHERE id = (SELECT MAX(id) FROM vault_entry)) ELSE (SELECT mac FROM vault_entry WHERE id = (SELECT MIN(id) FROM vault_entry)) END",
+                Vec::new(),
+            )
+            .await
+            .map(|_| ());
+        c.finish(r).await.unwrap();
+    }
+    refused(open(dir.path(), Create::Never).await);
+}

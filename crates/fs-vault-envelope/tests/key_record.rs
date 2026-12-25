@@ -21,7 +21,13 @@ fn text_of(rec: &KeyRecord, identity: &VaultIdentity) -> KeyFileText {
         way: rec.way().to_owned(),
         identity: SealedIdentity::from_bytes(vec![1, 2, 3, 4]),
         payload: rec.seal(&AgeEnvelope, identity).expect("seal"),
-        counter: fs_vault_envelope::RecordCounter::unchecked(0),
+        counter: fs_vault_envelope::RecordCounter::make(
+            &fs_vault_envelope::VaultIdentity::generate(),
+            b"db",
+            0,
+            0,
+        )
+        .unwrap(),
     }
 }
 

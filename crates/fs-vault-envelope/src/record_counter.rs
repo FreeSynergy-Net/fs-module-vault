@@ -37,15 +37,6 @@ impl RecordCounter {
         Ok(Self { value, mac })
     }
 
-    /// A counter that verifies nowhere: only for a test text that is never checked.
-    #[must_use]
-    pub const fn unchecked(value: u64) -> Self {
-        Self {
-            value,
-            mac: [0; MAC_LEN],
-        }
-    }
-
     /// The value, when the MAC belongs to this db, this generation and this identity.
     ///
     /// # Errors
