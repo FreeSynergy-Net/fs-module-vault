@@ -30,3 +30,5 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 tempfile = "3"
 # Only the compile_fail rows of `Secret` (no Serialize) name it.
 serde = "1"
+# Only the rows over the sheet of the secret kinds (tests/sheet_kinds.rs) read the sheet file.
+toml = "0.9"

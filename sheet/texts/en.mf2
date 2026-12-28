@@ -1,0 +1,23 @@
+# Words of the vault sheet kinds (cut 2).
+vault.ask.key-delete = Delete this key for good?
+vault.ask.password-delete = Delete this password for good?
+vault.ask.token-delete = Delete this token for good?
+vault.door = Program
+vault.door-agreed = Agreed
+vault.key = Key
+vault.key.generated = Made by the vault only
+vault.key.label = Name
+vault.key.purpose = What it is for
+vault.password = Password
+vault.password.account = Account
+vault.password.address = Address
+vault.password.label = Name
+vault.password.purpose = What it is for
+vault.rotated = Last changed
+vault.state = State
+vault.token = Token
+vault.token.expires = Ends
+vault.token.label = Name
+vault.token.purpose = What it is for
+vault.token.service = Service
+vault.version = Version

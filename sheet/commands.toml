@@ -1,0 +1,100 @@
+# SHEET HEAD (vault cut 2, 28.12.2026): the secret kinds as objects of the vault module: Password, Key, Token. The objects ARE the secrets, but the SECRET VALUE is
+# never a field of one: it is sealed inside the vault's own encrypted file and moves only through the vault's words (the machinery under the kinds: age envelope,
+# row MACs, counter, unsealers). A kind holds what is known without the value (a label, what it is for, its state, the doors that may ask for it).
+# Sits in `sheet/` next to the old crates (excluded from the workspace until cut 3 moves the service), no pin, no rename.
+# The words beyond the sets (set-secret, lease, show-once, rotate, confirm, forget) are natives of the vault module (cut 3): they refuse an AI seat on every secret word with
+# `ai-seat-refused` (the guard consent kind of the guard module opens a READ for an AI later, never a write, never a lease), take the owner in person, and name a lease by id
+# and principal in the logs, never the secret.
+module = "vault"
+contract = "vault"
+contract_version = "0.1.0"
+scope = "own-contract"
+form_source_level = 2
+provides = ["secrets"]
+commands = []
+host = ">= 0.4"
+rights = "owner-only"
+
+[[kinds]]
+kind = "passwords"
+ai_access = "no"
+object = "Password"
+forms = ["rows@1.0.0"]
+names = "label"
+label = "vault.password"
+sets = [{ "set" = "records", version = 1 }, { "set" = "records.trash", version = 1 }]
+words = [
+  { word = "delete", expect = "required", ask = "vault.ask.password-delete" },
+]
+# What is known without the value. `state` moves along the one transition table (active, disabled, rotating, forgotten) by the vault's own words only, so it is read_only.
+field = [
+  { name = "label", basic = "text", required = true, label = "vault.password.label" },
+  { name = "account", basic = "text", label = "vault.password.account" },
+  { name = "address", basic = "text", label = "vault.password.address" },
+  { name = "purpose", basic = "name", label = "vault.password.purpose" },
+  { name = "state", basic = "choice", choices = ["active", "disabled", "rotating", "forgotten"], read_only = true, label = "vault.state" },
+  { name = "version", basic = "integer", read_only = true, label = "vault.version" },
+  { name = "rotated", basic = "dateTime", read_only = true, label = "vault.rotated" },
+]
+part = [
+  # DOORS: the programs that may ask for a lease of this secret, each agreed by the owner (the consent names which door). One row per door, unique.
+  { name = "doors", max = 64, field = [
+    { name = "door", basic = "name", required = true, unique = true, label = "vault.door" },
+    { name = "agreed", basic = "dateTime", read_only = true, label = "vault.door-agreed" },
+  ] },
+]
+
+[[kinds]]
+kind = "keys"
+ai_access = "no"
+object = "Key"
+forms = ["rows@1.0.0"]
+names = "label"
+label = "vault.key"
+sets = [{ "set" = "records", version = 1 }, { "set" = "records.trash", version = 1 }]
+words = [
+  { word = "delete", expect = "required", ask = "vault.ask.key-delete" },
+]
+# A key that the vault itself holds for something else (a signing key, an encryption key of a module's store). A key that is GENERATED ONLY has no typed-in value at all.
+field = [
+  { name = "label", basic = "text", required = true, label = "vault.key.label" },
+  { name = "purpose", basic = "name", label = "vault.key.purpose" },
+  { name = "generated", basic = "flag", read_only = true, label = "vault.key.generated" },
+  { name = "state", basic = "choice", choices = ["active", "disabled", "rotating", "forgotten"], read_only = true, label = "vault.state" },
+  { name = "version", basic = "integer", read_only = true, label = "vault.version" },
+  { name = "rotated", basic = "dateTime", read_only = true, label = "vault.rotated" },
+]
+part = [
+  { name = "doors", max = 64, field = [
+    { name = "door", basic = "name", required = true, unique = true, label = "vault.door" },
+    { name = "agreed", basic = "dateTime", read_only = true, label = "vault.door-agreed" },
+  ] },
+]
+
+[[kinds]]
+kind = "tokens"
+ai_access = "no"
+object = "Token"
+forms = ["rows@1.0.0"]
+names = "label"
+label = "vault.token"
+sets = [{ "set" = "records", version = 1 }, { "set" = "records.trash", version = 1 }]
+words = [
+  { word = "delete", expect = "required", ask = "vault.ask.token-delete" },
+]
+# An access token: it has a service and an end (`expires`), and it is used by programs through a lease of one use.
+field = [
+  { name = "label", basic = "text", required = true, label = "vault.token.label" },
+  { name = "service", basic = "text", label = "vault.token.service" },
+  { name = "expires", basic = "dateTime", label = "vault.token.expires" },
+  { name = "purpose", basic = "name", label = "vault.token.purpose" },
+  { name = "state", basic = "choice", choices = ["active", "disabled", "rotating", "forgotten"], read_only = true, label = "vault.state" },
+  { name = "version", basic = "integer", read_only = true, label = "vault.version" },
+  { name = "rotated", basic = "dateTime", read_only = true, label = "vault.rotated" },
+]
+part = [
+  { name = "doors", max = 64, field = [
+    { name = "door", basic = "name", required = true, unique = true, label = "vault.door" },
+    { name = "agreed", basic = "dateTime", read_only = true, label = "vault.door-agreed" },
+  ] },
+]

@@ -1,0 +1,23 @@
+# Worte der Tresor-Kinds (Schnitt 2).
+vault.ask.key-delete = Diesen Schlüssel endgültig löschen?
+vault.ask.password-delete = Dieses Passwort endgültig löschen?
+vault.ask.token-delete = Dieses Token endgültig löschen?
+vault.door = Programm
+vault.door-agreed = Zugestimmt
+vault.key = Schlüssel
+vault.key.generated = Nur vom Tresor erzeugt
+vault.key.label = Name
+vault.key.purpose = Wofür
+vault.password = Passwort
+vault.password.account = Konto
+vault.password.address = Adresse
+vault.password.label = Name
+vault.password.purpose = Wofür
+vault.rotated = Zuletzt geändert
+vault.state = Zustand
+vault.token = Token
+vault.token.expires = Läuft ab
+vault.token.label = Name
+vault.token.purpose = Wofür
+vault.token.service = Dienst
+vault.version = Fassung
