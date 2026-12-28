@@ -2,6 +2,10 @@
 
 Version = tag.
 
+## Unreleased
+
+- Changed (AI-written, Claude Sonnet 5.5; local, not released; breaking): `fs-vault-envelope` moves onto the core line (cut 1a of the vault triage). Its own `Secret<T>`; the entry id is the core `ObjectId`; the db id is the vault's own `DbId`; the hand-written Cap'n Proto header is replaced by a fixed native layout with a version byte, pinned by a golden vector (no data was released, so no migration is owed); `Unsealer` names itself with `key()` (the registry of ways moves with the keyring crate). The other crates of the workspace are excluded until they move.
+
 ## 0.1.0
 
 WORKING VERSION, ONLY LIGHTLY TESTED, MAY CHANGE (pre-release). This release sits on the FROZEN kernel pins (the old kernel gets no security fixes); the vault moves to the new core in the next release.

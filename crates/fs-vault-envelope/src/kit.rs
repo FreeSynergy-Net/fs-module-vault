@@ -2,14 +2,16 @@
 //!
 //! Pattern: Template Method – one fixed list of checks and mutants, run against any envelope object.
 
-use fs_kernel_types::{ObjectId, Secret, SecretId};
+use fs_core_value::ObjectId;
+
+use crate::secret::Secret;
 
 use crate::{Binding, EntryVersion, Refusal, ValueEnvelope, VaultIdentity};
 
 const CANARY: &[u8] = b"CANARY-value-7f3a-never-in-the-file";
 
-fn entry(n: u8) -> SecretId {
-    SecretId::new(ObjectId([n; 16]))
+fn entry(n: u8) -> ObjectId {
+    ObjectId::from_bytes([n, 1, 1, 1, 1, 1, 0x70, 1, 0x80, 1, 1, 1, 1, 1, 1, 1]).expect("an id")
 }
 
 fn find(haystack: &[u8], needle: &[u8]) -> bool {

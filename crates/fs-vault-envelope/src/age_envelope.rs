@@ -5,7 +5,7 @@
 use std::io::{Read, Write};
 
 use age::{Decryptor, Encryptor};
-use fs_kernel_types::Secret;
+use crate::secret::Secret;
 use zeroize::Zeroizing;
 
 use crate::ValueEnvelope;

@@ -10,12 +10,10 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-# Shared types: SecretId, Secret<T> (zeroize on drop); same pin as fs-vault.
-fs-kernel-types = { version = "0.2.5", registry = "freesynergy" }
+# The id of an entry (an object id of the core).
+fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 # The standard: age-encryption.org/v1. No own cipher, KDF or file format. Exact pin; only the classic post-quantum (pq) recipient is used.
 age = { version = "=0.13.0", default-features = false }
-# The header is canonical Cap'n Proto of the private schema in `schema/` (generated code is committed in `src/`).
-capnp = "=0.27.3"
 zeroize = "1"
 # The OS random source for the db id (16 bytes; a time-based id would put the creation time in the binding).
 getrandom = "0.3"
@@ -23,5 +21,3 @@ getrandom = "0.3"
 hkdf = "0.13"
 hmac = "0.13"
 sha2 = "0.11"
-# ONE registry type and its key trait (a leaf crate: std only); `Unsealer` is `Keyed`.
-fs-kernel-registry = { version = "0.8.1", registry = "freesynergy" }

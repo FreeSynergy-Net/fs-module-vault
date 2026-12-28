@@ -1,13 +1,14 @@
 //! The age adapter runs the conformance kit, plus the age-specific rows.
 
-use fs_kernel_types::{ObjectId, Secret, SecretId};
+use fs_core_value::ObjectId;
+use fs_vault_envelope::Secret;
 use fs_vault_envelope::kit::run_envelope_conformance;
 use fs_vault_envelope::{
     AgeEnvelope, Binding, EntryVersion, Recipient, Refusal, ValueEnvelope, VaultIdentity,
 };
 
 fn bind(n: u8, v: u64) -> Binding {
-    Binding::new(SecretId::new(ObjectId([n; 16])), EntryVersion::new(v))
+    Binding::new(ObjectId::from_bytes([n, 1, 1, 1, 1, 1, 0x70, 1, 0x80, 1, 1, 1, 1, 1, 1, 1]).expect("an id"), EntryVersion::new(v))
 }
 
 #[test]

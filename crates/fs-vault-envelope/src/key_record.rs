@@ -9,7 +9,9 @@
 
 use std::fmt;
 
-use fs_kernel_types::{ObjectId, Secret, SecretId};
+use fs_core_value::ObjectId;
+
+use crate::secret::Secret;
 
 use crate::{Binding, EntryVersion, Refusal, Sealed, ValueEnvelope, VaultIdentity};
 
@@ -22,19 +24,24 @@ const WAY_MAX: usize = 64;
 /// The header binding of every record: the envelope needs one; the real db id and generation are inside the payload.
 fn reserved() -> Binding {
     Binding::new(
-        SecretId::new(ObjectId([
+        ObjectId::from_bytes([
             0x01, 0x90, 0xaa, 0xaa, 0x00, 0x00, 0x70, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x4b,
-        ])),
+        ])
+        .expect("a fixed version 7 id"),
         EntryVersion::new(0),
     )
 }
+
+/// The random id of a db: 16 bytes from the OS random source, no version or layout (it is not an object id).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DbId(pub [u8; 16]);
 
 /// Which db a record belongs to: its random id and how often its key was rotated (`vault.key.next` carries the next generation).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DbBinding {
     /// The random id the db carries (a hash of it is stored in the db).
-    pub id: ObjectId,
+    pub id: DbId,
     /// Grows by one with every rotation of the file key.
     pub generation: u64,
 }
@@ -48,7 +55,7 @@ impl DbBinding {
         let mut id = [0u8; 16];
         getrandom::fill(&mut id).map_err(|_| Refusal::Refused)?;
         Ok(Self {
-            id: ObjectId(id),
+            id: DbId(id),
             generation: 0,
         })
     }
@@ -187,7 +194,7 @@ fn parse(b: &[u8]) -> Result<KeyRecord, Refusal> {
     let way = std::str::from_utf8(way).map_err(|_| bad())?;
     KeyRecord::new(
         DbBinding {
-            id: ObjectId(*id),
+            id: DbId(*id),
             generation: u64::from_be_bytes(*generation),
         },
         way,

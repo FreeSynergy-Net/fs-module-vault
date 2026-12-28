@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use fs_kernel_types::Secret;
+use crate::secret::Secret;
 
 use crate::keys::{Recipient, VaultIdentity};
 use crate::{Binding, Refusal, Sealed, ValueEnvelope};

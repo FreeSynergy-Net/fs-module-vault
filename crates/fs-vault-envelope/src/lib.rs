@@ -2,8 +2,8 @@
 //!
 //! Pattern: Adapter – one envelope for a value; the standard is age v1 (`age-encryption.org/v1`), no second format.
 //!
-//! A value is not stored as it is. The vault puts it into a `SealedValue` (entry id, version, value; canonical
-//! Cap'n Proto of the private schema in `schema/sealed_value.capnp`) and seals that with age to the vault's own
+//! A value is not stored as it is. The vault puts it into a bound header (entry id, version, value; a tiny fixed native
+//! layout with a version byte, see `header.rs`, pinned by golden vectors) and seals that with age to the vault's own
 //! recipient. After opening, the header is compared with the [`Binding`] the caller expects: a value moved to
 //! another entry, or an old value under a newer row, is a [`Refusal::Mismatch`].
 //!
@@ -25,15 +25,7 @@ mod record_counter;
 mod refusal;
 mod row_mac;
 mod sealed;
-#[allow(
-    clippy::all,
-    clippy::pedantic,
-    clippy::nursery,
-    dead_code,
-    unused_qualifications,
-    missing_docs
-)]
-mod sealed_value_capnp;
+mod secret;
 mod unsealer;
 
 pub mod kit;
@@ -42,17 +34,16 @@ pub use age_envelope::AgeEnvelope;
 pub use ask::{Ask, ConfirmLine, NoPerson, Passphrase, Purpose};
 pub use binding::{Binding, EntryVersion};
 pub use entry_key::{EntryKey, WrappedKey};
-pub use fs_kernel_registry::Keyed;
-pub use key_record::{DbBinding, FILE_KEY_LEN, KeyRecord, RECORD_SCHEMA};
+pub use key_record::{DbBinding, DbId, FILE_KEY_LEN, KeyRecord, RECORD_SCHEMA};
 pub use key_text::{FILE_MAX, KeyFileText, LINE_MAX};
 pub use keys::{Recipient, VaultIdentity};
 pub use record_counter::RecordCounter;
 pub use refusal::Refusal;
 pub use row_mac::{Field, MAC_LEN, RowMacKey, RowRef};
 pub use sealed::Sealed;
+pub use secret::Secret;
 pub use unsealer::{Proof, SealedIdentity, UnsealRefusal, Unsealer};
 
-use fs_kernel_types::Secret;
 
 /// Pattern: Adapter – one envelope for a value (standard: age v1); a new envelope kind is a new object behind this trait.
 pub trait ValueEnvelope: Send + Sync {

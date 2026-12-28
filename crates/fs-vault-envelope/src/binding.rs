@@ -2,7 +2,7 @@
 //!
 //! Pattern: Value Object – two meaningful parts, never a bare id and number.
 
-use fs_kernel_types::SecretId;
+use fs_core_value::ObjectId;
 
 /// The write counter of an entry; grows by one on every write (rotate, confirm).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -35,7 +35,7 @@ impl EntryVersion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Binding {
     /// The entry the value belongs to.
-    pub id: SecretId,
+    pub id: ObjectId,
     /// The write of the entry the row holds.
     pub version: EntryVersion,
 }
@@ -43,7 +43,7 @@ pub struct Binding {
 impl Binding {
     /// A binding for entry `id` at `version`.
     #[must_use]
-    pub const fn new(id: SecretId, version: EntryVersion) -> Self {
+    pub const fn new(id: ObjectId, version: EntryVersion) -> Self {
         Self { id, version }
     }
 }

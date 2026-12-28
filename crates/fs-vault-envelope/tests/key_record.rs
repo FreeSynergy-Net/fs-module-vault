@@ -1,13 +1,13 @@
 //! W1 of the vault wave (a)+(b): the record of `vault.key` and its five-line text (musts M3 ii and iii, X2, X3).
 
-use fs_kernel_types::{ObjectId, Secret};
+use fs_vault_envelope::{DbId, Secret};
 use fs_vault_envelope::{
     AgeEnvelope, DbBinding, KeyFileText, KeyRecord, Refusal, SealedIdentity, VaultIdentity,
 };
 
 fn binding(id: u8, generation: u64) -> DbBinding {
     DbBinding {
-        id: ObjectId([id; 16]),
+        id: DbId([id; 16]),
         generation,
     }
 }

@@ -1,6 +1,7 @@
 //! Rows R1 and R6 of NOTE-vault-entry-keys (K-09): the entry key, its wrapping and the binding of both layers.
 
-use fs_kernel_types::{ObjectId, Secret, SecretId};
+use fs_core_value::ObjectId;
+use fs_vault_envelope::Secret;
 use fs_vault_envelope::{
     AgeEnvelope, Binding, EntryKey, EntryVersion, Refusal, ValueEnvelope, VaultIdentity, WrappedKey,
 };
@@ -9,7 +10,7 @@ const CANARY: &[u8] = b"CANARY-entry-key-value-91c2";
 
 fn bind(id: u8, version: u64) -> Binding {
     Binding::new(
-        SecretId::new(ObjectId([id; 16])),
+        ObjectId::from_bytes([id, 1, 1, 1, 1, 1, 0x70, 1, 0x80, 1, 1, 1, 1, 1, 1, 1]).expect("an id"),
         EntryVersion::new(version),
     )
 }

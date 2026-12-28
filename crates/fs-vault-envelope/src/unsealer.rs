@@ -4,7 +4,6 @@
 
 use std::fmt;
 
-use fs_kernel_registry::Keyed;
 
 use crate::{Ask, VaultIdentity};
 
@@ -74,7 +73,10 @@ impl fmt::Debug for SealedIdentity {
 
 /// Pattern: Strategy – one way to open the vault's own identity; a new way is a new object in the registry.
 /// Run `fs_vault_keyring::kit::run_unsealer_conformance` on every implementation.
-pub trait Unsealer: Keyed + Send + Sync {
+pub trait Unsealer: Send + Sync {
+    /// The word that names this way in the registry of ways.
+    fn key(&self) -> &str;
+
     /// What this way proves. A way that proves nothing never gets the capability "lock".
     fn proves(&self) -> Proof;
 
