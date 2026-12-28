@@ -13,14 +13,12 @@ use fs_vault_envelope::{UnsealRefusal, Unsealer};
 /// The registry of unsealers.
 #[derive(Default)]
 pub struct Unsealers {
-    ways: Vec<Box<dyn Unsealer>>,
+    ways: std::collections::BTreeMap<String, Box<dyn Unsealer>>,
 }
 
 impl std::fmt::Debug for Unsealers {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_list()
-            .entries(self.ways.iter().map(|way| way.key()))
-            .finish()
+        f.debug_list().entries(self.ways.keys()).finish()
     }
 }
 
@@ -58,25 +56,23 @@ impl Unsealers {
     /// # Errors
     /// [`Refused`].
     pub fn register(&mut self, way: Box<dyn Unsealer>) -> Result<&mut Self, Refused> {
-        if self.ways.iter().any(|known| known.key() == way.key()) {
+        let key = way.key().to_owned();
+        if self.ways.contains_key(&key) {
             return Err(Refused);
         }
-        self.ways.push(way);
+        self.ways.insert(key, way);
         Ok(self)
     }
 
     /// The way under `key`.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&dyn Unsealer> {
-        self.ways
-            .iter()
-            .map(AsRef::as_ref)
-            .find(|way| way.key() == key)
+        self.ways.get(key).map(AsRef::as_ref)
     }
 
     /// All ways in key order.
     pub fn iter(&self) -> impl Iterator<Item = &dyn Unsealer> {
-        self.ways.iter().map(AsRef::as_ref)
+        self.ways.values().map(AsRef::as_ref)
     }
 
     /// The way the profile names.

@@ -707,6 +707,7 @@ dependencies = [
  "hkdf",
  "hmac",
  "rustix",
+ "serde",
  "sha2",
  "tempfile",
  "zeroize",

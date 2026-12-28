@@ -7,7 +7,22 @@ use std::fmt;
 
 use zeroize::Zeroize;
 
-/// Material that is wiped on drop; `Debug` shows no content.
+/// Material that is wiped on drop; `Debug` shows no content. It is never `Clone`, never `Display` and never `Serialize`, on purpose:
+///
+/// ```compile_fail
+/// fn needs_clone<T: Clone>(_: &T) {}
+/// needs_clone(&fs_vault_envelope::Secret::new(vec![1_u8]));
+/// ```
+///
+/// ```compile_fail
+/// let secret = fs_vault_envelope::Secret::new(vec![1_u8]);
+/// let _ = format!("{secret}");
+/// ```
+///
+/// ```compile_fail
+/// fn needs_serialize<T: serde::Serialize>(_: &T) {}
+/// needs_serialize(&fs_vault_envelope::Secret::new(vec![1_u8]));
+/// ```
 pub struct Secret<T: Zeroize>(T);
 
 impl<T: Zeroize> Secret<T> {
@@ -21,12 +36,6 @@ impl<T: Zeroize> Secret<T> {
     #[must_use]
     pub const fn expose_secret(&self) -> &T {
         &self.0
-    }
-}
-
-impl<T: Zeroize + Clone> Clone for Secret<T> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
     }
 }
 
