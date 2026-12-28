@@ -47,26 +47,71 @@ fn the_three_secret_kinds_are_there_and_nothing_else() {
     assert_eq!(found, KINDS);
 }
 
+/// The exact field set of every kind: a new field (a `password`, a `pin`, a `note`) is a decision, never a slip.
+const FIELD_SETS: [(&str, &[&str]); 3] = [
+    (
+        "passwords",
+        &[
+            "label", "account", "address", "purpose", "state", "version", "rotated",
+        ],
+    ),
+    (
+        "keys",
+        &[
+            "label",
+            "purpose",
+            "generated",
+            "state",
+            "version",
+            "rotated",
+        ],
+    ),
+    (
+        "tokens",
+        &[
+            "label", "service", "expires", "purpose", "state", "version", "rotated",
+        ],
+    ),
+];
+
 #[test]
-fn no_kind_has_a_field_that_could_hold_the_secret_value() {
+fn every_kind_has_exactly_its_pinned_fields_and_none_can_hold_the_secret_value() {
+    let sheet = sheet();
+    for (kind, expected) in FIELD_SETS {
+        let found = kinds(&sheet)
+            .into_iter()
+            .find(|k| k["kind"].as_str() == Some(kind))
+            .expect("the kind");
+        let names: Vec<&str> = fields(found)
+            .iter()
+            .map(|f| f["name"].as_str().expect("name"))
+            .collect();
+        assert_eq!(names, expected, "kind {kind}");
+    }
+}
+
+#[test]
+fn every_part_has_exactly_the_doors_and_every_part_field_is_read_only() {
     let sheet = sheet();
     for kind in kinds(&sheet) {
-        for field in fields(kind) {
-            let name = field["name"].as_str().expect("name");
-            for bad in [
-                "value",
-                "secret",
-                "material",
-                "plain",
-                "cleartext",
-                "content",
-            ] {
-                assert!(
-                    !name.contains(bad),
-                    "kind {}: field `{name}` could hold the value",
-                    kind["kind"]
-                );
-            }
+        let parts = kind["part"].as_array().expect("parts");
+        assert_eq!(parts.len(), 1, "kind {}", kind["kind"]);
+        let part = parts[0].as_table().expect("a part");
+        assert_eq!(part["name"].as_str(), Some("doors"));
+        let names: Vec<&str> = part["field"]
+            .as_array()
+            .expect("part fields")
+            .iter()
+            .map(|f| f["name"].as_str().expect("name"))
+            .collect();
+        assert_eq!(names, ["door", "agreed"], "kind {}", kind["kind"]);
+        for field in part["field"].as_array().expect("part fields") {
+            assert_eq!(
+                field["read_only"].as_bool(),
+                Some(true),
+                "kind {}: a door is added only by the `door agree` word of the owner in person, never by a generic word",
+                kind["kind"]
+            );
         }
     }
 }

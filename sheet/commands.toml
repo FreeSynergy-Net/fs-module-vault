@@ -39,7 +39,7 @@ field = [
 part = [
   # DOORS: the programs that may ask for a lease of this secret, each agreed by the owner (the consent names which door). One row per door, unique.
   { name = "doors", max = 64, field = [
-    { name = "door", basic = "name", required = true, unique = true, label = "vault.door" },
+    { name = "door", basic = "name", required = true, unique = true, read_only = true, label = "vault.door" },
     { name = "agreed", basic = "dateTime", read_only = true, label = "vault.door-agreed" },
   ] },
 ]
@@ -66,7 +66,7 @@ field = [
 ]
 part = [
   { name = "doors", max = 64, field = [
-    { name = "door", basic = "name", required = true, unique = true, label = "vault.door" },
+    { name = "door", basic = "name", required = true, unique = true, read_only = true, label = "vault.door" },
     { name = "agreed", basic = "dateTime", read_only = true, label = "vault.door-agreed" },
   ] },
 ]
@@ -94,7 +94,7 @@ field = [
 ]
 part = [
   { name = "doors", max = 64, field = [
-    { name = "door", basic = "name", required = true, unique = true, label = "vault.door" },
+    { name = "door", basic = "name", required = true, unique = true, read_only = true, label = "vault.door" },
     { name = "agreed", basic = "dateTime", read_only = true, label = "vault.door-agreed" },
   ] },
 ]
