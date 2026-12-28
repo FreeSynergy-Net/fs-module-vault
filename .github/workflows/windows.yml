@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   windows:
-    uses: FreeSynergy-Net/fs-tool-release/.github/workflows/_windows-check.yml@8f6919679c6008e544252e5b1d318f6dd48fd7c7
+    uses: FreeSynergy-Net/fs-tool-release/.github/workflows/_windows-check.yml@b420920001399855b2515a2f1a58ecdd7637c600
     with:
       cache: ${{ github.event_name != 'workflow_dispatch' || inputs.cache }} # push: cache on; by hand: the input above
     #   (more, optional)
