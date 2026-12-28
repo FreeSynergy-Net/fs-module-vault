@@ -45,7 +45,6 @@ pub use sealed::Sealed;
 pub use secret::Secret;
 pub use unsealer::{Proof, SealedIdentity, UnsealRefusal, Unsealer};
 
-
 /// Pattern: Adapter – one envelope for a value (standard: age v1); a new envelope kind is a new object behind this trait.
 pub trait ValueEnvelope: Send + Sync {
     /// Seal `value` for `recipients`, bound to `bind` (entry id and version are inside the sealed bytes).

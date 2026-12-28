@@ -5,8 +5,8 @@
 use std::fmt;
 use std::str::FromStr;
 
-use age::secrecy::ExposeSecret;
 use crate::secret::Secret;
+use age::secrecy::ExposeSecret;
 
 /// Who a value is sealed to (the public half). Not secret.
 #[derive(Clone, Debug)]

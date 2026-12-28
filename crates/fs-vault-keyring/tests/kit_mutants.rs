@@ -2,7 +2,6 @@
 //!
 //! Pattern: Mutation check of a kit – a rule nobody can see fail is not a rule.
 
-use fs_kernel_registry::Keyed;
 use fs_vault_envelope::VaultIdentity;
 use fs_vault_keyring::kit::{ScriptedAsk, run_unsealer_conformance};
 use fs_vault_keyring::{
@@ -30,14 +29,12 @@ struct Mutant {
     flaw: Flaw,
 }
 
-impl Keyed for Mutant {
+impl Unsealer for Mutant {
     #[allow(clippy::unnecessary_literal_bound)] // the trait fixes the signature
     fn key(&self) -> &str {
         "mutant"
     }
-}
 
-impl Unsealer for Mutant {
     fn proves(&self) -> Proof {
         Proof::Knowledge
     }
@@ -75,7 +72,7 @@ impl Unsealer for Mutant {
                     .ok_or(UnsealRefusal::NoPerson)?;
                 let text =
                     String::from_utf8(s.as_bytes().to_vec()).map_err(|_| UnsealRefusal::Refused)?;
-                VaultIdentity::parse(&fs_kernel_types::Secret::new(text))
+                VaultIdentity::parse(&fs_vault_envelope::Secret::new(text))
                     .ok_or(UnsealRefusal::Refused)
             }
             Flaw::RefusalDetail => {

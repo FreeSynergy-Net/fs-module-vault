@@ -4,8 +4,8 @@
 
 use std::io::{Read, Write};
 
-use age::{Decryptor, Encryptor};
 use crate::secret::Secret;
+use age::{Decryptor, Encryptor};
 use zeroize::Zeroizing;
 
 use crate::ValueEnvelope;

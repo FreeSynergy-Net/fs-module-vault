@@ -30,7 +30,10 @@ impl ValueEnvelope for IgnoresBinding {
         for n in 0..=255u8 {
             for v in 0..=3u64 {
                 let b = Binding::new(
-                    fs_core_value::ObjectId::from_bytes([n, 1, 1, 1, 1, 1, 0x70, 1, 0x80, 1, 1, 1, 1, 1, 1, 1]).expect("an id"),
+                    fs_core_value::ObjectId::from_bytes([
+                        n, 1, 1, 1, 1, 1, 0x70, 1, 0x80, 1, 1, 1, 1, 1, 1, 1,
+                    ])
+                    .expect("an id"),
                     fs_vault_envelope::EntryVersion::new(v),
                 );
                 if let Ok(value) = AgeEnvelope.open(b, sealed, with) {

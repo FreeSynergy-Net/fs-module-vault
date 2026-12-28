@@ -10,17 +10,12 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-fs-vault = { path = "../fs-vault" }
-# Shared secret type (zeroize on drop); same pin as fs-vault.
-fs-kernel-types = { version = "0.2.5", registry = "freesynergy" }
 keyring-core = "=1.1.0"
 # The identity wrapped by the unsealers is the envelope's own key object.
 fs-vault-envelope = { path = "../fs-vault-envelope" }
 # The standard: age v1 (scrypt recipient and identity need no feature; default features stay off).
 age = { version = "=0.13.0", default-features = false }
 zeroize = "1"
-# ONE registry type and its key trait (a leaf crate: std only).
-fs-kernel-registry = { version = "0.8.1", registry = "freesynergy" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Pure Rust: no libdbus, no openssl (feature set chosen by us, the crate has no default).
@@ -30,8 +25,5 @@ zbus-secret-service-keyring-store = { version = "=1.0.1", default-features = fal
 windows-native-keyring-store = "=1.1.0"
 
 [dev-dependencies]
-fs-vault = { path = "../fs-vault", features = ["testing"] }
 tokio = { version = "1", features = ["full"] }
 tempfile = "3"
-# fs-objects as in fs-vault: the tests open a file with the outer encryption off and scan it.
-fs-objects = { version = "0.5.0", registry = "freesynergy", features = ["v5"] }

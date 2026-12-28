@@ -4,7 +4,6 @@
 
 use std::fmt;
 
-
 use crate::{Ask, VaultIdentity};
 
 /// What a way proves about the one who opens. Data of the object, read by the profile logic; no `match` elsewhere.

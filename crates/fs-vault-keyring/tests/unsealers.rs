@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use fs_vault::KeyAccount;
 use fs_vault_envelope::VaultIdentity;
+use fs_vault_keyring::KeyAccount;
 use fs_vault_keyring::kit::{ScriptedAsk, run_unsealer_conformance};
 use fs_vault_keyring::{
     NoPerson, OsKeyring, ProfileRefusal, RawProfile, SealedIdentity, UnsealProfile, UnsealRefusal,

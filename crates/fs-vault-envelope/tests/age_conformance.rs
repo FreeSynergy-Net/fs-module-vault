@@ -8,7 +8,11 @@ use fs_vault_envelope::{
 };
 
 fn bind(n: u8, v: u64) -> Binding {
-    Binding::new(ObjectId::from_bytes([n, 1, 1, 1, 1, 1, 0x70, 1, 0x80, 1, 1, 1, 1, 1, 1, 1]).expect("an id"), EntryVersion::new(v))
+    Binding::new(
+        ObjectId::from_bytes([n, 1, 1, 1, 1, 1, 0x70, 1, 0x80, 1, 1, 1, 1, 1, 1, 1])
+            .expect("an id"),
+        EntryVersion::new(v),
+    )
 }
 
 #[test]

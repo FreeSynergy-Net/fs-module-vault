@@ -8,8 +8,7 @@ use std::io::{Read, Write};
 use age::scrypt::{Identity, Recipient};
 use age::secrecy::SecretString;
 use age::{Decryptor, Encryptor};
-use fs_kernel_registry::Keyed;
-use fs_kernel_types::Secret;
+use fs_vault_envelope::Secret;
 use fs_vault_envelope::VaultIdentity;
 use zeroize::Zeroizing;
 
@@ -36,13 +35,11 @@ impl PassphraseUnsealer {
     }
 }
 
-impl Keyed for PassphraseUnsealer {
+impl Unsealer for PassphraseUnsealer {
     fn key(&self) -> &str {
         KEY
     }
-}
 
-impl Unsealer for PassphraseUnsealer {
     fn proves(&self) -> Proof {
         Proof::Knowledge
     }

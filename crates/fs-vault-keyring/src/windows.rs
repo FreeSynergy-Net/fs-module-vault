@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use fs_vault::root_key::SourceError;
+use crate::account::SourceError;
 use keyring_core::CredentialStore;
 
 /// Pattern: Adapter – the store crate behind keyring-core's `CredentialStore`.

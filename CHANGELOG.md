@@ -6,6 +6,8 @@ Version = tag.
 
 - Changed (AI-written, Claude Sonnet 5.5; local, not released; breaking): `fs-vault-envelope` moves onto the core line (cut 1a of the vault triage). Its own `Secret<T>`; the entry id is the core `ObjectId`; the db id is the vault's own `DbId`; the hand-written Cap'n Proto header is replaced by a fixed native layout with a version byte, pinned by a golden vector (no data was released, so no migration is owed); `Unsealer` names itself with `key()` (the registry of ways moves with the keyring crate). The other crates of the workspace are excluded until they move.
 
+- Changed (AI-written, Claude Sonnet 5.5; local, not released; breaking): `fs-vault-keyring` moves onto the core line (cut 1b): it no longer depends on `fs-vault`; `KeyAccount` and `SourceError` live in the keyring crate; the registry of ways is a plain list in the crate (no registry crate); `key_file` moved into `fs-vault-envelope`. The tests that open a whole vault file wait in `crates/fs-vault-keyring/tests/pending` until `fs-vault` moves.
+
 ## 0.1.0
 
 WORKING VERSION, ONLY LIGHTLY TESTED, MAY CHANGE (pre-release). This release sits on the FROZEN kernel pins (the old kernel gets no security fixes); the vault moves to the new core in the next release.

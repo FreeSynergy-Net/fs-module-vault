@@ -8,9 +8,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use fs_kernel_types::Secret;
-use fs_vault::KeyAccount;
-use fs_vault_keyring::OsKeyring;
+use fs_vault_envelope::Secret;
+use fs_vault_keyring::{KeyAccount, OsKeyring};
 use keyring_core::api::CredentialStoreApi;
 use keyring_core::mock::Store;
 use keyring_core::{CredentialStore, Entry, Result};

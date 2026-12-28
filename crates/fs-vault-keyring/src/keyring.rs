@@ -5,9 +5,9 @@
 
 use std::sync::Arc;
 
-use fs_kernel_types::Secret;
-use fs_vault::KeyAccount;
-use fs_vault::root_key::SourceError;
+use fs_vault_envelope::Secret;
+
+use crate::account::{KeyAccount, SourceError};
 use keyring_core::{CredentialStore, Entry, Error};
 
 /// Pattern: Adapter (keyring-core with the store of the system behind the keyring way (`OsKeyringUnsealer`); exactly ONE entry per person

@@ -10,7 +10,8 @@ const CANARY: &[u8] = b"CANARY-entry-key-value-91c2";
 
 fn bind(id: u8, version: u64) -> Binding {
     Binding::new(
-        ObjectId::from_bytes([id, 1, 1, 1, 1, 1, 0x70, 1, 0x80, 1, 1, 1, 1, 1, 1, 1]).expect("an id"),
+        ObjectId::from_bytes([id, 1, 1, 1, 1, 1, 0x70, 1, 0x80, 1, 1, 1, 1, 1, 1, 1])
+            .expect("an id"),
         EntryVersion::new(version),
     )
 }

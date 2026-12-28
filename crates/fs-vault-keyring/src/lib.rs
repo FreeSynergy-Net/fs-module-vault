@@ -12,6 +12,7 @@
 //! an [`UnsealProfile`], parsed once at the edge; code keeps only security floors. The passphrase arrives through an
 //! [`Ask`] handed in by the caller: this crate never reads stdin or the environment and never prompts.
 
+mod account;
 mod keyring;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -25,6 +26,7 @@ mod windows;
 
 pub mod kit;
 
+pub use account::{FILE_KEY_SERVICE, IDENTITY_SERVICE, KeyAccount, SourceError};
 pub use fs_vault_envelope::{
     Ask, NoPerson, Passphrase, Proof, Purpose, SealedIdentity, UnsealRefusal, Unsealer,
 };
@@ -32,5 +34,5 @@ pub use keyring::OsKeyring;
 pub use passphrase::{KEY as PASSPHRASE_KEY, PassphraseUnsealer};
 pub use profile::{Offer, RawProfile, UnsealProfile};
 pub use profile_values::{ProfileRefusal, SessionLife, UnsealerKey, WorkFactor};
-pub use registry::Unsealers;
+pub use registry::{Refused, Unsealers};
 pub use ring_unsealer::OsKeyringUnsealer;
