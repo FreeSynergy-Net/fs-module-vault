@@ -1,6 +1,6 @@
 //! W2 of the vault wave (a)+(b): `vault.key` on disk (atomic write, 0600, trust checks before any read, temp cleanup).
 
-use fs_vault::key_file::{KEY_FILE, KeyFileError, KeyFolder, NEXT_FILE};
+use fs_vault_envelope::key_file::{KEY_FILE, KeyFileError, KeyFolder, NEXT_FILE};
 use fs_vault_envelope::{KeyFileText, Sealed, SealedIdentity};
 
 /// The same counter line every time (a text compares equal to itself): made once under a throw-away identity.

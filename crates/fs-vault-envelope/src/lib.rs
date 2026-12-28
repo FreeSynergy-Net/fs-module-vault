@@ -18,6 +18,7 @@ mod ask;
 mod binding;
 mod entry_key;
 mod header;
+pub mod key_file;
 mod key_record;
 mod key_text;
 mod keys;

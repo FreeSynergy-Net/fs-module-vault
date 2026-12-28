@@ -13,7 +13,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-use fs_vault_envelope::{FILE_MAX, KeyFileText};
+use crate::{FILE_MAX, KeyFileText};
 
 /// The name of the record file.
 pub const KEY_FILE: &str = "vault.key";
