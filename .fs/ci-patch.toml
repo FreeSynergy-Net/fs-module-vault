@@ -27,8 +27,8 @@ fs-format-fsp = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev
 fs-core-format-path = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "fb18d7d9290b18b93c27ec45146b650672a4d6f9" }
 fs-core-format = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "fb18d7d9290b18b93c27ec45146b650672a4d6f9" }
 fs-core-format-synonyms = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "fb18d7d9290b18b93c27ec45146b650672a4d6f9" }
-# object host (unreviewed/c2-pin-members-10: the host as workspace member: run_step_done, module_create, part_rows on 0.4.0)
-fs-core-object-host = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "75385fd7f76466b9c47679fdaf35b1595a5ad24a" }
-fs-object = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "75385fd7f76466b9c47679fdaf35b1595a5ad24a" }
-fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "75385fd7f76466b9c47679fdaf35b1595a5ad24a" }
+# object crates 0.11.0 (unreviewed/c2-core-objects: the host, the object core and the store under their plural names; the repo URL changes with the rename of the repo)
+fs-core-objects-host = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "6b06da4d063bf34867f06165de54b62106ecdfd3" }
+fs-core-objects = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "6b06da4d063bf34867f06165de54b62106ecdfd3" }
+fs-core-objects-store = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "6b06da4d063bf34867f06165de54b62106ecdfd3" }
 fs-core-format-toml = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "ea6e5d3e0df529cb744115d83204e9fc3f1d36a5" }
