@@ -1,0 +1,24 @@
+# Signing purposes of the vault word `sign` (SK-3). One entry per purpose; the vault refuses a purpose that is not listed (`purpose-unknown`).
+# A new purpose is a new entry here, no code change. Purposes are lower-case words (letters, digits, inner `-`).
+# A detached signature carries its purpose as the hashed, non-critical notation `notation` = <purpose>.
+# `per_hour`: at most this many signatures for the purpose in any hour of the vault's clock (`rate-limited` above it).
+# `max_data_bytes`: the largest data the vault signs, for every purpose.
+
+notation = "purpose@freesynergy.net"
+max_data_bytes = 536870912
+
+[purpose.package]
+meaning = "A package or release artefact (deb, rpm, archive, SHA256SUMS.txt); the implicit purpose of embedded signatures."
+per_hour = 600
+
+[purpose.catalog]
+meaning = "A FreeSynergy catalog file (for example catalog.xml)."
+per_hour = 60
+
+[purpose.repo-metadata]
+meaning = "Package repository metadata (rpm repomd.xml, apt Release and InRelease)."
+per_hour = 120
+
+[purpose.release-index]
+meaning = "An index of releases (which versions exist, with their digests)."
+per_hour = 60

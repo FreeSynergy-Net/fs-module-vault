@@ -1,0 +1,53 @@
+[package]
+name = "fs-vault-sign"
+description = "FreeSynergy module vault: the word sign (a signing key sealed in the vault signs for a purpose of the vault's data, at the vault's time, within an hourly bound, with one audit record per signature; the key never leaves the vault)"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Generated throwaway signing keys for TEST vaults (`VaultSigner::generate_signing_key`). Never in a program build: the organization
+# release key is never generated here.
+testkeys = ["dep:pgp", "dep:rand"]
+
+[dependencies]
+# The sealed entries: the age envelope, the entry keys wrapped to the vault identity, the binding of a value to its entry and write.
+fs-vault-envelope = { path = "../fs-vault-envelope" }
+# The id of an entry (an object id of the core).
+fs-core-value = { version = "0.4.0", registry = "freesynergy" }
+# The operator base trait (the answer of the signing operator).
+fs-core-operators = { version = "0.1", registry = "freesynergy" }
+# The OpenPGP signing operator: the vault calls it with the opened key; no gpg binary, no own OpenPGP code.
+fs-operator-signature-sign = { version = "0.1", registry = "freesynergy" }
+# The signing purposes are data (`data/signing-purposes.toml`).
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+# The digest of the signed bytes in the audit record (the bytes themselves are never recorded).
+sha2 = "0.11"
+zeroize = "1"
+# Only for the generator of test keys (feature `testkeys`), the same versions the signing operator uses.
+pgp = { version = "0.21", default-features = false, optional = true }
+rand = { version = "0.8", optional = true }
+
+[dev-dependencies]
+fs-vault-sign = { path = ".", features = ["testkeys"] }
+# The throwaway keys of the rows (v6, RSA 2048, expired, revoked) are the signing operator's own test keys.
+fs-operator-signature-sign = { version = "0.1", registry = "freesynergy", features = ["testkeys"] }
+# The round trip: every signature of the vault must pass the verify operator of the same family with the same fingerprint.
+fs-operator-signature-openpgp = { version = "0.1", registry = "freesynergy" }
+
+[[test]]
+name = "sign_word"
+required-features = ["testkeys"]
+
+[[test]]
+name = "key_import"
+required-features = ["testkeys"]
+
+[[test]]
+name = "sealed_source"
+required-features = ["testkeys"]
