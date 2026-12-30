@@ -7,6 +7,7 @@ mod support;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use fs_format_rpm::{Limits, read};
 use fs_vault_sign::{AUDIT_FILE, PUBLIC_KEY_FILE, SignRefused, SigningPurposes, TestVault};
 use fs_vault_sign_rpm::{RpmSignAsk, SignRpmRefused, sign_rpm};
 use sha2::{Digest, Sha256};
@@ -90,12 +91,19 @@ fn a_changed_header_a_changed_payload_and_another_key_fail() {
     )
     .unwrap();
     assert!(!verifies(&header, &w.public), "a changed header text");
-    let payload = w.dir.join("payload.rpm");
+    // the header signature covers the header, whose digests cover the payload: a changed payload byte keeps the signature good but
+    // the reader of the format package (the file digests of the header against the payload) refuses the package
     let mut bytes = std::fs::read(&output).unwrap();
+    assert!(
+        read(&bytes, Limits::default(), &|| false).is_ok(),
+        "the signed package reads"
+    );
     let last = bytes.len() - 1;
     bytes[last] ^= 0x01;
-    std::fs::write(&payload, bytes).unwrap();
-    assert!(!verifies(&payload, &w.public), "a changed payload byte");
+    assert!(
+        read(&bytes, Limits::default(), &|| false).is_err(),
+        "a changed payload byte"
+    );
     let other = work("other-key");
     assert_ne!(other.vault.fingerprint, w.vault.fingerprint);
     assert!(!verifies(&output, &other.public), "another key");
