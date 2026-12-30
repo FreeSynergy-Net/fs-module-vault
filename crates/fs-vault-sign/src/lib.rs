@@ -23,21 +23,18 @@
 #![deny(missing_docs)]
 
 mod audit;
-mod clock;
 mod entry;
 #[cfg(feature = "testkeys")]
 mod generate;
 mod import;
 mod material;
 mod purposes;
-mod rate;
 mod refusal;
 mod sealed_source;
 mod signer;
 mod source;
 
 pub use audit::{AuditRefused, SignAudit, SignRecord};
-pub use clock::{Clock, SystemClock};
 pub use entry::{EntryRef, KeyLabel, StoredKey};
 pub use fs_operator_signature_sign::DetachedSignature;
 pub use material::KeyMaterial;

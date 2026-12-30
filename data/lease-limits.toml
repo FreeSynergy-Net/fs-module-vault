@@ -1,0 +1,14 @@
+# Limits of the git credential tickets of the vault (crate fs-vault-lease). One ticket per network git run; the ticket is NOT a GitHub secret,
+# it only lets the credential helper of that run ask the vault door for the token of ONE repository on ONE host, over https.
+# `uses`: at most this many credential answers per ticket. `seconds`: the ticket expires this long after it was issued, ended or not.
+# `per_peer_per_minute`: at most this many credential asks (answered or refused) per peer in any minute of the vault's clock.
+# `live_tickets`: at most this many tickets that are neither ended nor expired. `host`: the one host a ticket is good for.
+# `username`: the user name of the answer (GitHub's word for a token). `owners`: the organizations whose repositories get a ticket.
+
+host = "github.com"
+username = "x-access-token"
+uses = 4
+seconds = 120
+per_peer_per_minute = 30
+live_tickets = 64
+owners = ["FreeSynergy-Net"]

@@ -16,6 +16,7 @@
 mod age_envelope;
 mod ask;
 mod binding;
+mod clock;
 mod entry_key;
 mod header;
 pub mod key_file;
@@ -28,12 +29,14 @@ mod row_mac;
 mod sealed;
 mod secret;
 mod unsealer;
+mod window_bound;
 
 pub mod kit;
 
 pub use age_envelope::AgeEnvelope;
 pub use ask::{Ask, ConfirmLine, NoPerson, Passphrase, Purpose};
 pub use binding::{Binding, EntryVersion};
+pub use clock::{Clock, SystemClock};
 pub use entry_key::{EntryKey, WrappedKey};
 pub use key_record::{DbBinding, DbId, FILE_KEY_LEN, KeyRecord, RECORD_SCHEMA};
 pub use key_text::{FILE_MAX, KeyFileText, LINE_MAX};
@@ -44,6 +47,7 @@ pub use row_mac::{Field, MAC_LEN, RowMacKey, RowRef};
 pub use sealed::Sealed;
 pub use secret::Secret;
 pub use unsealer::{Proof, SealedIdentity, UnsealRefusal, Unsealer};
+pub use window_bound::WindowBound;
 
 /// Pattern: Adapter – one envelope for a value (standard: age v1); a new envelope kind is a new object behind this trait.
 pub trait ValueEnvelope: Send + Sync {

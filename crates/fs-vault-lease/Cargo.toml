@@ -1,0 +1,19 @@
+[package]
+name = "fs-vault-lease"
+description = "FreeSynergy module vault: git credential tickets (one ticket per network git run, bound to https, one host and one repository, a few uses, a short life; the token is read from a sealed entry and never leaves in a log)"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+# The vault's clock, the window bound and the wiping `Secret` of the token.
+fs-vault-envelope = { path = "../fs-vault-envelope" }
+# The limits are data (`data/lease-limits.toml`).
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+# The OS random source for the 128 bits of a ticket.
+getrandom = "0.3"

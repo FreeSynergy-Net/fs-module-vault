@@ -1,8 +1,9 @@
-//! Pattern: Port – the vault's own clock: the one place the time of a signature comes from.
+//! Pattern: Port – the vault's own clock: the one place the time of a signature, a ticket or a bound comes from.
 //!
 //! # Guarantees
-//! 1. The caller of `sign` never hands a time in; the signer reads this clock (the test vault hands a fixed one).
-//! 2. [`SystemClock`] answers 0 for a system time before 1970, so a key is then not yet valid and nothing signs (fail closed).
+//! 1. A caller of a vault word never hands a time in; the word reads this clock (a test vault hands a fixed one).
+//! 2. [`SystemClock`] answers 0 for a system time before 1970, so a key is then not yet valid and every ticket is already
+//!    expired (fail closed).
 
 use std::time::{SystemTime, UNIX_EPOCH};
 

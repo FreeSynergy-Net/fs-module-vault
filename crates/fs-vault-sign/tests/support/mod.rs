@@ -10,11 +10,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use fs_core_operators::{Operator, Outcome};
 use fs_core_value::ObjectId;
 use fs_operator_signature_openpgp::{Fingerprint, OpenPgpSignature, SignatureClaim};
-use fs_vault_envelope::{Passphrase, VaultIdentity};
+use fs_vault_envelope::{Clock, Passphrase, VaultIdentity};
 use fs_vault_sign::{
-    AuditRefused, Clock, DetachedSignature, EntryRef, KeyLabel, SealedKeySource, SealedRow,
-    ShelfRefused, ShelfRow, SignAudit, SignRecord, SigningKeyShelf, SigningPurposes, StoredKey,
-    VaultSigner,
+    AuditRefused, DetachedSignature, EntryRef, KeyLabel, SealedKeySource, SealedRow, ShelfRefused,
+    ShelfRow, SignAudit, SignRecord, SigningKeyShelf, SigningPurposes, StoredKey, VaultSigner,
 };
 
 /// The time of the rows: ten minutes after the start of the test process (rPGP stamps the self-signatures of a generated key with

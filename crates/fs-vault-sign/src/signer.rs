@@ -16,10 +16,8 @@ use fs_core_operators::{Operator, Outcome};
 use fs_operator_signature_sign::{DetachedSignature, OpenPgpSign, SignClaim};
 use sha2::{Digest, Sha256};
 
-use crate::rate::HourlyBound;
-use crate::{
-    Clock, EntryRef, SignAudit, SignRecord, SignRefused, SigningKeySource, SigningPurposes,
-};
+use crate::{EntryRef, SignAudit, SignRecord, SignRefused, SigningKeySource, SigningPurposes};
+use fs_vault_envelope::{Clock, WindowBound};
 
 /// The signer of the vault over a source of sealed signing keys `S`.
 pub struct VaultSigner<S> {
@@ -27,7 +25,7 @@ pub struct VaultSigner<S> {
     pub(crate) clock: Arc<dyn Clock>,
     audit: Arc<dyn SignAudit>,
     pub(crate) purposes: SigningPurposes,
-    bound: HourlyBound,
+    bound: WindowBound,
 }
 
 fn sha256_hex(data: &[u8]) -> String {
@@ -53,7 +51,7 @@ impl<S: SigningKeySource> VaultSigner<S> {
             clock,
             audit,
             purposes,
-            bound: HourlyBound::default(),
+            bound: WindowBound::new(3600),
         }
     }
 
