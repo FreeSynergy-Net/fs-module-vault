@@ -56,9 +56,9 @@ pub fn small_rpm(path: &Path) {
         description: "The package the signing rows sign.".into(),
         url: None,
         files: vec![
-            SpecFile::dir("/usr/share/freesynergy/programs/fs-sign-probe", 0o755).unwrap(),
+            SpecFile::dir("/usr/share/freesynergy/programs/sign-probe", 0o755).unwrap(),
             SpecFile::file(
-                "/usr/share/freesynergy/programs/fs-sign-probe/hello.txt",
+                "/usr/share/freesynergy/programs/sign-probe/hello.txt",
                 b"hello from the signing rows\n".to_vec(),
                 0o644,
                 false,
