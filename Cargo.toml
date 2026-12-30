@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fs-vault-envelope", "crates/fs-vault-keyring", "crates/fs-vault-sign", "crates/fs-vault-lease"]
+members = ["crates/fs-vault-envelope", "crates/fs-vault-keyring", "crates/fs-vault-sign", "crates/fs-vault-lease", "crates/fs-vault-sign-rpm"]
 # The old kernel-line crates leave the build until they move onto the core line one by one (cut 1b and later).
 exclude = ["crates/fs-vault", "crates/fs-module-vault-read", "crates/fs-vault-pinentry", "crates/fs-vault-service", "crates/fs-vault-store-key"]
 
