@@ -25,6 +25,10 @@ Where a secret value is, in order, with the function that holds it. A value is a
 10. The caller's connection receives the bytes; in the vault the `Value` is dropped (zeroized) when the answer is built. The Cap'n Proto scratch, the passphrase and the age identity are wiped on drop (the age identity by the age crate; `ValueSeal::wipe` is deliberately not built: the locked-out core forgets its seal until the process ends).
 11. **Show once** (`core_manage.rs::show_once`, served in `served.rs` `show_once`): refused before any prompt unless the door is the management field or its name is on the entry (it made it, or the person agreed it: `policy.rs` `ShowScope`); a paced call; a fresh proof of the person that names what is shown; the entry is marked shown FIRST, then the value is read and handed to the caller once. This is the second place a value leaves the vault. The typed secret never goes through a generic write word.
 
+## A signing key (crate `fs-vault-sign`, a library; no service word yet)
+12. **In**: `VaultSigner::import_signing_key` takes the armored key and the passphrase over (`Secret`, `Passphrase`), builds `KeyMaterial` in ONE reserved, zeroizing buffer, makes a test signature through the operator (`import.rs` `key_check`) and seals it through `SealedKeySource::seal_key` (a new `EntryKey`, the value sealed to it, the entry key wrapped to the identity).
+13. **Use**: `VaultSigner::sign` checks the purpose, the size and the hour first; `SealedKeySource::open_key` unwraps the entry key, opens the value, checks the layout and makes the operator's `SigningKey` (two copies of the texts into its zeroizing wrappers); the `SignClaim` that holds it is dropped right after `OpenPgpSign::decide`. Only the signature, the fingerprint and the audit record (no key, no data) leave.
+
 ## Where the value is NOT
 Not in a log line, an error text, a page of the change log (the vault has none), a feed, a revision, the audit table (no value, no label), the metadata reads (`meta`, `list`), or the settings. Tests: `canary_trace.rs`, `no_value_out.rs`, `errors.rs`, `audit_first.rs`.
 
