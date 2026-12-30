@@ -1,0 +1,49 @@
+[package]
+name = "fs-vault-sign-rpm"
+description = "FreeSynergy module vault: an rpm package signed through the vault word sign (the header signature the rpm tool checks, inserted by the format package fs-format-rpm; the key never leaves the vault)"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# The tool `fs-vault-sign-rpm` over a TEST vault folder (a generated key). Never in a program build.
+testkeys = ["fs-vault-sign/testkeys", "dep:fs-vault-envelope"]
+
+[dependencies]
+# The vault word `sign`: the only place a signing key is opened.
+fs-vault-sign = { path = "../fs-vault-sign" }
+# The passphrase of the tool (feature `testkeys`).
+fs-vault-envelope = { path = "../fs-vault-envelope", optional = true }
+# The header-signature writer of the format package (bytes in and out, no key, no file): the vault word is its `HeaderSigner`.
+fs-format-rpm = { version = "0.0.1", registry = "freesynergy", default-features = false, features = ["sign"] }
+# The armored answer of the vault word becomes the binary signature packet the rpm header holds (no crypto, the parser only).
+pgp = { version = "0.21", default-features = false }
+
+[dev-dependencies]
+fs-vault-sign-rpm = { path = ".", features = ["testkeys"] }
+fs-vault-sign = { path = "../fs-vault-sign", features = ["testkeys"] }
+# The rows build a small noarch package with the writer of the format package (gzip, pure Rust).
+fs-format-rpm = { version = "0.0.1", registry = "freesynergy", features = ["sign", "write"] }
+fs-lib-package-spec = { version = "0.1.0", registry = "freesynergy" }
+sha2 = "0.11"
+# Every signed package must pass the verify operator of the same family (the rpm crate's `Verifying` trait over it).
+fs-operator-signature-openpgp = { version = "0.1", registry = "freesynergy" }
+fs-core-operators = { version = "0.1", registry = "freesynergy" }
+
+# The rpm signing tool of TEST vaults (Linux and Windows): only with the feature `testkeys`.
+[[bin]]
+name = "fs-vault-sign-rpm"
+path = "src/bin/fs-vault-sign-rpm.rs"
+required-features = ["testkeys"]
+
+[[test]]
+name = "sign_rpm"
+required-features = ["testkeys"]
+
+[[test]]
+name = "sign_rpm_tool"
+required-features = ["testkeys"]
