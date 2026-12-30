@@ -121,9 +121,13 @@ impl Lease {
             return Err(CredentialRefused);
         }
         let mut tickets = self.held();
+        // Every held ticket is compared, in constant time per ticket, so the time says nothing about a near match.
         let (ticket, held) = tickets
             .iter_mut()
-            .find(|(ticket, _)| ticket.as_text() == ask.ticket)
+            .fold(None, |found, entry| {
+                let same = same_text(entry.0.as_text(), &ask.ticket);
+                found.or(same.then_some(entry))
+            })
             .ok_or(CredentialRefused)?;
         let fits = held.spent < self.limits.uses
             && ask.protocol == PROTOCOL
@@ -161,4 +165,14 @@ impl fmt::Debug for Lease {
             .field("host", &self.limits.host)
             .finish_non_exhaustive()
     }
+}
+
+/// Whether two texts are equal, looking at every byte of the longer one whatever the first difference is.
+fn same_text(held: &str, asked: &str) -> bool {
+    let (a, b) = (held.as_bytes(), asked.as_bytes());
+    let mut diff = u8::from(a.len() != b.len());
+    for at in 0..a.len().max(b.len()) {
+        diff |= a.get(at).copied().unwrap_or(0) ^ b.get(at).copied().unwrap_or(1);
+    }
+    diff == 0
 }

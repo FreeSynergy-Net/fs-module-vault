@@ -7,14 +7,12 @@ mod support;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use fs_vault_sign::{AUDIT_FILE, PUBLIC_KEY_FILE, SignRefused, TestVault};
+use fs_vault_sign::{AUDIT_FILE, PUBLIC_KEY_FILE, SignRefused, SigningPurposes, TestVault};
 use fs_vault_sign_deb::{
     IN_RELEASE_FILE, RELEASE_GPG_FILE, SignDebRefused, sign_release, sign_release_file,
 };
 use sha2::{Digest, Sha256};
 use support::{RELEASE, detached_verifies, folder, in_release_verifies, names, parsed, replaced};
-
-const PURPOSE: &str = "repo-metadata";
 
 struct Work {
     dir: PathBuf,
@@ -39,7 +37,7 @@ fn hex(data: &[u8]) -> String {
 }
 
 fn sign(w: &Work, release: &[u8]) -> Result<fs_vault_sign_deb::SignedRelease, SignDebRefused> {
-    sign_release(release, &w.vault.signer, &w.vault.entry, PURPOSE)
+    sign_release(release, &w.vault.signer, &w.vault.entry)
 }
 
 #[test]
@@ -166,16 +164,21 @@ fn a_refusal_of_the_vault_writes_no_output() {
     let (release, out) = (w.dir.join("Release"), w.dir.join("dist"));
     std::fs::write(&release, RELEASE).unwrap();
     std::fs::create_dir(&out).unwrap();
-    let refused = sign_release_file(
-        &release,
-        &out,
-        &w.vault.signer,
-        &w.vault.entry,
-        "no-such-purpose",
-    );
+    // A vault whose data lists `repo-metadata` WITHOUT `text = true` refuses the text word before any key is opened.
+    let plain = SigningPurposes::from_toml(
+        "notation = \"purpose@freesynergy.net\"\nmax_data_bytes = 1000000\n\
+         [purpose.repo-metadata]\nmeaning = \"m\"\nper_hour = 10\n",
+    )
+    .unwrap();
+    let vault = TestVault::open_with(&w.dir.join("plain"), None, plain).unwrap();
+    let refused = sign_release_file(&release, &out, &vault.signer, &vault.entry);
     assert_eq!(
         refused,
-        Err(SignDebRefused::Vault(SignRefused::PurposeUnknown))
+        Err(SignDebRefused::Vault(SignRefused::PurposeNotText))
+    );
+    assert!(
+        !w.dir.join("plain").join(AUDIT_FILE).exists(),
+        "no signature was made"
     );
     assert!(names(&out).is_empty(), "no output, no temporary file");
 }
@@ -186,8 +189,7 @@ fn the_files_are_written_once_and_never_overwritten() {
     let (release, out) = (w.dir.join("Release"), w.dir.join("dist"));
     std::fs::write(&release, RELEASE).unwrap();
     std::fs::create_dir(&out).unwrap();
-    let signed =
-        sign_release_file(&release, &out, &w.vault.signer, &w.vault.entry, PURPOSE).unwrap();
+    let signed = sign_release_file(&release, &out, &w.vault.signer, &w.vault.entry).unwrap();
     assert_eq!(names(&out), [IN_RELEASE_FILE, RELEASE_GPG_FILE]);
     assert_eq!(
         std::fs::read(out.join(IN_RELEASE_FILE)).unwrap(),
@@ -197,7 +199,7 @@ fn the_files_are_written_once_and_never_overwritten() {
         std::fs::read(out.join(RELEASE_GPG_FILE)).unwrap(),
         signed.release_gpg
     );
-    let again = sign_release_file(&release, &out, &w.vault.signer, &w.vault.entry, PURPOSE);
+    let again = sign_release_file(&release, &out, &w.vault.signer, &w.vault.entry);
     assert_eq!(again, Err(SignDebRefused::OutputExists));
     assert_eq!(
         std::fs::read(out.join(IN_RELEASE_FILE)).unwrap(),
@@ -207,7 +209,7 @@ fn the_files_are_written_once_and_never_overwritten() {
     let half = w.dir.join("half");
     std::fs::create_dir(&half).unwrap();
     std::fs::write(half.join(RELEASE_GPG_FILE), b"kept").unwrap();
-    let one = sign_release_file(&release, &half, &w.vault.signer, &w.vault.entry, PURPOSE);
+    let one = sign_release_file(&release, &half, &w.vault.signer, &w.vault.entry);
     assert_eq!(
         one,
         Err(SignDebRefused::OutputExists),
@@ -220,7 +222,6 @@ fn the_files_are_written_once_and_never_overwritten() {
         &w.dir.join("x"),
         &w.vault.signer,
         &w.vault.entry,
-        PURPOSE,
     );
     assert_eq!(missing, Err(SignDebRefused::Unreadable));
     let no_folder = sign_release_file(
@@ -228,7 +229,6 @@ fn the_files_are_written_once_and_never_overwritten() {
         &w.dir.join("no-folder"),
         &w.vault.signer,
         &w.vault.entry,
-        PURPOSE,
     );
     assert_eq!(no_folder, Err(SignDebRefused::Write));
     assert!(!w.dir.join("no-folder").exists());

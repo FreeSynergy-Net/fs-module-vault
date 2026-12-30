@@ -13,6 +13,8 @@ use crate::SourceRefused;
 pub enum SignRefused {
     /// The purpose is not in the vault's purposes data.
     PurposeUnknown,
+    /// The purpose is listed but its data does not allow a text signature (`sign_text`).
+    PurposeNotText,
     /// The purpose has used its signatures of the last hour.
     RateLimited,
     /// The data is larger than the vault signs.
@@ -33,6 +35,7 @@ impl SignRefused {
     pub fn code(&self) -> &str {
         match self {
             Self::PurposeUnknown => "purpose-unknown",
+            Self::PurposeNotText => "purpose-not-text",
             Self::RateLimited => "rate-limited",
             Self::DataTooLarge => "data-too-large",
             Self::Source(refused) => refused.code(),

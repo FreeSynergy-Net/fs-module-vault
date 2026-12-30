@@ -2,6 +2,8 @@
 # A new purpose is a new entry here, no code change. Purposes are lower-case words (letters, digits, inner `-`).
 # A detached signature carries its purpose as the hashed, non-critical notation `notation` = <purpose>.
 # `per_hour`: at most this many signatures for the purpose in any hour of the vault's clock (`rate-limited` above it).
+# `text`: the purpose may also take a canonical-text signature (the word `sign_text`; only for a cleartext framework such as apt's InRelease);
+#   absent = false, and the vault refuses the text word for the purpose (`purpose-not-text`) before any key is opened.
 # `max_data_bytes`: the largest data the vault signs, for every purpose.
 
 notation = "purpose@freesynergy.net"
@@ -18,6 +20,7 @@ per_hour = 60
 [purpose.repo-metadata]
 meaning = "Package repository metadata (rpm repomd.xml, apt Release and InRelease)."
 per_hour = 120
+text = true
 
 [purpose.release-index]
 meaning = "An index of releases (which versions exist, with their digests)."

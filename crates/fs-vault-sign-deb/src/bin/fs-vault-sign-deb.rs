@@ -74,7 +74,6 @@ fn main() -> ExitCode {
         &asked.out,
         &vault.signer,
         &vault.entry,
-        "repo-metadata",
     ) {
         Ok(signed) => {
             println!(

@@ -118,6 +118,19 @@ impl TestVault {
         dir: &Path,
         passphrase: Option<Passphrase>,
     ) -> Result<Self, TestVaultProblem> {
+        let purposes = SigningPurposes::shipped().map_err(|_| TestVaultProblem::Damaged)?;
+        Self::open_with(dir, passphrase, purposes)
+    }
+
+    /// [`Self::open_or_create`] with the purposes data `purposes` instead of the shipped one (rows of a refusal).
+    ///
+    /// # Errors
+    /// The same as [`Self::open_or_create`].
+    pub fn open_with(
+        dir: &Path,
+        passphrase: Option<Passphrase>,
+        purposes: SigningPurposes,
+    ) -> Result<Self, TestVaultProblem> {
         std::fs::create_dir_all(dir).map_err(|_| TestVaultProblem::Files)?;
         let root = identity(dir)?;
         let shelf = DirShelf::new(dir);
@@ -125,7 +138,6 @@ impl TestVault {
         if stored.is_none() && dir.join(crate::dir_shelf::ENTRY_FILE).exists() {
             return Err(TestVaultProblem::Damaged);
         }
-        let purposes = SigningPurposes::shipped().map_err(|_| TestVaultProblem::Damaged)?;
         let audit = Arc::new(AuditLines(Mutex::new(dir.join(AUDIT_FILE))));
         let source = SealedKeySource::open(shelf, root);
         let signer = VaultSigner::new(source, Arc::new(SystemClock), audit, purposes);

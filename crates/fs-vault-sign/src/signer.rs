@@ -87,13 +87,21 @@ impl<S: SigningKeySource> VaultSigner<S> {
     /// signature framework needs it (apt's `InRelease`).
     ///
     /// # Errors
-    /// The refusals of [`Self::sign`].
+    /// The refusals of [`Self::sign`], and `purpose-not-text` for a purpose whose data does not allow a text signature (before
+    /// any key is opened).
     pub fn sign_text(
         &self,
         entry: &EntryRef,
         purpose: &str,
         text: Vec<u8>,
     ) -> Result<DetachedSignature, SignRefused> {
+        if !self.purposes.rule(purpose).is_some_and(|rule| rule.text) {
+            return Err(if self.purposes.rule(purpose).is_some() {
+                SignRefused::PurposeNotText
+            } else {
+                SignRefused::PurposeUnknown
+            });
+        }
         self.signed_by(&OpenPgpSignText, entry, purpose, text)
     }
 

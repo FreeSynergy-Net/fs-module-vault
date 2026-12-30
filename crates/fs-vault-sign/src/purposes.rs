@@ -5,7 +5,8 @@
 //! 1. A new purpose is a new entry in the data, never code; a missing purpose is never filled with a default.
 //! 2. The data is checked once at load: at least one purpose and at most the operator's bound, every `per_hour` at least 1, a
 //!    `max_data_bytes` of at least 1; unknown keys are refused (a typo never turns a bound off).
-//! 3. Purpose words and the notation name are checked again by the operator at every signature (`purpose-unknown`, `bad-notation`).
+//! 3. A purpose takes a text signature only when its data says `text = true`; the default is false (never filled in by code).
+//! 4. Purpose words and the notation name are checked again by the operator at every signature (`purpose-unknown`, `bad-notation`).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -22,6 +23,8 @@ const SHIPPED: &str = include_str!("../../../data/signing-purposes.toml");
 pub struct PurposeRule {
     /// At most this many signatures for the purpose in any hour of the vault's clock.
     pub per_hour: u32,
+    /// Whether the purpose may take a canonical-text signature (the word `sign_text`).
+    pub text: bool,
 }
 
 #[derive(Deserialize)]
@@ -30,6 +33,8 @@ struct Entry {
     #[allow(dead_code)] // the text for people who read the data; the vault does not use it
     meaning: String,
     per_hour: u32,
+    #[serde(default)]
+    text: bool,
 }
 
 #[derive(Deserialize)]
@@ -92,6 +97,7 @@ impl SigningPurposes {
                     name,
                     PurposeRule {
                         per_hour: entry.per_hour,
+                        text: entry.text,
                     },
                 )
             })

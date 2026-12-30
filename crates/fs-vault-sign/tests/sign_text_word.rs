@@ -62,6 +62,13 @@ fn the_text_word_refuses_as_the_sign_word_does() {
             .sign_text(&stored.entry, "firmware", TEXT.to_vec()),
         Err(SignRefused::PurposeUnknown)
     );
+    // `package` is listed but its data has no `text = true`: refused before the key opens, nothing is audited.
+    assert_eq!(
+        vault
+            .signer
+            .sign_text(&stored.entry, "package", TEXT.to_vec()),
+        Err(SignRefused::PurposeNotText)
+    );
     vault.audit.refuse();
     assert_eq!(
         vault

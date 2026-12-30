@@ -10,8 +10,8 @@
 //!    for one call each; this crate sees the armored signatures only.
 //! 2. The Release is checked before the vault is asked (one paragraph of deb822 fields with `Suite:` or `Codename:` and `SHA256:`,
 //!    LF lines only); anything else is refused and nothing is signed.
-//! 3. The purpose is the caller's and must be one of the vault's purposes data (`repo-metadata` for repository metadata); a
-//!    refusal of the vault writes NO output. One Release takes two signatures (two places of the purpose's hourly bound).
+//! 3. The purpose is fixed to `repo-metadata` ([`PURPOSE`]), never the caller's; the vault's purposes data must list it with
+//!    `text = true` (else `purpose-unknown` / `purpose-not-text`, before any key is opened); a refusal of the vault writes NO output. One Release takes two signatures (two places of the purpose's hourly bound).
 //! 4. The time of both signatures is the vault's clock. The answer names the SHA-256 of the Release (the vault's audit record of
 //!    `Release.gpg`) and of the signed text of `InRelease` (its audit record).
 //! 5. The outputs are never overwritten and are written through temporary files in the output folder.
@@ -31,4 +31,4 @@ mod sign;
 
 pub use output::{IN_RELEASE_FILE, RELEASE_GPG_FILE};
 pub use refusal::SignDebRefused;
-pub use sign::{SignedRelease, sign_release, sign_release_file};
+pub use sign::{PURPOSE, SignedRelease, sign_release, sign_release_file};

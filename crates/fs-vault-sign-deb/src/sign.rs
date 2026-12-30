@@ -53,26 +53,28 @@ fn checked(
     Ok((signature.fingerprint().to_owned(), checked))
 }
 
-/// Signs the Release bytes `release` with the key of `entry` for `purpose` (`repo-metadata`).
+/// The one purpose of repository metadata: fixed here, never the caller's (the vault's data must allow it, text included).
+pub const PURPOSE: &str = "repo-metadata";
+
+/// Signs the Release bytes `release` with the key of `entry` for the purpose [`PURPOSE`] (`repo-metadata`).
 ///
 /// # Errors
 /// [`SignDebRefused`]: `not-a-release-file`, `release-not-lf` (before the vault is asked); the vault's code (for example
-/// `purpose-unknown`, `vault-locked`, `rate-limited`); `signature-unusable`.
+/// `purpose-unknown`, `purpose-not-text`, `vault-locked`, `rate-limited`); `signature-unusable`.
 pub fn sign_release<S: SigningKeySource>(
     release: &[u8],
     signer: &VaultSigner<S>,
     entry: &EntryRef,
-    purpose: &str,
 ) -> Result<SignedRelease, SignDebRefused> {
     let text = ReleaseText::parse(release)?.as_str();
     let canonical = clearsign::signed_text(text);
     let text_sha256 = sha256_hex(&canonical);
     let (fingerprint, inline) = checked(
-        signer.sign_text(entry, purpose, canonical),
+        signer.sign_text(entry, PURPOSE, canonical),
         SignatureType::Text,
     )?;
     let (detached_by, detached) = checked(
-        signer.sign(entry, purpose, release.to_vec()),
+        signer.sign(entry, PURPOSE, release.to_vec()),
         SignatureType::Binary,
     )?;
     if detached_by != fingerprint {
@@ -97,11 +99,10 @@ pub fn sign_release_file<S: SigningKeySource>(
     out: &Path,
     signer: &VaultSigner<S>,
     entry: &EntryRef,
-    purpose: &str,
 ) -> Result<SignedRelease, SignDebRefused> {
     output::free(out)?;
     let bytes = std::fs::read(release).map_err(|_| SignDebRefused::Unreadable)?;
-    let made = sign_release(&bytes, signer, entry, purpose)?;
+    let made = sign_release(&bytes, signer, entry)?;
     output::write_both(out, &made)?;
     Ok(made)
 }
