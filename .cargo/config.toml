@@ -13,4 +13,4 @@ lto = "thin"
 
 # The registry of our crates (fs-release docs/crate-index.md): the one index string, the same everywhere. Needed because fs-types crates name `registry = "freesynergy"` on their path dependencies.
 [registries.freesynergy]
-index = "https://github.com/FreeSynergy-Net/fs-crates"
+index = "sparse+https://raw.githubusercontent.com/FreeSynergy-Net/Repository/main/crates/"
