@@ -94,7 +94,7 @@ fn credential(vault: &Vault, ask: &CredentialAsk) -> Result<HelperAnswer, Creden
 #[test]
 fn a_ticket_answers_the_token_of_its_repository_and_spends_a_use() {
     let vault = vault();
-    let ticket = vault.lease.issue(OWNER, REPO).unwrap();
+    let ticket = vault.lease.issue(OWNER, REPO, &peer()).unwrap();
     let answer = credential(&vault, &good(&ticket)).expect("an answer");
     assert_eq!(answer.username, "x-access-token");
     assert_eq!(answer.password.expose_secret(), TOKEN);
@@ -109,7 +109,7 @@ fn a_ticket_answers_the_token_of_its_repository_and_spends_a_use() {
 #[test]
 fn every_refusal_is_one_and_the_same_answer() {
     let vault = vault();
-    let ticket = vault.lease.issue(OWNER, REPO).unwrap();
+    let ticket = vault.lease.issue(OWNER, REPO, &peer()).unwrap();
     let text = ticket.as_text();
     let mut refusals = vec![
         credential(&vault, &ask(text, "https", "gitlab.com", PATH)),
@@ -134,16 +134,16 @@ fn every_refusal_is_one_and_the_same_answer() {
     }
     refusals.push(credential(&vault, &good(&ticket)));
     // Ended, and a second use after the end.
-    let ended = vault.lease.issue(OWNER, REPO).unwrap();
+    let ended = vault.lease.issue(OWNER, REPO, &peer()).unwrap();
     assert!(credential(&vault, &good(&ended)).is_ok());
-    vault.lease.end(ended.as_text());
+    vault.lease.end(ended.as_text(), &peer());
     refusals.push(credential(&vault, &good(&ended)));
     // Expired (the vault's clock), never ended.
-    let expiring = vault.lease.issue(OWNER, REPO).unwrap();
+    let expiring = vault.lease.issue(OWNER, REPO, &peer()).unwrap();
     vault.clock.0.fetch_add(120, Ordering::SeqCst);
     refusals.push(credential(&vault, &good(&expiring)));
     // A failed audit record.
-    let audited = vault.lease.issue(OWNER, REPO).unwrap();
+    let audited = vault.lease.issue(OWNER, REPO, &peer()).unwrap();
     vault.audit.refuse.store(true, Ordering::SeqCst);
     refusals.push(credential(&vault, &good(&audited)));
     assert_eq!(refusals.len(), 10);
@@ -155,7 +155,7 @@ fn every_refusal_is_one_and_the_same_answer() {
 #[test]
 fn a_refused_ask_spends_no_use_and_a_ticket_lives_until_one_second_before_its_end() {
     let vault = vault();
-    let ticket = vault.lease.issue(OWNER, REPO).unwrap();
+    let ticket = vault.lease.issue(OWNER, REPO, &peer()).unwrap();
     for _ in 0..3 {
         assert!(credential(&vault, &ask(ticket.as_text(), "https", "gitlab.com", PATH)).is_err());
     }
@@ -168,7 +168,7 @@ fn a_refused_ask_spends_no_use_and_a_ticket_lives_until_one_second_before_its_en
 #[test]
 fn the_peers_bound_counts_every_ask() {
     let vault = vault();
-    let ticket = vault.lease.issue(OWNER, REPO).unwrap();
+    let ticket = vault.lease.issue(OWNER, REPO, &peer()).unwrap();
     for _ in 0..30 {
         assert!(credential(&vault, &ask("", "https", "github.com", PATH)).is_err());
     }
@@ -177,11 +177,10 @@ fn the_peers_bound_counts_every_ask() {
         Err(CredentialRefused),
         "the bound"
     );
+    let other = PeerName::new("git run 2");
+    let own = vault.lease.issue(OWNER, REPO, &other).unwrap();
     assert!(
-        vault
-            .lease
-            .credential(&PeerName::new("git run 2"), &good(&ticket))
-            .is_ok(),
+        vault.lease.credential(&other, &good(&own)).is_ok(),
         "another peer has its own bound"
     );
     vault.clock.0.fetch_add(60, Ordering::SeqCst);
@@ -192,11 +191,19 @@ fn the_peers_bound_counts_every_ask() {
 fn only_an_allowed_owner_gets_a_ticket() {
     let vault = vault();
     assert_eq!(
-        vault.lease.issue("Other", REPO).unwrap_err().to_string(),
+        vault
+            .lease
+            .issue("Other", REPO, &peer())
+            .unwrap_err()
+            .to_string(),
         "owner-not-allowed"
     );
     assert_eq!(
-        vault.lease.issue(OWNER, "x.git").unwrap_err().to_string(),
+        vault
+            .lease
+            .issue(OWNER, "x.git", &peer())
+            .unwrap_err()
+            .to_string(),
         "bad-repository"
     );
 }
@@ -204,7 +211,7 @@ fn only_an_allowed_owner_gets_a_ticket() {
 #[test]
 fn the_token_is_in_no_debug_record_or_refusal() {
     let vault = vault();
-    let ticket = vault.lease.issue(OWNER, REPO).unwrap();
+    let ticket = vault.lease.issue(OWNER, REPO, &peer()).unwrap();
     let answer = credential(&vault, &good(&ticket)).unwrap();
     let refusal = credential(&vault, &ask("", "https", "github.com", PATH)).unwrap_err();
     let records = vault.audit.records.lock().unwrap().clone();
@@ -218,5 +225,22 @@ fn the_token_is_in_no_debug_record_or_refusal() {
     for text in texts {
         assert!(!text.contains(TOKEN), "{text}");
         assert!(!text.contains(ticket.as_text()), "the ticket text: {text}");
+    }
+}
+
+#[test]
+fn a_ticket_is_spent_and_ended_only_by_the_peer_it_was_issued_to() {
+    let vault = vault();
+    let ticket = vault.lease.issue(OWNER, REPO, &peer()).unwrap();
+    let thief = PeerName::new("another process of the same user");
+    // the text is readable from the environment of the run: another peer with the right text is refused, like every refusal
+    assert_eq!(
+        vault.lease.credential(&thief, &good(&ticket)).map(|_| ()),
+        Err(CredentialRefused)
+    );
+    // it may not end the ticket either, and the refused ask spent no use
+    vault.lease.end(ticket.as_text(), &thief);
+    for _ in 0..4 {
+        assert!(credential(&vault, &good(&ticket)).is_ok());
     }
 }

@@ -28,6 +28,8 @@ const MINUTE: u64 = 60;
 struct Held {
     id: TicketId,
     repo: RepoRef,
+    /// The peer the ticket was issued to: the run's measured peer; no other peer may spend or end it.
+    peer: PeerName,
     expires: u64,
     spent: u32,
 }
@@ -70,11 +72,13 @@ impl Lease {
         tickets
     }
 
-    /// A new ticket for the repository `name` of `owner`, for one network git run.
+    /// A new ticket for the repository `name` of `owner`, for one network git run, BOUND to `peer` (the peer the door measured for
+    /// that run): the text of the ticket sits in the environment of the run and is readable by other processes of the same user, so
+    /// any other peer that offers it is refused (and may not end it).
     ///
     /// # Errors
     /// [`IssueRefused`]: not a repository shape, an owner not on the list, too many live tickets, no randomness.
-    pub fn issue(&self, owner: &str, name: &str) -> Result<Ticket, IssueRefused> {
+    pub fn issue(&self, owner: &str, name: &str, peer: &PeerName) -> Result<Ticket, IssueRefused> {
         let repo = RepoRef::new(owner, name).ok_or(IssueRefused::BadRepository)?;
         if !self
             .limits
@@ -92,6 +96,7 @@ impl Lease {
         let held = Held {
             id: TicketId(self.issued.fetch_add(1, Ordering::SeqCst) + 1),
             repo,
+            peer: peer.clone(),
             expires: self.clock.now().saturating_add(self.limits.seconds),
             spent: 0,
         };
@@ -99,9 +104,11 @@ impl Lease {
         Ok(ticket)
     }
 
-    /// The word `ticket-end`: the ticket of `text` is ended (nothing happens for an unknown one).
-    pub fn end(&self, text: &str) {
-        self.held().retain(|ticket, _| ticket.as_text() != text);
+    /// The word `ticket-end`: the ticket of `text` is ended when `peer` is the one it was issued to (nothing happens for an unknown
+    /// one or another peer's).
+    pub fn end(&self, text: &str, peer: &PeerName) {
+        self.held()
+            .retain(|ticket, held| !(same_text(ticket.as_text(), text) && held.peer == *peer));
     }
 
     /// The door word `git-credential`: the token for the ask of `peer`, when the ticket fits; one use is spent.
@@ -129,7 +136,8 @@ impl Lease {
                 found.or(same.then_some(entry))
             })
             .ok_or(CredentialRefused)?;
-        let fits = held.spent < self.limits.uses
+        let fits = held.peer == *peer
+            && held.spent < self.limits.uses
             && ask.protocol == PROTOCOL
             && ask.host == self.limits.host
             && held.repo.is_path(&ask.path)
