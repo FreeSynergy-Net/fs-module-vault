@@ -1,6 +1,7 @@
 # Words of the vault sheet kinds (cut 2).
 vault.ask.key-delete = Delete this key for good?
 vault.ask.password-delete = Delete this password for good?
+vault.ask.signing-key-delete = Delete this signing key for good?
 vault.ask.token-delete = Delete this token for good?
 vault.door = Program
 vault.door-agreed = Agreed
@@ -14,6 +15,10 @@ vault.password.address = Address
 vault.password.label = Name
 vault.password.purpose = What it is for
 vault.rotated = Last changed
+vault.signing-key = Signing key
+vault.signing-key.fingerprint = Fingerprint
+vault.signing-key.generated = Made by the vault (test vault only)
+vault.signing-key.label = Name
 vault.state = State
 vault.token = Token
 vault.token.expires = Ends

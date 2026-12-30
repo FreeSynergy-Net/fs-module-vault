@@ -1,4 +1,4 @@
-# SHEET HEAD (vault cut 2, 28.12.2026): the secret kinds as objects of the vault module: Password, Key, Token. The objects ARE the secrets, but the SECRET VALUE is
+# SHEET HEAD (vault cut 2, 28.12.2026): the secret kinds as objects of the vault module: Password, Key, Token, SigningKey. The objects ARE the secrets, but the SECRET VALUE is
 # never a field of one: it is sealed inside the vault's own encrypted file and moves only through the vault's words (the machinery under the kinds: age envelope,
 # row MACs, counter, unsealers). A kind holds what is known without the value (a label, what it is for, its state, the doors that may ask for it).
 # Sits in `sheet/` next to the old crates (excluded from the workspace until cut 3 moves the service), no pin, no rename.
@@ -93,6 +93,36 @@ field = [
   { name = "rotated", basic = "dateTime", read_only = true, label = "vault.rotated" },
 ]
 part = [
+  { name = "doors", max = 64, field = [
+    { name = "door", basic = "name", required = true, unique = true, read_only = true, label = "vault.door" },
+    { name = "agreed", basic = "dateTime", read_only = true, label = "vault.door-agreed" },
+  ] },
+]
+
+[[kinds]]
+kind = "signing-keys"
+ai_access = "no"
+object = "SigningKey"
+forms = ["rows@1.0.0"]
+names = "label"
+label = "vault.signing-key"
+sets = [{ "set" = "records", version = 1 }, { "set" = "records.trash", version = 1 }]
+words = [
+  { word = "delete", expect = "required", ask = "vault.ask.signing-key-delete" },
+]
+# An OpenPGP signing key the vault signs WITH (the word `sign` of the crate fs-vault-sign): imported once after a test signature, or generated in a test vault only.
+# Its own kind and not a `Key`, because its value never leaves the vault: no lease, no show-once, no export (the natives of cut 3 refuse them for this kind). What it signs
+# for is the vault's purposes data, never a field here; the fingerprint of its primary key is public and is set by the vault at the import.
+field = [
+  { name = "label", basic = "text", required = true, label = "vault.signing-key.label" },
+  { name = "fingerprint", basic = "text", read_only = true, label = "vault.signing-key.fingerprint" },
+  { name = "generated", basic = "flag", read_only = true, label = "vault.signing-key.generated" },
+  { name = "state", basic = "choice", choices = ["active", "disabled", "rotating", "forgotten"], read_only = true, label = "vault.state" },
+  { name = "version", basic = "integer", read_only = true, label = "vault.version" },
+  { name = "rotated", basic = "dateTime", read_only = true, label = "vault.rotated" },
+]
+part = [
+  # DOORS: the runner doors that may ask for a signature with this key, each agreed by the owner. Never a person field, a run or an AI seat.
   { name = "doors", max = 64, field = [
     { name = "door", basic = "name", required = true, unique = true, read_only = true, label = "vault.door" },
     { name = "agreed", basic = "dateTime", read_only = true, label = "vault.door-agreed" },

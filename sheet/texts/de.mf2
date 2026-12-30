@@ -1,6 +1,7 @@
 # Worte der Tresor-Kinds (Schnitt 2).
 vault.ask.key-delete = Diesen Schlüssel endgültig löschen?
 vault.ask.password-delete = Dieses Passwort endgültig löschen?
+vault.ask.signing-key-delete = Diesen Signierschlüssel endgültig löschen?
 vault.ask.token-delete = Dieses Token endgültig löschen?
 vault.door = Programm
 vault.door-agreed = Zugestimmt
@@ -14,6 +15,10 @@ vault.password.address = Adresse
 vault.password.label = Name
 vault.password.purpose = Wofür
 vault.rotated = Zuletzt geändert
+vault.signing-key = Signierschlüssel
+vault.signing-key.fingerprint = Fingerabdruck
+vault.signing-key.generated = Vom Tresor erzeugt (nur Test-Tresor)
+vault.signing-key.label = Name
 vault.state = Zustand
 vault.token = Token
 vault.token.expires = Läuft ab

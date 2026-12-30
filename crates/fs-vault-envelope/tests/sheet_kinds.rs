@@ -4,10 +4,11 @@
 use toml::Table;
 
 const SHEET: &str = include_str!("../../../sheet/commands.toml");
-const KINDS: [(&str, &str); 3] = [
+const KINDS: [(&str, &str); 4] = [
     ("passwords", "Password"),
     ("keys", "Key"),
     ("tokens", "Token"),
+    ("signing-keys", "SigningKey"),
 ];
 
 fn sheet() -> Table {
@@ -33,7 +34,7 @@ fn fields(kind: &Table) -> Vec<&Table> {
 }
 
 #[test]
-fn the_three_secret_kinds_are_there_and_nothing_else() {
+fn the_four_secret_kinds_are_there_and_nothing_else() {
     let sheet = sheet();
     let found: Vec<(&str, &str)> = kinds(&sheet)
         .iter()
@@ -48,7 +49,7 @@ fn the_three_secret_kinds_are_there_and_nothing_else() {
 }
 
 /// The exact field set of every kind: a new field (a `password`, a `pin`, a `note`) is a decision, never a slip.
-const FIELD_SETS: [(&str, &[&str]); 3] = [
+const FIELD_SETS: [(&str, &[&str]); 4] = [
     (
         "passwords",
         &[
@@ -70,6 +71,17 @@ const FIELD_SETS: [(&str, &[&str]); 3] = [
         "tokens",
         &[
             "label", "service", "expires", "purpose", "state", "version", "rotated",
+        ],
+    ),
+    (
+        "signing-keys",
+        &[
+            "label",
+            "fingerprint",
+            "generated",
+            "state",
+            "version",
+            "rotated",
         ],
     ),
 ];
@@ -194,4 +206,23 @@ fn every_label_has_an_english_and_a_german_text() {
             }
         }
     }
+}
+
+#[test]
+fn a_signing_key_names_no_purpose_and_its_fingerprint_is_set_by_the_vault_only() {
+    let sheet = sheet();
+    let signing = kinds(&sheet)
+        .into_iter()
+        .find(|k| k["kind"].as_str() == Some("signing-keys"))
+        .expect("the signing-key kind");
+    let fields = fields(signing);
+    assert!(
+        fields.iter().all(|f| f["name"].as_str() != Some("purpose")),
+        "what a signing key signs for is the vault's purposes data, never a field anybody could widen"
+    );
+    let fingerprint = fields
+        .iter()
+        .find(|f| f["name"].as_str() == Some("fingerprint"))
+        .expect("the fingerprint");
+    assert_eq!(fingerprint["read_only"].as_bool(), Some(true));
 }
