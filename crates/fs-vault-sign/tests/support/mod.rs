@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use fs_core_operators::{Operator, Outcome};
 use fs_core_value::ObjectId;
-use fs_operator_signature_openpgp::{Fingerprint, OpenPgpSignature, SignatureClaim};
+use fs_operator_signature_openpgp::{Fingerprint, KeyExpiry, OpenPgpSignature, SignatureClaim};
 use fs_vault_envelope::{Clock, Passphrase, VaultIdentity};
 use fs_vault_sign::{
     AuditRefused, DetachedSignature, EntryRef, KeyLabel, SealedKeySource, SealedRow, ShelfRefused,
@@ -178,5 +178,7 @@ pub fn verified(
         keys: vec![public.to_owned()],
         at,
         purpose: Some(purpose.to_owned()),
+        // a signature made now by a key valid now: the proof reads it the way a published file is read
+        key_expiry: KeyExpiry::AtSigning,
     })
 }

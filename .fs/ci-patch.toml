@@ -34,5 +34,5 @@ fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = 
 fs-core-format-toml = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "ea6e5d3e0df529cb744115d83204e9fc3f1d36a5" }
 # signing operators (unreviewed/sign-first of fs-operator-signature: openpgp-detached-sign, openpgp-text-sign, the verify operator)
 fs-core-operators = { git = "https://github.com/FreeSynergy-Net/fs-core-operators", rev = "dd1edc6e615dfc5f564d8ef93e1cdff3aa926b55" }
-fs-operator-signature-sign = { git = "https://github.com/FreeSynergy-Net/fs-operator-signature", rev = "18020c352b8b1b0b5d5e93f1aee4b3707ffb705e" }
-fs-operator-signature-openpgp = { git = "https://github.com/FreeSynergy-Net/fs-operator-signature", rev = "18020c352b8b1b0b5d5e93f1aee4b3707ffb705e" }
+fs-operator-signature-sign = { git = "https://github.com/FreeSynergy-Net/fs-operator-signature", rev = "e87f9c3396ebdfaf0cd961f2b73262770e14e7a1" }
+fs-operator-signature-openpgp = { git = "https://github.com/FreeSynergy-Net/fs-operator-signature", rev = "e87f9c3396ebdfaf0cd961f2b73262770e14e7a1" }

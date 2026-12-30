@@ -6,7 +6,7 @@ use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use fs_core_operators::{Operator, Outcome};
-use fs_operator_signature_openpgp::{OpenPgpSignature, SignatureClaim};
+use fs_operator_signature_openpgp::{KeyExpiry, OpenPgpSignature, SignatureClaim};
 
 const TOOL: &str = env!("CARGO_BIN_EXE_fs-vault-sign-files");
 
@@ -48,6 +48,8 @@ fn verified(
         keys: vec![public.to_owned()],
         at: now() + 5,
         purpose: Some(purpose.to_owned()),
+        // a signature made now by a key valid now: the proof reads it the way a published file is read
+        key_expiry: KeyExpiry::AtSigning,
     })
 }
 

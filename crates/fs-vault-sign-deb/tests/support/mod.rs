@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use fs_core_operators::{Operator, Outcome};
-use fs_operator_signature_openpgp::{OpenPgpSignature, SignatureClaim};
+use fs_operator_signature_openpgp::{KeyExpiry, OpenPgpSignature, SignatureClaim};
 use pgp::composed::{CleartextSignedMessage, Deserializable, SignedPublicKey};
 use pgp::packet::SignatureType;
 
@@ -62,6 +62,8 @@ pub fn detached_verifies(data: &[u8], signature: &[u8], public: &str) -> bool {
         keys: vec![public.to_owned()],
         at: now() + 5,
         purpose: Some("repo-metadata".to_owned()),
+        // a signature made now by a key valid now: the proof reads it the way a published file is read
+        key_expiry: KeyExpiry::AtSigning,
     });
     matches!(outcome, Outcome::Yes(_))
 }
