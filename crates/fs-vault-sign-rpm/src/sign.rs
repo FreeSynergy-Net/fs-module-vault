@@ -60,10 +60,10 @@ pub fn sign_rpm<S: SigningKeySource>(
         return Err(SignRpmRefused::TooLarge);
     }
     let bytes = std::fs::read(input).map_err(|_| SignRpmRefused::Unreadable)?;
-    let word = word::VaultWord::new(signer, entry);
-    let signed = sign_package(
+    let vault_word = word::VaultWord::new(signer, entry);
+    let made = sign_package(
         &bytes,
-        &word,
+        &vault_word,
         &SignAsk {
             name: ask.name,
             version: ask.version,
@@ -79,14 +79,14 @@ pub fn sign_rpm<S: SigningKeySource>(
         SignPackageError::AlreadySigned => SignRpmRefused::AlreadySigned,
         SignPackageError::FormUnsupported => SignRpmRefused::FormUnsupported,
         SignPackageError::SignatureUnusable => SignRpmRefused::SignatureUnusable,
-        _ => SignRpmRefused::Unreadable,
+        SignPackageError::Unreadable => SignRpmRefused::Unreadable,
     })?;
-    let fingerprint = word
+    let fingerprint = vault_word
         .into_fingerprint()
         .ok_or(SignRpmRefused::SignatureUnusable)?;
-    output::write_atomically(&signed.bytes, output)?;
+    output::write_atomically(&made.bytes, output)?;
     Ok(SignedRpm {
         fingerprint,
-        signed_sha256: signed.signed_sha256,
+        signed_sha256: made.signed_sha256,
     })
 }

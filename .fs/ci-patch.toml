@@ -37,3 +37,4 @@ fs-core-operators = { git = "https://github.com/FreeSynergy-Net/fs-core-operator
 fs-operator-signature-sign = { git = "https://github.com/FreeSynergy-Net/fs-operator-signature", rev = "e87f9c3396ebdfaf0cd961f2b73262770e14e7a1" }
 fs-operator-signature-openpgp = { git = "https://github.com/FreeSynergy-Net/fs-operator-signature", rev = "e87f9c3396ebdfaf0cd961f2b73262770e14e7a1" }
 fs-format-rpm = { git = "https://github.com/FreeSynergy-Net/fs-format-rpm", rev = "7f1976e6f4fb6fee1d40de72327dae0d92ed3dad" }
+fs-lib-package-spec = { git = "https://github.com/FreeSynergy-Net/fs-lib-package-spec", rev = "b81cc8dcab6b38e754c11ca2c1ddb2be28fba0ce" }
