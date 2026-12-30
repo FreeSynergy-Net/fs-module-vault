@@ -23,6 +23,8 @@
 #![deny(missing_docs)]
 
 mod audit;
+#[cfg(feature = "testkeys")]
+mod dir_shelf;
 mod entry;
 #[cfg(feature = "testkeys")]
 mod generate;
@@ -33,8 +35,12 @@ mod refusal;
 mod sealed_source;
 mod signer;
 mod source;
+#[cfg(feature = "testkeys")]
+mod test_vault;
 
 pub use audit::{AuditRefused, SignAudit, SignRecord};
+#[cfg(feature = "testkeys")]
+pub use dir_shelf::{DirShelf, ENTRY_FILE};
 pub use entry::{EntryRef, KeyLabel, StoredKey};
 pub use fs_operator_signature_sign::DetachedSignature;
 pub use material::KeyMaterial;
@@ -43,3 +49,5 @@ pub use refusal::{ImportRefused, SignRefused};
 pub use sealed_source::{SealedKeySource, SealedRow, ShelfRefused, ShelfRow, SigningKeyShelf};
 pub use signer::VaultSigner;
 pub use source::{SigningKeySource, SigningKeyStore, SourceRefused};
+#[cfg(feature = "testkeys")]
+pub use test_vault::{AUDIT_FILE, IDENTITY_FILE, PUBLIC_KEY_FILE, TestVault, TestVaultProblem};

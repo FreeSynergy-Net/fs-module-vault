@@ -40,6 +40,16 @@ fs-operator-signature-sign = { version = "0.1", registry = "freesynergy", featur
 # The round trip: every signature of the vault must pass the verify operator of the same family with the same fingerprint.
 fs-operator-signature-openpgp = { version = "0.1", registry = "freesynergy" }
 
+# The signing tool of TEST vaults (Linux and Windows): only with the feature `testkeys`.
+[[bin]]
+name = "fs-vault-sign-files"
+path = "src/bin/fs-vault-sign-files.rs"
+required-features = ["testkeys"]
+
+[[test]]
+name = "sign_files"
+required-features = ["testkeys"]
+
 [[test]]
 name = "sign_word"
 required-features = ["testkeys"]
