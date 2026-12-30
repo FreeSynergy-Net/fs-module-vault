@@ -69,12 +69,7 @@ fn main() -> ExitCode {
         Ok(vault) => vault,
         Err(problem) => return refuse(&format!("the test vault did not open: {problem}")),
     };
-    match sign_release_file(
-        &asked.release,
-        &asked.out,
-        &vault.signer,
-        &vault.entry,
-    ) {
+    match sign_release_file(&asked.release, &asked.out, &vault.signer, &vault.entry) {
         Ok(signed) => {
             println!(
                 "signed {} fingerprint {} sha256 {} text-sha256 {}",
