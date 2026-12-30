@@ -13,7 +13,7 @@ use std::fmt::Write;
 use std::sync::Arc;
 
 use fs_core_operators::{Operator, Outcome};
-use fs_operator_signature_sign::{DetachedSignature, OpenPgpSign, SignClaim};
+use fs_operator_signature_sign::{DetachedSignature, OpenPgpSign, OpenPgpSignText, SignClaim};
 use sha2::{Digest, Sha256};
 
 use crate::{EntryRef, SignAudit, SignRecord, SignRefused, SigningKeySource, SigningPurposes};
@@ -79,6 +79,35 @@ impl<S: SigningKeySource> VaultSigner<S> {
         purpose: &str,
         data: Vec<u8>,
     ) -> Result<DetachedSignature, SignRefused> {
+        self.signed_by(&OpenPgpSign, entry, purpose, data)
+    }
+
+    /// The word `sign` for TEXT: the same checks, bound, clock and audit record as [`Self::sign`], but a canonical-text signature
+    /// (OpenPGP type 0x01, the operator `openpgp-text-sign`: the text is hashed with CR LF line endings), as the cleartext
+    /// signature framework needs it (apt's `InRelease`).
+    ///
+    /// # Errors
+    /// The refusals of [`Self::sign`].
+    pub fn sign_text(
+        &self,
+        entry: &EntryRef,
+        purpose: &str,
+        text: Vec<u8>,
+    ) -> Result<DetachedSignature, SignRefused> {
+        self.signed_by(&OpenPgpSignText, entry, purpose, text)
+    }
+
+    /// One signature of `operator`: the order of the guarantees above.
+    fn signed_by<O>(
+        &self,
+        operator: &O,
+        entry: &EntryRef,
+        purpose: &str,
+        data: Vec<u8>,
+    ) -> Result<DetachedSignature, SignRefused>
+    where
+        O: Operator<Input = SignClaim, Yes = DetachedSignature>,
+    {
         let rule = self
             .purposes
             .rule(purpose)
@@ -91,7 +120,7 @@ impl<S: SigningKeySource> VaultSigner<S> {
         if !self.bound.take(purpose, rule.per_hour, at) {
             return Err(SignRefused::RateLimited);
         }
-        let (signature, data_sha256) = match self.made(entry, purpose, data, at) {
+        let (signature, data_sha256) = match self.made(operator, entry, purpose, data, at) {
             Ok(made) => made,
             Err(refused) => {
                 self.bound.give_back(purpose, at);
@@ -114,13 +143,17 @@ impl<S: SigningKeySource> VaultSigner<S> {
     }
 
     /// The signature of the operator; the claim (with the key) is dropped before this returns. The digest of the data is kept.
-    fn made(
+    fn made<O>(
         &self,
+        operator: &O,
         entry: &EntryRef,
         purpose: &str,
         data: Vec<u8>,
         at: u64,
-    ) -> Result<(DetachedSignature, String), SignRefused> {
+    ) -> Result<(DetachedSignature, String), SignRefused>
+    where
+        O: Operator<Input = SignClaim, Yes = DetachedSignature>,
+    {
         let key = self.source.open_key(entry).map_err(SignRefused::Source)?;
         let digest = sha256_hex(&data);
         let claim = SignClaim {
@@ -132,7 +165,7 @@ impl<S: SigningKeySource> VaultSigner<S> {
             at,
             max_data: self.purposes.max_data(),
         };
-        let outcome = OpenPgpSign.decide(&claim);
+        let outcome = operator.decide(&claim);
         drop(claim);
         match outcome {
             Outcome::Yes(signature) => Ok((signature, digest)),

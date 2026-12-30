@@ -61,3 +61,7 @@ required-features = ["testkeys"]
 [[test]]
 name = "sealed_source"
 required-features = ["testkeys"]
+
+[[test]]
+name = "sign_text_word"
+required-features = ["testkeys"]
