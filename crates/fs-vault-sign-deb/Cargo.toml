@@ -1,0 +1,45 @@
+[package]
+name = "fs-vault-sign-deb"
+description = "FreeSynergy module vault: an apt Release file signed through the vault word sign (InRelease, the clear-signed Release, and Release.gpg, its detached signature; the key never leaves the vault)"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# The tool `fs-vault-sign-deb` over a TEST vault folder (a generated key). Never in a program build.
+testkeys = ["fs-vault-sign/testkeys", "dep:fs-vault-envelope"]
+
+[dependencies]
+# The vault word `sign`: the only place a signing key is opened.
+fs-vault-sign = { path = "../fs-vault-sign" }
+# The passphrase of the tool (feature `testkeys`).
+fs-vault-envelope = { path = "../fs-vault-envelope", optional = true }
+# The armored answer of the vault word is read as one signature packet (its type and hash algorithm) and armored again; no crypto.
+pgp = { version = "0.21", default-features = false }
+# The digest of the Release file in the answer (the vault's audit record of Release.gpg holds the same).
+sha2 = "0.11"
+
+[dev-dependencies]
+fs-vault-sign-deb = { path = ".", features = ["testkeys"] }
+fs-vault-sign = { path = "../fs-vault-sign", features = ["testkeys"] }
+# Every signature must pass the verify operator of the same family; InRelease is parsed by rPGP's own cleartext reader.
+fs-operator-signature-openpgp = { version = "0.1", registry = "freesynergy" }
+fs-core-operators = { version = "0.1", registry = "freesynergy" }
+
+# The apt signing tool of TEST vaults (Linux and Windows): only with the feature `testkeys`.
+[[bin]]
+name = "fs-vault-sign-deb"
+path = "src/bin/fs-vault-sign-deb.rs"
+required-features = ["testkeys"]
+
+[[test]]
+name = "sign_deb"
+required-features = ["testkeys"]
+
+[[test]]
+name = "sign_deb_tool"
+required-features = ["testkeys"]
